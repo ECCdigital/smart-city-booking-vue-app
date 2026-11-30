@@ -364,6 +364,13 @@ export const CANCELLATION_VARIABLES = [
     description: "Adresse des Kunden",
   },
   {
+    name: "originalAmount",
+    placeholder: "{{originalAmount}}",
+    label: "Ursprünglicher Rechnungsbetrag",
+    description:
+      "Bruttobetrag der ursprünglichen Rechnung (formatiert), bei einer Serie die Summe",
+  },
+  {
     name: "refundAmount",
     placeholder: "{{refundAmount}}",
     label: "Erstattungsbetrag",
@@ -449,6 +456,13 @@ export const CANCELLATION_VARIABLES = [
     label: "Volle Erstattung (Bedingung)",
     description:
       "Wahr, wenn 100 % erstattet werden – Formulierung in den Zweigen anpassen",
+  },
+  {
+    name: "hasNoRefund",
+    placeholder: "{{#if hasNoRefund}}Es erfolgt keine Erstattung.{{/if}}",
+    label: "Keine Erstattung (Bedingung)",
+    description:
+      "Wahr, wenn 0 % erstattet werden, bei einer Serie für alle Buchungen – Formulierung in den Zweigen anpassen",
   },
   {
     name: "hasCancellationFee",
@@ -760,6 +774,30 @@ const PDF_SAMPLE_TOTALS_NEGATIVE = buildPdfSampleTotals(
   { negative: true }
 );
 
+/** The settlement table of a cancellation receipt, as the backend builds it: a full refund of a paid booking. */
+function buildPdfSampleSettlement(bruttoEur, vatEur) {
+  const row = (label, sign, brutto, vat) => ({
+    label,
+    netto: pdfFormatCurrency(sign * (brutto - vat)),
+    vat: pdfFormatCurrency(sign * vat),
+    brutto: pdfFormatCurrency(sign * brutto),
+  });
+  return {
+    rows: [
+      row("Ursprünglicher Rechnungsbetrag", 1, bruttoEur, vatEur),
+      row("Stornierung", -1, bruttoEur, vatEur),
+      row("Einbehalt nach Erstattungsstufe (0 %)", 1, 0, 0),
+      row("Bezahlter Betrag", -1, bruttoEur, vatEur),
+    ],
+    remaining: row("Verbleibende Erstattung", -1, bruttoEur, vatEur),
+  };
+}
+
+const PDF_SAMPLE_SETTLEMENT = buildPdfSampleSettlement(
+  PDF_SAMPLE_TOTALS.bruttoEur,
+  PDF_SAMPLE_TOTALS.vatEur
+);
+
 const PDF_SAMPLE_BOOKING = {
   id: "BK-2026-0042",
   period: "01.08.2026, 09:00 – 01.08.2026, 17:00",
@@ -899,7 +937,9 @@ export const SAMPLE_DATA = {
     calculationMode: "Automatisch nach Mandantenregel",
     adminOverride: false,
     isFullRefund: true,
+    hasNoRefund: false,
     hasCancellationFee: false,
+    originalAmount: "120,00 €",
     refundAmount: "120,00 €",
     cancellationFee: "0,00 €",
     location: "Musterstadt",
@@ -920,6 +960,7 @@ export const SAMPLE_DATA = {
     items: PDF_SAMPLE_ITEMS_NEGATIVE,
     coupon: null,
     totals: PDF_SAMPLE_TOTALS_NEGATIVE,
+    settlement: PDF_SAMPLE_SETTLEMENT,
   },
   withdrawal: {
     title: "Widerrufbeleg",
