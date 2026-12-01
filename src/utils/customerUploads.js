@@ -405,6 +405,24 @@ export function checkoutUploadFieldsOf(bookable) {
   return Array.isArray(fields) ? fields : [];
 }
 
+/**
+ * The upload fields a checkout asks for: those of every offer booked - the
+ * offer and its add-ons, mandatory or chosen - each field once, as the
+ * backend asks for the fields of every item of the booking.
+ */
+export function checkoutUploadFieldsOfItems(items = []) {
+  const seen = new Set();
+  const fields = [];
+  for (const item of items || []) {
+    for (const field of checkoutUploadFieldsOf(item?.bookable)) {
+      if (seen.has(field.id)) continue;
+      seen.add(field.id);
+      fields.push(field);
+    }
+  }
+  return fields;
+}
+
 /** The `accept` attribute of a file input for the formats of a field. */
 export function acceptOf(formats = []) {
   return formats

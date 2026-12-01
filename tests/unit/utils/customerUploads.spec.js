@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   checkoutUploadErrorKey,
   checkoutUploadFieldsOf,
+  checkoutUploadFieldsOfItems,
   checkoutUploadParts,
   checkoutUploadRefusalOf,
   formatOfFile,
@@ -1009,5 +1010,21 @@ describe("staffUploadFieldsOf - the proofs the staff hands in with a booking", (
         customerUploads: { enabled: false },
       })
     ).toEqual([]);
+  });
+});
+
+describe("customerUploads - the fields of a checkout with add-ons", () => {
+  it("asks for the fields of every offer booked, each field once", () => {
+    const card = { id: "card", label: "Vereinsausweis" };
+    const briefing = { id: "briefing", label: "Einweisung" };
+    const items = [
+      { bookable: { checkoutUploadFields: [card] } },
+      { bookable: { checkoutUploadFields: [briefing, card] } },
+      { bookable: null },
+      {},
+    ];
+
+    expect(checkoutUploadFieldsOfItems(items)).toEqual([card, briefing]);
+    expect(checkoutUploadFieldsOfItems([])).toEqual([]);
   });
 });

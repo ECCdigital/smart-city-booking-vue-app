@@ -185,3 +185,26 @@ describe("CheckoutContactDetails — proofs of a series", () => {
     });
   }
 });
+
+describe("CheckoutContactDetails — proofs of the add-ons", () => {
+  const FIELD = {
+    id: "briefing",
+    label: "Einweisung",
+    required: true,
+    formats: ["pdf"],
+    maxFiles: 1,
+    maxFileSizeMb: 10,
+  };
+
+  it("asks for the fields of an add-on beside the offer's", () => {
+    const wrapper = mountStep({ checkoutUploadFields: [] }, null, {
+      subsequentItems: [
+        { bookableId: "beamer", bookable: { checkoutUploadFields: [FIELD] } },
+      ],
+    });
+
+    const uploads = wrapper.findComponent({ name: "CheckoutCustomerUploads" });
+    expect(uploads.exists()).toBe(true);
+    expect(uploads.props("fields")).toEqual([FIELD]);
+  });
+});

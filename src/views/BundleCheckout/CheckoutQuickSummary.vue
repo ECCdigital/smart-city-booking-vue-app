@@ -344,7 +344,7 @@ import { checkoutSubmitLabel } from "@/utils/checkoutSubmit";
 import ToastService from "@/services/ToastService";
 import {
   checkoutUploadErrorKey,
-  checkoutUploadFieldsOf,
+  checkoutUploadFieldsOfItems,
   checkoutUploadRefusalOf,
   formatsLabel,
 } from "@/utils/customerUploads";
@@ -610,9 +610,10 @@ export default {
 
     /** The refusal of a customer upload, its field named. */
     showCustomerUploadRefusal({ code, params = {} }) {
-      const field = checkoutUploadFieldsOf(this.leadItem.bookable).find(
-        (candidate) => candidate.id === params.fieldId
-      );
+      const field = checkoutUploadFieldsOfItems([
+        this.leadItem,
+        ...(this.subsequentItems || []),
+      ]).find((candidate) => candidate.id === params.fieldId);
       const reason = this.$t(checkoutUploadErrorKey(code), {
         formats: formatsLabel(params.formats ?? field?.formats ?? []),
         size: params.maxFileSizeMb ?? field?.maxFileSizeMb,

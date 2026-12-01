@@ -320,6 +320,7 @@ export default {
         props: {
           me: this.me,
           leadItem: this.leadItem,
+          subsequentItems: this.subsequentItems,
           contactDetails: this.contactDetails,
         },
         events: {

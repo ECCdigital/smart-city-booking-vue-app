@@ -249,7 +249,7 @@ import { mapActions, mapGetters } from "vuex";
 import ApiAuthService from "@/services/api/ApiAuthService";
 import { isBusinessBooking } from "@/utils/businessBooking";
 import {
-  checkoutUploadFieldsOf,
+  checkoutUploadFieldsOfItems,
   missingCheckoutUploads,
   missingGroupCheckoutUploads,
 } from "@/utils/customerUploads";
@@ -267,6 +267,11 @@ export default {
     leadItem: {
       type: Object,
       required: true,
+    },
+    /** The add-ons booked with the offer: their upload fields count too. */
+    subsequentItems: {
+      type: Array,
+      default: () => [],
     },
     me: {
       type: Object,
@@ -396,8 +401,12 @@ export default {
           )
         : missingCheckoutUploads(this.uploadFields, this.customerUploadFiles);
     },
+    /** The fields of the offer and of its add-ons. */
     uploadFields() {
-      return checkoutUploadFieldsOf(this.leadItem.bookable);
+      return checkoutUploadFieldsOfItems([
+        this.leadItem,
+        ...this.subsequentItems,
+      ]);
     },
     /** Whether the section „Dokumente“ has proofs or agreements to show. */
     hasDocuments() {

@@ -74,7 +74,7 @@ import ToastService from "@/services/ToastService";
 import { isTimeDependentBookable } from "@/utils/bookableBookingMode";
 import {
   checkoutUploadErrorKey,
-  checkoutUploadFieldsOf,
+  checkoutUploadFieldsOfItems,
   checkoutUploadRefusalOf,
   formatsLabel,
 } from "@/utils/customerUploads";
@@ -250,6 +250,7 @@ export default {
         component: CheckoutContactDetails,
         props: {
           leadItem: this.leadItem,
+          subsequentItems: this.subsequentItems,
           me: this.me,
           contactDetails: this.contactDetails,
           groupMembers: this.bookingAttempts,
@@ -892,9 +893,10 @@ export default {
 
     /** The refusal of a customer upload, its field named; back to the files. */
     showCustomerUploadRefusal({ code, params = {} }) {
-      const field = checkoutUploadFieldsOf(this.leadItem.bookable).find(
-        (candidate) => candidate.id === params.fieldId
-      );
+      const field = checkoutUploadFieldsOfItems([
+        this.leadItem,
+        ...this.subsequentItems,
+      ]).find((candidate) => candidate.id === params.fieldId);
       const reason = this.$t(checkoutUploadErrorKey(code), {
         formats: formatsLabel(params.formats ?? field?.formats ?? []),
         size: params.maxFileSizeMb ?? field?.maxFileSizeMb,
