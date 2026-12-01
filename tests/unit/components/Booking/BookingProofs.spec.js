@@ -448,3 +448,41 @@ describe("BookingProofs - a request on its way", () => {
     expect(button(["f"]).attributes("disabled")).toBe("disabled");
   });
 });
+
+describe("BookingProofs - a file the scan was switched off for", () => {
+  it("says it was not scanned for viruses", () => {
+    const fields = (virusScanned) =>
+      proofFieldsOf({
+        customerUploadState: {
+          state: "toReview",
+          fields: [
+            {
+              fieldId: "f",
+              label: "Satzung",
+              required: true,
+              state: "submitted",
+              deadline: null,
+              uploads: [
+                {
+                  mediaId: "m",
+                  originalFileName: "satzung.pdf",
+                  mimeType: "application/pdf",
+                  uploadedAt: 1,
+                  category: "normal",
+                  virusScanned,
+                  review: { status: "submitted", fileDeleted: false },
+                },
+              ],
+            },
+          ],
+        },
+      });
+    const marker = (virusScanned) =>
+      mountComponent(BookingProofs, {
+        propsData: { fields: fields(virusScanned), canReview: true },
+      }).find("[data-test='booking-proofs-not-scanned']");
+
+    expect(marker(false).text()).toBe("Nicht auf Viren geprüft");
+    expect(marker(true).exists()).toBe(false);
+  });
+});

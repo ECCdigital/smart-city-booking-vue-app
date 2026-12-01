@@ -88,6 +88,14 @@ export function customerUploadCeilingsOf(instance) {
   };
 }
 
+/**
+ * Whether the server scans customer uploads for viruses, from the public
+ * instance: `off` only where the operator switched it off.
+ */
+export function customerUploadVirusScanOf(instance) {
+  return instance?.customerUploadVirusScan === "off" ? "off" : "required";
+}
+
 /** The limits the instance may set, in the order of the form. */
 export const INSTANCE_CUSTOMER_UPLOAD_LIMITS = Object.freeze([
   "maxFileSizeMb",
@@ -304,6 +312,8 @@ export function proofFieldsOf(booking) {
       return {
         ...upload,
         downloadable: stored,
+        // Stored while the scan was switched off on the server.
+        notScanned: stored && upload.virusScanned === false,
         // A PDF or image opens in the page as well.
         viewable: stored && previewKindOf(upload) !== null,
         reviewable: waiting,

@@ -69,6 +69,27 @@
           </p>
         </div>
 
+        <div
+          data-test="instance-customer-uploads-virus-scan"
+          class="text-body-2 mt-6"
+        >
+          <div class="text-subtitle-2 customer-uploads__heading mb-1">
+            {{ $t("instance.edit.customerUploads.virusScan.title") }}
+          </div>
+          <v-alert
+            v-if="virusScan === 'off'"
+            type="warning"
+            dense
+            text
+            class="mb-0"
+          >
+            {{ $t("instance.edit.customerUploads.virusScan.off") }}
+          </v-alert>
+          <p v-else class="text--secondary mb-0">
+            {{ $t("instance.edit.customerUploads.virusScan.required") }}
+          </p>
+        </div>
+
         <template v-if="customerUploads.enabled">
           <div class="text-subtitle-2 customer-uploads__heading mt-6 mb-1">
             {{ $t("instance.edit.customerUploads.limits") }}
@@ -120,6 +141,7 @@ import CustomFieldList from "@/components/CustomFields/CustomFieldList.vue";
 import {
   MAX_RETENTION_DAYS,
   customerUploadCeilingsOf,
+  customerUploadVirusScanOf,
   instanceCustomerUploadsIssues,
   instanceCustomerUploadsOf,
 } from "@/utils/customerUploads";
@@ -136,6 +158,12 @@ export default {
   computed: {
     customerUploads() {
       return instanceCustomerUploadsOf(this.instance);
+    },
+    /** Whether the server scans uploads, from the public instance. */
+    virusScan() {
+      return customerUploadVirusScanOf(
+        this.$store?.getters["instance/instance"]
+      );
     },
     /** The ceilings of the server, from the public instance. */
     ceilings() {

@@ -1487,6 +1487,11 @@
           "start-upload": "bei Buchungen ohne Buchungszeit mit dem Upload.",
           "cancelled": "Wird eine Buchung vorher storniert, zurückgezogen oder abgelehnt, beginnt die Frist schon dann."
         },
+        "virusScan": {
+          "title": "Virenscan",
+          "required": "Jede Datei wird vor dem Speichern auf Viren geprüft. Kann der Scanner nicht antworten, wird die Datei abgelehnt.",
+          "off": "Der Virenscan ist auf diesem Server ausgeschaltet. Nachweise werden ungeprüft gespeichert und für die Sachbearbeitung als „Nicht auf Viren geprüft“ markiert. Einschalten kann ihn nur der Betrieb des Servers."
+        },
         "validation": {
           "limit": "Geben Sie eine ganze Zahl von 1 bis {max} an oder lassen Sie das Feld leer."
         }
@@ -2472,6 +2477,7 @@
         "optional": "optional",
         "sensitive": "Besonders schutzwürdig",
         "sensitive-hint": "Dazu gehören beispielsweise personenbezogene Daten. Die Datei wird sofort nach der Prüfung gelöscht.",
+        "not-scanned": "Nicht auf Viren geprüft",
         "none": "noch nichts eingereicht",
         "deadline": "Frist: {date}",
         "submitted-at": "Eingereicht am {date}, ungeprüft",

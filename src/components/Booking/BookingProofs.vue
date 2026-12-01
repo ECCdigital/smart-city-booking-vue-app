@@ -105,6 +105,14 @@
               </template>
             </v-list-item-subtitle>
             <v-list-item-subtitle
+              v-if="upload.notScanned"
+              class="booking-proofs__not-scanned warning--text"
+              data-test="booking-proofs-not-scanned"
+            >
+              <v-icon x-small color="warning">mdi-shield-alert-outline</v-icon>
+              {{ $t("booking.page.proofs.not-scanned") }}
+            </v-list-item-subtitle>
+            <v-list-item-subtitle
               v-if="alsoForLabel(upload)"
               class="booking-proofs__also-for"
             >

@@ -15,6 +15,7 @@ import {
   customerUploadSettingsOf,
   customerUploadsEnabled,
   customerUploadCeilingsOf,
+  customerUploadVirusScanOf,
   instanceCustomerUploadsEnabled,
   instanceCustomerUploadsIssues,
   instanceCustomerUploadsOf,
@@ -254,6 +255,43 @@ describe("customerUploads - the section „Nachweise“ of a booking page", () =
       false,
       false,
     ]);
+  });
+
+  it("marks a stored file the scan was switched off for", () => {
+    const [field] = proofFieldsOf(
+      withState([
+        proofField({
+          uploads: [
+            upload("submitted", { virusScanned: false }),
+            upload("submitted", { virusScanned: true }),
+            // From before the switch: scanned.
+            upload("submitted"),
+            upload("accepted", {
+              virusScanned: false,
+              review: { status: "accepted", fileDeleted: true },
+            }),
+          ],
+        }),
+      ])
+    );
+
+    expect(field.uploads.map((u) => u.notScanned)).toEqual([
+      true,
+      false,
+      false,
+      false,
+    ]);
+  });
+
+  it("reads the virus scan of the server off the public instance", () => {
+    expect(customerUploadVirusScanOf({ customerUploadVirusScan: "off" })).toBe(
+      "off"
+    );
+    expect(
+      customerUploadVirusScanOf({ customerUploadVirusScan: "required" })
+    ).toBe("required");
+    expect(customerUploadVirusScanOf({})).toBe("required");
+    expect(customerUploadVirusScanOf(null)).toBe("required");
   });
 
   it("shows a stored PDF or image in the page, by type or by name", () => {

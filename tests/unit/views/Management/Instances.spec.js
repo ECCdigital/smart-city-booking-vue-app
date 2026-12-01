@@ -140,7 +140,7 @@ describe("Instances start level", () => {
   });
 });
 
-async function mountView(query = {}, instance = {}) {
+async function mountView(query = {}, instance = {}, publicInstance = {}) {
   ApiInstanceService.getInstance.mockResolvedValue({
     id: "i1",
     applications: [],
@@ -175,6 +175,7 @@ async function mountView(query = {}, instance = {}) {
               maxFilesPerBooking: 20,
               maxTotalSizeMbPerBooking: 100,
             },
+            ...publicInstance,
           }),
         },
       },
@@ -332,6 +333,27 @@ describe("Instances: Nachweise von Buchenden in „Buchungsobjekte“", () => {
     await flushPromises();
     await wrapper.vm.$nextTick();
   }
+
+  it("names whether the server scans proofs for viruses", async () => {
+    const scanned = await mountView({ tab: "bookables" });
+    expect(
+      find(scanned.wrapper, "instance-customer-uploads-virus-scan").text()
+    ).toContain("Jede Datei wird vor dem Speichern auf Viren geprüft.");
+
+    const off = await mountView(
+      { tab: "bookables" },
+      {},
+      { customerUploadVirusScan: "off" }
+    );
+    const text = find(
+      off.wrapper,
+      "instance-customer-uploads-virus-scan"
+    ).text();
+    expect(text).toContain(
+      "Der Virenscan ist auf diesem Server ausgeschaltet."
+    );
+    expect(text).toContain("„Nicht auf Viren geprüft“");
+  });
 
   it("explains how proofs are deleted, and where the deadline starts", async () => {
     const { wrapper } = await mountView({ tab: "bookables" });
