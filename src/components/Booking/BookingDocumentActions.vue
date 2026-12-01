@@ -162,7 +162,7 @@ import documentProduction from "@/mixins/documentProduction";
 
 /**
  * The Dokumente block of a Buchungsseite with its producing actions beside
- * the heading of Belege (CONTEXT.md): "Beleg erstellen" at Bestätigt (spec
+ * the heading of Belege (GLOSSARY.md): "Beleg erstellen" at Bestätigt (spec
  * E8) - for a series member only while every member is Bestätigt, with the
  * single / aggregated choice -, the "Rechnung" menu over the invoice
  * provider, and the cancellation or withdrawal receipt's "Neu ausstellen" at

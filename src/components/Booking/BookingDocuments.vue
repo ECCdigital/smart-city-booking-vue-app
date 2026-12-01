@@ -70,7 +70,7 @@
 import FormatService from "@/services/FormatService";
 
 /**
- * The Dokumente block of a Buchungsseite (CONTEXT.md): the booking's
+ * The Dokumente block of a Buchungsseite (GLOSSARY.md): the booking's
  * attachments in two sections - Belege and Anhänge - as dense lists with a
  * counter each, "keine" for an empty one and a download icon per row. Belege
  * gathers every document the system issues - receipts, invoices,

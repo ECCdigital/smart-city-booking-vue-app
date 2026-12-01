@@ -19,7 +19,7 @@ function headings(wrapper) {
 }
 
 /**
- * The Dokumente block of CONTEXT.md: Belege - every issued document, its
+ * The Dokumente block of GLOSSARY.md: Belege - every issued document, its
  * kind on each row - and Anhänge as dense lists with a counter in the
  * heading, "keine" for an empty section and a download icon per row. The
  * producing actions are BookingDocumentActions'; the block only lists.

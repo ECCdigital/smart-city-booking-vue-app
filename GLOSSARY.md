@@ -41,7 +41,7 @@ The URL of a booking page or group booking page that one admin hands to another.
 _Avoid_: deep link (the browser mechanism, not the thing shared), Zahlungslink (that is the customer-facing payment URL, a different link)
 
 **Dokumente** (admin: „Dokumente“):
-The files that belong to a booking or group booking, in four groups: Belege (receipts), Rechnungen (invoices), Stornobelege (cancellation receipts) and Anhänge (other attachments). The actions that produce a document belong to its group.
+The files that belong to a booking or group booking, in two sections: Belege - every document the system issues, that is receipts (Beleg), invoices (Rechnung), cancellation receipts (Stornobeleg) and withdrawal receipts (Widerrufbeleg), each row naming its kind - and Anhänge (other attachments). The actions that produce a document sit beside the heading of Belege.
 _Avoid_: Anhänge for the whole set (that is only the fourth group)
 
 **Buchungsseite** (admin: „Buchung #…“):
@@ -91,6 +91,10 @@ _Avoid_: Fehler, Validierungsfehler, Offene Punkte (those are a tenant's open cr
 **Grunddaten** (admin: „Grunddaten“):
 The fields that say what a bookable is, in two groups: „Das sehen Buchende im Katalog“ (**Titel**, Beschreibung, **Merkmale**, **Bilder**, **Standort**) and „Nur für die Verwaltung“ (Typ, Veranstaltung of a ticket, **Interne Tags**). Merkmale are short advantages beside the description; Interne Tags filter and group in the administration and are never shown to bookers. The Typ (Raum, Gerät / Weiteres, Ticket, Veranstaltungsort) is chosen only when the bookable is created.
 _Avoid_: Bezeichnung or Name for the Titel (a Zeitraum keeps its Bezeichnung), Informationen für Buchende for the Merkmale, Bild or Titelbild for the Bilder (the first image is the cover), Adresse for the Standort, Tags alone
+
+**Standort**:
+Where a bookable, an event or an access point is, in two parts that may differ and may each be missing: the **Anschrift**, the postal address people read (street, house number, postcode, city), and the **Punkt**, the place on the map that the storefront shows and measures distances from. A Punkt found from the Anschrift can be off, such as the town hall instead of the sports hall behind it.
+_Avoid_: Adresse (that is an app's origin), Koordinaten for the Punkt, Lage, Position
 
 **Buchungsart** (admin: „Buchungsart“):
 How a bookable is booked in time, asked in both modes by up to three questions: Ohne Zeit, or for a time **Freie Zeitwahl**, **Feste Zeitfenster**, **Zeiträume** or **Langzeit**, the last as **Ganze Wochen** or **Ganze Monate**. Langzeit is only the answer that leads to the two, not a mode of its own. The settings of the chosen Buchungsart (Buchungsdauer, the Feste Zeitfenster, the Zeiträume, Vorlaufzeit, Puffer zwischen Buchungen) follow it in the same tab or step.
