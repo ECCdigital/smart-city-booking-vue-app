@@ -90,6 +90,16 @@
           </template>
         </BookingStatusPath>
 
+        <!-- A series' withdrawal request is accepted per member, rejected here. -->
+        <WithdrawalRequestBox
+          class="mb-4"
+          series
+          :request="withdrawalRequest"
+          :group-booking-id="groupBooking.id"
+          :can-decide="canTransition"
+          @rejected="reload"
+        />
+
         <v-card outlined class="group-booking-page__members section-card">
           <v-card-title class="section-header">
             <v-icon>mdi-calendar-multiple</v-icon>
@@ -383,6 +393,8 @@
 </template>
 
 <script>
+import WithdrawalRequestBox from "@/components/Booking/WithdrawalRequestBox.vue";
+import { groupWithdrawalRequestOf } from "@/utils/withdrawalRequest";
 import AdminLayout from "@/layouts/Admin.vue";
 import BookingPageEmptyState from "@/components/Booking/BookingPageEmptyState.vue";
 import BookingPageToolbar from "@/components/Booking/BookingPageToolbar.vue";
@@ -446,6 +458,7 @@ export default {
     BookingStatusPath,
     BookingTransitions,
     GroupBookingDocumentActions,
+    WithdrawalRequestBox,
   },
   mixins: [bookingPageShell],
   data() {
@@ -465,6 +478,10 @@ export default {
     },
     pageTitle() {
       return this.$t("group-booking.page.title", { id: this.groupBookingId });
+    },
+    /** The series' open withdrawal request, read off its members. */
+    withdrawalRequest() {
+      return groupWithdrawalRequestOf(this.members);
     },
     /** The members from the populated `bookings`. */
     members() {

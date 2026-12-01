@@ -87,6 +87,15 @@
           </template>
         </BookingStatusPath>
 
+        <WithdrawalRequestBox
+          class="mb-4"
+          :request="withdrawalRequest"
+          :booking-id="booking.id"
+          :can-decide="canTransition"
+          @accept="transition(acceptWithdrawalAction)"
+          @rejected="reload"
+        />
+
         <v-card
           v-if="objects.length > 0"
           outlined
@@ -442,6 +451,8 @@ import BookingTransitions from "@/components/Booking/BookingTransitions.vue";
 import BookingPaymentLink from "@/components/Booking/BookingPaymentLink.vue";
 import CancellationRefundAudit from "@/components/Booking/CancellationRefundAudit.vue";
 import CancellationRefundState from "@/components/Booking/CancellationRefundState.vue";
+import WithdrawalRequestBox from "@/components/Booking/WithdrawalRequestBox.vue";
+import { openWithdrawalRequestOf } from "@/utils/withdrawalRequest";
 import ApiBookingService from "@/services/api/ApiBookingService";
 import ApiGroupBookingService from "@/services/api/ApiGroupBookingService";
 import bookingPageShell from "@/mixins/bookingPageShell";
@@ -458,6 +469,7 @@ import {
   paymentProviderLabel,
 } from "@/utils/paymentLabels";
 import {
+  BOOKING_ACTION,
   pathOf,
   paymentStatusLabel,
   bookingTransitionActions,
@@ -498,6 +510,7 @@ export default {
     BookingTransitions,
     CancellationRefundAudit,
     CancellationRefundState,
+    WithdrawalRequestBox,
     UserReportDialog,
   },
   mixins: [bookingPageShell],
@@ -652,6 +665,13 @@ export default {
     },
     cancellationRefundAudit() {
       return getCancellationRefundAudit(this.booking);
+    },
+    /** The open withdrawal request of the storefront's form, or `null`. */
+    withdrawalRequest() {
+      return openWithdrawalRequestOf(this.booking);
+    },
+    acceptWithdrawalAction() {
+      return BOOKING_ACTION.ACCEPT_WITHDRAWAL;
     },
   },
   beforeRouteEnter(to, from, next) {

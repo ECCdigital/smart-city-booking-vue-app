@@ -2082,6 +2082,41 @@
       "private": "Privat",
       "business": "Geschäftlich"
     },
+    "withdrawalRequest": {
+      "title": "Widerruf eingegangen am {date}",
+      "titleNoDate": "Widerruf eingegangen",
+      "urgent": "Handlungsbedarf",
+      "hint": "Die Buchung wurde über das Formular widerrufen. Bitte prüfen Sie, ob der Widerruf zulässig ist. Bis zur Entscheidung bleibt die Buchung gültig und der Zeitraum belegt.",
+      "hint-series": "Der Widerruf gilt für alle Termine der Serie. Nehmen Sie ihn auf der Seite eines Termins an; ablehnen können Sie ihn hier für die ganze Serie.",
+      "refund": {
+        "label": "Rückzahlung",
+        "original": "Ursprüngliche Zahlung verwenden",
+        "bank": "Überweisung auf IBAN {iban}",
+        "bankNoIban": "Überweisung",
+        "none": "Keine, die Buchung ist nicht bezahlt",
+        "paidLater": "Nicht angegeben, die Zahlung ist erst nach dem Widerruf eingegangen. Bitte klären Sie die Rückzahlung mit der buchenden Person."
+      },
+      "message": "Nachricht",
+      "accept": "Annehmen",
+      "reject": "Ablehnen",
+      "marker": "Widerruf offen",
+      "filter": "Widerruf",
+      "rejectDialog": {
+        "title": "Widerruf ablehnen",
+        "hint": "Der Widerruf wird abgelehnt und die Buchung bleibt bestehen. Es wird eine E-Mail mit Ihrer Begründung an die buchende Person gesendet.",
+        "hint-series": "Der Widerruf wird abgelehnt und die Buchungen der Serie bleiben bestehen. Es wird eine E-Mail mit Ihrer Begründung an die buchende Person gesendet.",
+        "reason": "Begründung",
+        "reason-required": "Bitte geben Sie eine Begründung an."
+      },
+      "rejected": {
+        "title": "Widerruf abgelehnt",
+        "message": "Die Kundin oder der Kunde erhält eine E-Mail mit der Begründung."
+      },
+      "rejectError": {
+        "title": "Fehler beim Ablehnen des Widerrufs",
+        "message": "Der Widerruf konnte nicht abgelehnt werden."
+      }
+    },
     "acceptWithdrawal": {
       "success": {
         "title": "Widerruf akzeptiert",
