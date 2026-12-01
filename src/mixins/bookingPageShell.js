@@ -55,6 +55,9 @@ export default {
       // downloaded.
       proofView: { open: false, field: null, upload: null },
       proofDownloadNotice: { open: false, field: null, upload: null },
+      // „Nachreichen anfordern“ on its way, as `bookingId:fieldId`: each
+      // call mails the booker, so a field is asked for once at a time.
+      proofRequests: [],
     };
   },
   computed: {
@@ -343,9 +346,12 @@ export default {
     /**
      * „Nachreichen anfordern“ of a field not handed in yet (`{ field }` of
      * `BookingProofs`) at one booking: the mail goes at once, the page reads
-     * the booking anew.
+     * the booking anew. A second click while it runs sends nothing.
      */
     async requestProof(booking, { field }) {
+      const key = `${booking.id}:${field.fieldId}`;
+      if (this.proofRequests.includes(key)) return;
+      this.proofRequests = [...this.proofRequests, key];
       try {
         await ApiBookingService.requestCustomerUpload(
           booking.tenantId || this.tenantId,
@@ -367,7 +373,16 @@ export default {
           ),
           type: "error",
         });
+      } finally {
+        this.proofRequests = this.proofRequests.filter((k) => k !== key);
       }
+    },
+    /** The fields of `booking` whose „Nachreichen anfordern“ is on its way. */
+    proofRequestsOf(booking) {
+      const prefix = `${booking.id}:`;
+      return this.proofRequests
+        .filter((key) => key.startsWith(prefix))
+        .map((key) => key.slice(prefix.length));
     },
     /** Saves the iCal `request` answers under `filename`; a failure toasts as the list's does. */
     async downloadCalendar(request, filename) {

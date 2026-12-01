@@ -85,7 +85,10 @@ import {
  * unchecked: how many in the warning, below it which required ones are
  * still missing, and
  * „Nachweise anfordern“, a mail to the booker of each booking with
- * missing ones. The release stays allowed; the hint only warns.
+ * missing ones. The release stays allowed; the hint only warns. A booking
+ * mailed is not mailed again: a retry after a failure asks only the rest,
+ * and the confirmation stays while the parent hands the same bookings anew
+ * (its props are inline arrays, new with every render).
  */
 export default {
   name: "BookingProofReleaseHint",
@@ -102,7 +105,7 @@ export default {
     },
   },
   data() {
-    return { sending: false, sent: false, error: null };
+    return { sending: false, sent: false, error: null, reminded: [] };
   },
   computed: {
     openCount() {
@@ -124,23 +127,34 @@ export default {
     canRemind() {
       return BookingPermissionService.allowReviewProof();
     },
+    /** Which bookings the hint is about, stable across renders. */
+    bookingKey() {
+      return this.bookings
+        .filter(Boolean)
+        .map((booking) => `${booking.tenantId}/${booking.id}`)
+        .join(",");
+    },
   },
   watch: {
-    bookings() {
+    bookingKey() {
       this.sent = false;
       this.error = null;
+      this.reminded = [];
     },
   },
   methods: {
     async remind() {
+      if (this.sending) return;
       this.sending = true;
       this.error = null;
       try {
         for (const entry of this.missing) {
+          if (this.reminded.includes(entry.id)) continue;
           await ApiBookingService.remindCustomerUploads(
             entry.tenantId,
             entry.id
           );
+          this.reminded = [...this.reminded, entry.id];
         }
         this.sent = true;
       } catch (error) {

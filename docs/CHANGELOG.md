@@ -71,6 +71,7 @@ Every release `v<major>.<minor>.<patch>` is tagged on its branch `version/<major
 
 ### Fixed
 
+-   Proof mails go out once: „Nachreichen anfordern“ in the section „Nachweise“ is held while its request runs, so a double click sends one mail. The hint „Nachweise anfordern“ at a release keeps „angefordert“ while the dialog renders the same bookings again (it showed the button anew, for instance after ticking „Nicht mehr fragen“), and a retry after a failure in a series mails only the bookings not mailed yet
 -   Section „Nachweise“: whoever checks proofs sees the notes of a rejected or overdue field again (result, reason, reviewer, download), with „Nachreichen anfordern“ below them; the button had taken the place of the list
 -   The old checkout of a single booking no longer fails at the payment with „Checkout process failed: Request failed with status code 400“: it sends the booking id to `POST /payments` as a list, as the backend requires; the booking itself had been stored
 -   The icon in the title of the dialogs for reports, suspensions and the blacklist sits level with the first line of the title

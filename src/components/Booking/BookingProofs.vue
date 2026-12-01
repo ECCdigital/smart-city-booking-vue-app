@@ -180,6 +180,7 @@
         type="button"
         class="booking-proofs__request primary--text text-body-2"
         data-test="booking-proofs-request"
+        :disabled="requesting.includes(field.fieldId)"
         @click="$emit('request', { field })"
       >
         <v-icon x-small color="primary">mdi-email-fast-outline</v-icon>
@@ -235,6 +236,11 @@ export default {
     canReview: {
       type: Boolean,
       default: false,
+    },
+    /** The fields whose „Nachreichen anfordern“ is on its way. */
+    requesting: {
+      type: Array,
+      default: () => [],
     },
   },
   methods: {
@@ -390,9 +396,14 @@ export default {
   margin-top: var(--scb-space-1);
 }
 
+.booking-proofs__request:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
 .booking-proofs__request-again:hover,
 .booking-proofs__request-again:focus-visible,
-.booking-proofs__request:hover,
+.booking-proofs__request:enabled:hover,
 .booking-proofs__request:focus-visible {
   text-decoration: underline;
 }

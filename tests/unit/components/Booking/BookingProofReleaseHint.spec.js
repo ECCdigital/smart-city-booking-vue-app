@@ -94,6 +94,55 @@ describe("BookingProofReleaseHint", () => {
     ]);
   });
 
+  it("keeps its confirmation where the parent hands the same bookings anew", async () => {
+    ApiBookingService.remindCustomerUploads.mockResolvedValue({});
+    const bookings = () => [booking("B1", [field("Vereinsausweis", "open")])];
+    const wrapper = hintFor(bookings());
+
+    await find(wrapper, "booking-proof-release-remind").trigger("click");
+    await vi.waitFor(() =>
+      expect(find(wrapper, "booking-proof-release-sent").exists()).toBe(true)
+    );
+    await wrapper.setProps({ bookings: bookings() });
+
+    expect(find(wrapper, "booking-proof-release-sent").exists()).toBe(true);
+    expect(find(wrapper, "booking-proof-release-remind").exists()).toBe(false);
+
+    await wrapper.setProps({
+      bookings: [booking("B9", [field("Vereinsausweis", "open")])],
+    });
+    expect(find(wrapper, "booking-proof-release-remind").exists()).toBe(true);
+  });
+
+  it("mails after a failure only the bookings not mailed yet", async () => {
+    ApiBookingService.remindCustomerUploads
+      .mockResolvedValueOnce({})
+      .mockRejectedValueOnce(new Error("x"))
+      .mockResolvedValue({});
+    const wrapper = hintFor(
+      [
+        booking("B1", [field("Vereinsausweis", "open")]),
+        booking("B3", [field("Vereinsausweis", "open")]),
+      ],
+      true
+    );
+
+    await find(wrapper, "booking-proof-release-remind").trigger("click");
+    await vi.waitFor(() =>
+      expect(find(wrapper, "booking-proof-release-error").exists()).toBe(true)
+    );
+    await find(wrapper, "booking-proof-release-remind").trigger("click");
+    await vi.waitFor(() =>
+      expect(find(wrapper, "booking-proof-release-sent").exists()).toBe(true)
+    );
+
+    expect(ApiBookingService.remindCustomerUploads.mock.calls).toEqual([
+      ["t1", "B1"],
+      ["t1", "B3"],
+      ["t1", "B3"],
+    ]);
+  });
+
   it("says so when the mail fails", async () => {
     ApiBookingService.remindCustomerUploads.mockRejectedValue(new Error("x"));
     const wrapper = hintFor([booking("B1", [field("Vereinsausweis", "open")])]);

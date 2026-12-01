@@ -5,6 +5,7 @@ import BookingProofReviewDialog from "@/components/Booking/BookingProofReviewDia
 import BookingProofViewer from "@/components/Booking/BookingProofViewer.vue";
 import BookingProofDownloadNotice from "@/components/Booking/BookingProofDownloadNotice.vue";
 import ApiMediaService from "@/services/api/ApiMediaService";
+import ApiBookingService from "@/services/api/ApiBookingService";
 import bookingPageShell from "@/mixins/bookingPageShell";
 import { proofFieldsOf } from "@/utils/customerUploads";
 
@@ -370,5 +371,80 @@ describe("bookingPageShell - the download of a proof", () => {
     confirmProofDownload.call(ctx);
     expect(ctx.downloadProof).toHaveBeenCalledWith(upload);
     expect(ctx.proofDownloadNotice.open).toBe(false);
+  });
+});
+
+describe("bookingPageShell - asking for a proof", () => {
+  const { requestProof } = bookingPageShell.methods;
+  const page = () => ({
+    tenantId: "t1",
+    proofRequests: [],
+    $t: (key) => key,
+    addToast: vi.fn(),
+    reload: vi.fn(),
+  });
+  const booking = { id: "B1", tenantId: "t1" };
+  const field = { fieldId: "f", label: "Satzung" };
+
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    vi.spyOn(ApiBookingService, "requestCustomerUpload");
+  });
+
+  it("sends one mail for a field while its request runs", async () => {
+    let answer;
+    ApiBookingService.requestCustomerUpload.mockReturnValue(
+      new Promise((resolve) => (answer = resolve))
+    );
+    const ctx = page();
+
+    const first = requestProof.call(ctx, booking, { field });
+    const second = requestProof.call(ctx, booking, { field });
+    expect(ctx.proofRequests).toEqual(["B1:f"]);
+    answer({});
+    await Promise.all([first, second]);
+
+    expect(ApiBookingService.requestCustomerUpload).toHaveBeenCalledTimes(1);
+    expect(ctx.proofRequests).toEqual([]);
+  });
+
+  it("lets the field be asked for again after a failure", async () => {
+    ApiBookingService.requestCustomerUpload.mockRejectedValueOnce(
+      new Error("x")
+    );
+    ApiBookingService.requestCustomerUpload.mockResolvedValueOnce({});
+    const ctx = page();
+
+    await requestProof.call(ctx, booking, { field });
+    await requestProof.call(ctx, booking, { field });
+
+    expect(ApiBookingService.requestCustomerUpload).toHaveBeenCalledTimes(2);
+    expect(ctx.proofRequests).toEqual([]);
+  });
+});
+
+describe("BookingProofs - a request on its way", () => {
+  it("holds the button of a field asked for", () => {
+    const fields = proofFieldsOf({
+      customerUploadState: {
+        state: "missing",
+        fields: [
+          {
+            fieldId: "f",
+            label: "Satzung",
+            required: true,
+            state: "open",
+            uploads: [],
+          },
+        ],
+      },
+    });
+    const button = (requesting) =>
+      mountComponent(BookingProofs, {
+        propsData: { fields, canReview: true, requesting },
+      }).find("[data-test='booking-proofs-request']");
+
+    expect(button([]).attributes("disabled")).toBeUndefined();
+    expect(button(["f"]).attributes("disabled")).toBe("disabled");
   });
 });
