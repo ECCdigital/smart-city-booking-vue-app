@@ -2,13 +2,7 @@
   <div v-if="fields.length > 0">
     <h2 class="mb-2">{{ $t("checkout.customer-uploads.title") }}</h2>
     <p class="text-body-2 mb-6">
-      {{
-        $t(
-          guest
-            ? "checkout.customer-uploads.group.intro-guest"
-            : "checkout.customer-uploads.group.intro"
-        )
-      }}
+      {{ $t("checkout.customer-uploads.group.intro") }}
     </p>
 
     <v-card v-for="field in fields" :key="field.id" outlined class="mb-4 pa-4">
@@ -43,17 +37,11 @@
         </div>
         <v-select
           :key="`${upload.key}-${resets}`"
-          :value="guest ? upload.attempts[0] : upload.attempts"
+          :value="upload.attempts"
           :items="memberItems(field, upload)"
-          :multiple="!guest"
-          :label="
-            $t(
-              guest
-                ? 'checkout.customer-uploads.group.for-one'
-                : 'checkout.customer-uploads.group.for'
-            )
-          "
-          :small-chips="!guest"
+          multiple
+          :label="$t('checkout.customer-uploads.group.for')"
+          small-chips
           dense
           outlined
           hide-details
@@ -138,7 +126,8 @@ import {
  * The upload fields "in the checkout" of a series
  * (in the UI „Nachweise“): the customer hands a file in once and chooses
  * the bookings of the series it counts for, each with the field the file
- * was chosen for. A guest has no choice: each file is for one booking.
+ * was chosen for; every booking with room is chosen at first, for a guest
+ * too.
  * Size, format and the number at each booking are checked before a file
  * is taken; the files go with the group checkout.
  */
@@ -160,11 +149,6 @@ export default {
     uploads: {
       type: Array,
       default: () => [],
-    },
-    /** Whether nobody is signed in: no choice of several bookings. */
-    guest: {
-      type: Boolean,
-      default: false,
     },
   },
 
@@ -218,8 +202,8 @@ export default {
 
     hasRoom(field) {
       return (
-        defaultGroupAttempts(field, this.uploads, this.members.length, false)
-          .length > 0
+        defaultGroupAttempts(field, this.uploads, this.members.length).length >
+        0
       );
     },
 
@@ -252,8 +236,7 @@ export default {
       const attempts = defaultGroupAttempts(
         field,
         this.uploads,
-        this.members.length,
-        this.guest
+        this.members.length
       );
       const refusal = precheckGroupCheckoutUpload(
         file,

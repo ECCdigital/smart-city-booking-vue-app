@@ -209,7 +209,6 @@
         :fields="uploadFields"
         :members="groupMembers"
         :uploads="groupCustomerUploads"
-        :guest="!me"
         @update:uploads="$emit('update:group-customer-uploads', $event)"
       ></checkout-group-customer-uploads>
       <checkout-customer-uploads

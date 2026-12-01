@@ -2777,9 +2777,7 @@
       },
       "group": {
         "intro": "Der Anbieter benötigt diese Nachweise zu jedem Termin der Serie. Eine Datei können Sie für mehrere Termine verwenden. Sie werden mit Ihrer Buchung gesendet.",
-        "intro-guest": "Der Anbieter benötigt diese Nachweise zu jedem Termin der Serie. Ohne Anmeldung laden Sie für jeden Termin eine eigene Datei hoch. Sie werden mit Ihrer Buchung gesendet.",
         "for": "Gilt für die Termine",
-        "for-one": "Gilt für den Termin",
         "member": "Termin {n} · {date}",
         "member-undated": "Termin {n}",
         "missing": "Fehlt noch für: {members}",

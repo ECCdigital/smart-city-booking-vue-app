@@ -747,12 +747,11 @@ describe("customerUploads - the files of a group checkout (ECCdigital/tickets#83
     expect(groupFilesAt(uploads, 1, "social")).toHaveLength(1);
   });
 
-  it("puts a new file at every booking with room, a guest's at the first", () => {
+  it("puts a new file at every booking with room, a guest's too", () => {
     const uploads = [upload("a", "card", [1])];
-    expect(defaultGroupAttempts(card, uploads, 3, false)).toEqual([0, 2]);
-    expect(defaultGroupAttempts(card, uploads, 3, true)).toEqual([0]);
+    expect(defaultGroupAttempts(card, uploads, 3)).toEqual([0, 2]);
     expect(
-      defaultGroupAttempts(card, [upload("a", "card", [0, 1])], 2, false)
+      defaultGroupAttempts(card, [upload("a", "card", [0, 1])], 2)
     ).toEqual([]);
   });
 

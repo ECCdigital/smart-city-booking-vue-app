@@ -23,7 +23,7 @@ const SIGNED_IN = {
   lastName: "Muster",
 };
 
-function mountStep(bookable, user = null) {
+function mountStep(bookable, user = null, extraProps = {}) {
   const store = new Vuex.Store({
     modules: {
       user: {
@@ -66,6 +66,7 @@ function mountStep(bookable, user = null) {
         location: null,
         comment: null,
       },
+      ...extraProps,
     },
   });
 }
@@ -143,4 +144,44 @@ describe("CheckoutContactDetails — Geschäftliche Buchung", () => {
       true
     );
   });
+});
+
+describe("CheckoutContactDetails — proofs of a series", () => {
+  const FIELD = {
+    id: "card",
+    label: "Vereinsausweis",
+    required: true,
+    formats: ["pdf"],
+    maxFiles: 1,
+    maxFileSizeMb: 10,
+  };
+  const MEMBERS = [
+    { timeBegin: Date.UTC(2027, 5, 1, 10) },
+    { timeBegin: Date.UTC(2027, 5, 8, 10) },
+    { timeBegin: Date.UTC(2027, 5, 15, 10) },
+  ];
+
+  for (const [who, user] of [
+    ["a guest", null],
+    ["a signed-in customer", SIGNED_IN],
+  ]) {
+    it(`puts a file of ${who} at every date of the series with room`, () => {
+      const wrapper = mountStep({ checkoutUploadFields: [FIELD] }, user, {
+        groupMembers: MEMBERS,
+        groupCustomerUploads: [],
+      });
+      const uploads = wrapper.findComponent({
+        name: "CheckoutGroupCustomerUploads",
+      });
+      const file = new File(["%PDF-1.4"], "ausweis.pdf", {
+        type: "application/pdf",
+      });
+
+      uploads.vm.onFileChosen(FIELD, { target: { files: [file], value: "" } });
+
+      const [[added]] = uploads.emitted("update:uploads");
+      expect(added).toHaveLength(1);
+      expect(added[0].attempts).toEqual([0, 1, 2]);
+    });
+  }
 });
