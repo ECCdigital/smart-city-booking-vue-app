@@ -404,6 +404,25 @@ describe("Instances: Nachweise von Buchenden in „Buchungsobjekte“", () => {
     expect(updatePublicInstance).toHaveBeenCalled();
   });
 
+  it("reloads the public instance once the instance is saved, even where the catalog fails", async () => {
+    ApiInstanceService.updateInstance.mockResolvedValue({});
+    ApiCatalogService.updateCatalog.mockRejectedValue(new Error("down"));
+    const { wrapper, updatePublicInstance } = await mountView({
+      tab: "bookables",
+    });
+    ApiInstanceService.getPublicInstance.mockClear();
+    await find(wrapper, "instance-customer-uploads-enabled")
+      .find("input")
+      .trigger("click");
+    await wrapper.vm.$nextTick();
+
+    await save(wrapper);
+
+    expect(ApiInstanceService.updateInstance).toHaveBeenCalled();
+    expect(ApiInstanceService.getPublicInstance).toHaveBeenCalled();
+    expect(updatePublicInstance).toHaveBeenCalled();
+  });
+
   it("saves a limit below the ceiling as a number", async () => {
     ApiInstanceService.updateInstance.mockResolvedValue({});
     ApiCatalogService.updateCatalog.mockResolvedValue({});

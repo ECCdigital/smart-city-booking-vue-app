@@ -478,6 +478,9 @@ export default {
       this.inProgress = true;
       try {
         await ApiInstanceService.updateInstance(this.instancePayload());
+        // The rest of the Admin UI reads the instance as stored at once,
+        // whatever the catalog's write answers.
+        await this.refreshPublicInstance();
         await ApiCatalogService.updateCatalog(this.catalogPayload());
         this.originalSnapshot = JSON.stringify({
           instance: this.instance,
@@ -485,7 +488,6 @@ export default {
         });
         this.secretsSaved.count += 1;
         this.notifySaved();
-        await this.refreshPublicInstance();
         await this.addToast({
           message: "Instanz erfolgreich aktualisiert",
           type: "success",
