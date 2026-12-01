@@ -9,6 +9,7 @@ Every release `v<major>.<minor>.<patch>` is tagged on its branch `version/<major
 
 ### Changed
 
+-   The admin UI addresses everyone with „Sie“: the refusal of a blacklisted address („Bei Fragen wenden Sie sich per Mail an …“), the banner of a tenant waiting for approval („Sie können Angebote vollständig vorbereiten … Sie erhalten eine Mail.“) and the notice on a declined tenant („Sie haben keinen Verwaltungszugriff mehr.“) said „du“
 -   A guest chooses the dates of a proof in the series checkout as a signed-in customer does: a file is preset for every date with room in its field and can be set for several, as in the storefront, instead of for the first date only. „Ohne Anmeldung laden Sie für jeden Termin eine eigene Datei hoch.“ is gone
 -   Series page, section „Nachweise“: each booking is headed by its number in semi-bold with its date and time beside it, above a thin line, instead of a small grey „Buchung #…“
 -   „Nachweise einreichen“ for a series: the link of a series from the mails opens all its bookings, as in the checkout of a series one card per proof with its dates („Termin n · Datum“), each with its state and files to replace or delete; after „Datei hochladen“ the chosen file waits with „Gilt für die Termine“ below it, every date that still takes one chosen at first, and „Einreichen“ sends it to the dates chosen. The page reads its bookings from `GET /api/v2/:tenant/customer-uploads-by-link`. Needs the backend with the link of a series
