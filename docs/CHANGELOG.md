@@ -71,6 +71,7 @@ Every release `v<major>.<minor>.<patch>` is tagged on its branch `version/<major
 
 ### Fixed
 
+-   Section „Nachweise“: whoever checks proofs sees the notes of a rejected or overdue field again (result, reason, reviewer, download), with „Nachreichen anfordern“ below them; the button had taken the place of the list
 -   The old checkout of a single booking no longer fails at the payment with „Checkout process failed: Request failed with status code 400“: it sends the booking id to `POST /payments` as a list, as the backend requires; the booking itself had been stored
 -   The icon in the title of the dialogs for reports, suspensions and the blacklist sits level with the first line of the title
 -   Group checkout names its failure ([ECCdigital/tickets#298](https://github.com/ECCdigital/tickets/issues/298)): the backend's bare `404 "Bookable not found"` shows „Dieses Angebot ist nicht mehr verfügbar und kann nicht gebucht werden.“ as the single checkout does, any other failure the general error toast, instead of only a line in the console

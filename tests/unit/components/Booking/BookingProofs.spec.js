@@ -96,6 +96,58 @@ describe("BookingProofs - „Nachreichen anfordern“", () => {
   });
 });
 
+describe("BookingProofs - a rejected field to whoever checks", () => {
+  const rejectedField = () =>
+    proofFieldsOf({
+      customerUploadState: {
+        state: "missing",
+        fields: [
+          {
+            fieldId: "f",
+            label: "Satzung",
+            required: true,
+            state: "rejected",
+            deadline: null,
+            uploads: [
+              {
+                mediaId: "m-rejected",
+                originalFileName: "satzung.pdf",
+                mimeType: "application/pdf",
+                uploadedAt: 1,
+                category: "normal",
+                review: {
+                  status: "rejected",
+                  reason: "Unleserlich",
+                  reviewedAt: Date.UTC(2026, 10, 2, 9, 30),
+                  reviewedByName: "Sabine Sachbearbeiterin",
+                  autoDeleted: false,
+                  fileDeleted: false,
+                },
+              },
+            ],
+          },
+        ],
+      },
+    });
+
+  it("lists its note with the reason beside „Nachreichen anfordern“", () => {
+    const wrapper = mountComponent(BookingProofs, {
+      propsData: { fields: rejectedField(), canReview: true },
+    });
+
+    expect(wrapper.find(".booking-proofs__note").text()).toContain(
+      "Sabine Sachbearbeiterin"
+    );
+    expect(wrapper.find(".booking-proofs__reason").text()).toContain(
+      "Unleserlich"
+    );
+    expect(wrapper.find(".booking-proofs__download").exists()).toBe(true);
+    expect(wrapper.find("[data-test='booking-proofs-request']").exists()).toBe(
+      true
+    );
+  });
+});
+
 describe("BookingProofs - the note of a checked proof", () => {
   it("keeps a normal file downloadable and says nothing of a deletion", () => {
     const wrapper = noteOf(checked("normal", false));
