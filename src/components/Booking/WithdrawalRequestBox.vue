@@ -1,9 +1,11 @@
 <template>
   <!--
-    An open withdrawal request (glossary „Widerrufsanfrage“), as a section card like the page's others: when
-    it came in, the refund the customer chose with the IBAN masked, and the
-    decision. Annehmen runs the existing acceptance through the host;
-    Ablehnen asks for the mandatory reason here.
+    An open withdrawal request (glossary „Widerrufsanfrage“), as a section
+    card like the page's others: when it came in, the refund the customer
+    chose with the IBAN masked, and the decision. On a booking Annehmen runs
+    the existing acceptance through the host; on a series both decisions
+    take every date with a request open, each in its dialog here. Ablehnen
+    asks for the mandatory reason.
 
     It waits for a decision, and says so three ways: the header tinted in the
     warning colour, a warning triangle, and for screen readers a region
@@ -32,7 +34,7 @@
       <p class="text-body-2 mb-4">
         {{
           series
-            ? $t("booking.withdrawalRequest.hint-series")
+            ? $tc("booking.withdrawalRequest.hint-series", request.count)
             : $t("booking.withdrawalRequest.hint")
         }}
       </p>
@@ -61,16 +63,45 @@
           {{ $t("booking.withdrawalRequest.reject") }}
         </v-btn>
         <v-btn
-          v-if="!series"
           color="primary"
           class="mb-1 withdrawal-request-box__accept"
-          @click="$emit('accept')"
+          @click="series ? openAccept() : $emit('accept')"
         >
           <v-icon left small>mdi-check</v-icon>
           {{ $t("booking.withdrawalRequest.accept") }}
         </v-btn>
       </div>
     </v-card-text>
+
+    <v-dialog v-model="accepting" persistent max-width="520px">
+      <v-card>
+        <v-card-title class="d-flex align-center">
+          <v-icon class="mr-2" color="orange">{{ icon }}</v-icon>
+          <span class="text-h6">{{
+            $t("booking.withdrawalRequest.acceptDialog.title")
+          }}</span>
+        </v-card-title>
+        <v-card-text>
+          <p class="text-body-2">
+            {{
+              $tc("booking.withdrawalRequest.acceptDialog.hint", request.count)
+            }}
+          </p>
+          <v-alert v-if="error" type="error" border="left" class="mb-0">
+            {{ error }}
+          </v-alert>
+        </v-card-text>
+        <v-card-actions class="px-4 pb-4">
+          <v-spacer />
+          <v-btn text :disabled="inProgress" @click="accepting = false">
+            {{ $t("actions.cancel") }}
+          </v-btn>
+          <v-btn color="primary" :loading="inProgress" @click="accept">
+            {{ $t("booking.withdrawalRequest.accept") }}
+          </v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
 
     <v-dialog v-model="rejecting" persistent max-width="520px">
       <v-card>
@@ -106,7 +137,7 @@
         </v-card-text>
         <v-card-actions class="px-4 pb-4">
           <v-spacer />
-          <v-btn text :disabled="inProgress" @click="closeReject">
+          <v-btn text :disabled="inProgress" @click="rejecting = false">
             {{ $t("actions.cancel") }}
           </v-btn>
           <v-btn color="error" :loading="inProgress" @click="reject">
@@ -138,11 +169,11 @@ export default {
   props: {
     /** As `openWithdrawalRequestOf()` reads it; nothing renders without. */
     request: { type: Object, default: null },
-    /** The booking whose request is rejected, or `null` for a series. */
+    /** The booking whose request is decided, or `null` for a series. */
     bookingId: { type: String, default: null },
-    /** The series whose request is rejected for all members. */
+    /** The series whose open requests are decided together. */
     groupBookingId: { type: String, default: null },
-    /** A series: accepted per member, rejected as a whole. */
+    /** A series: `request.count` dates with a request open. */
     series: { type: Boolean, default: false },
     /** Whoever may transition bookings decides (`allowTransition`). */
     canDecide: { type: Boolean, default: false },
@@ -150,6 +181,7 @@ export default {
   data() {
     return {
       icon: WITHDRAWAL_REQUEST_ICON,
+      accepting: false,
       rejecting: false,
       reason: "",
       inProgress: false,
@@ -176,58 +208,68 @@ export default {
   },
   methods: {
     ...mapActions({ addToast: "toasts/add" }),
+    openAccept() {
+      this.error = null;
+      this.accepting = true;
+    },
     openReject() {
       this.reason = "";
       this.error = null;
       this.rejecting = true;
       this.$nextTick(() => this.$refs.form?.resetValidation());
     },
-    closeReject() {
-      this.rejecting = false;
+    accept() {
+      return this.decide({
+        call: () =>
+          ApiGroupBookingService.acceptWithdrawal(this.groupBookingId),
+        doneKey: "booking.withdrawalRequest.accepted",
+        failKey: "booking.withdrawalRequest.acceptError",
+      });
     },
-    async reject() {
-      if (this.inProgress || !this.$refs.form.validate()) return;
+    reject() {
+      if (!this.$refs.form.validate()) return;
+      const reason = this.reason.trim();
+      return this.decide({
+        call: () =>
+          this.series
+            ? ApiGroupBookingService.rejectWithdrawal(
+                this.groupBookingId,
+                reason
+              )
+            : ApiBookingService.rejectWithdrawal(this.bookingId, reason),
+        doneKey: "booking.withdrawalRequest.rejected",
+        failKey: "booking.withdrawalRequest.rejectError",
+      });
+    },
+    /** Runs a decision; the page reloads after it (`decided`). */
+    async decide({ call, doneKey, failKey }) {
+      if (this.inProgress) return;
       this.inProgress = true;
       this.error = null;
       try {
-        const reason = this.reason.trim();
-        if (this.series) {
-          await ApiGroupBookingService.rejectWithdrawal(
-            this.groupBookingId,
-            reason
-          );
-        } else {
-          await ApiBookingService.rejectWithdrawal(this.bookingId, reason);
-        }
-        await this.addToast(
-          ToastService.createToast(
-            "booking.withdrawalRequest.rejected",
-            "success"
-          )
-        );
-        this.rejecting = false;
-        this.$emit("rejected");
+        await call();
+        await this.addToast(ToastService.createToast(doneKey, "success"));
+        this.close();
+        this.$emit("decided");
       } catch (error) {
         // One message, in the dialog and in the toast alike.
-        this.error = getApiErrorMessage(
-          error,
-          this.$t("booking.withdrawalRequest.rejectError.message")
-        );
+        this.error = getApiErrorMessage(error, this.$t(`${failKey}.message`));
         await this.addToast({
-          ...ToastService.createToast(
-            "booking.withdrawalRequest.rejectError",
-            "error"
-          ),
+          ...ToastService.createToast(failKey, "error"),
           message: this.error,
         });
         // Decided or gone meanwhile: the page shows what is current.
         if (shouldRefetch(error)) {
-          this.rejecting = false;
-          this.$emit("rejected");
+          this.close();
+          this.$emit("decided");
         }
       } finally {
         this.inProgress = false;
       }
+    },
+    close() {
+      this.accepting = false;
+      this.rejecting = false;
     },
   },
 };

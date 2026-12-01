@@ -93,7 +93,7 @@
           :booking-id="booking.id"
           :can-decide="canTransition"
           @accept="transition(acceptWithdrawalAction)"
-          @rejected="reload"
+          @decided="reload"
         />
 
         <v-card

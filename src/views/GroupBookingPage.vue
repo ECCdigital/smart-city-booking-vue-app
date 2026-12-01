@@ -97,7 +97,7 @@
           :request="withdrawalRequest"
           :group-booking-id="groupBooking.id"
           :can-decide="canTransition"
-          @rejected="reload"
+          @decided="reload"
         />
 
         <v-card outlined class="group-booking-page__members section-card">
@@ -146,6 +146,20 @@
                       class="ml-2"
                     >
                       {{ freeChip.label }}
+                    </v-chip>
+                    <!-- The dates the withdrawal request names. -->
+                    <v-chip
+                      v-if="withdrawalMarker(item)"
+                      x-small
+                      label
+                      :color="withdrawalMarker(item).color"
+                      :text-color="withdrawalMarker(item).textColor"
+                      class="ml-2 group-booking-page__member-withdrawal"
+                    >
+                      <v-icon left x-small>{{
+                        withdrawalMarker(item).icon
+                      }}</v-icon>
+                      {{ withdrawalMarker(item).label }}
                     </v-chip>
                   </div>
                   <div class="booking-row__subtitle">
@@ -394,7 +408,10 @@
 
 <script>
 import WithdrawalRequestBox from "@/components/Booking/WithdrawalRequestBox.vue";
-import { groupWithdrawalRequestOf } from "@/utils/withdrawalRequest";
+import {
+  groupWithdrawalRequestOf,
+  withdrawalRequestMarker,
+} from "@/utils/withdrawalRequest";
 import AdminLayout from "@/layouts/Admin.vue";
 import BookingPageEmptyState from "@/components/Booking/BookingPageEmptyState.vue";
 import BookingPageToolbar from "@/components/Booking/BookingPageToolbar.vue";
@@ -620,6 +637,7 @@ export default {
     actionLabel,
     displayStatus,
     isFree,
+    withdrawalMarker: withdrawalRequestMarker,
     statusColor,
     statusIcon,
     statusLabel,

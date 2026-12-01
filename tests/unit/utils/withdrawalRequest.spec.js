@@ -103,6 +103,15 @@ describe("groupWithdrawalRequestOf", () => {
     expect(groupWithdrawalRequestOf(undefined)).toBeNull();
   });
 
+  it("counts the dates with a request open", () => {
+    const members = [
+      booking({ id: "B-1", hooks: [hook(BANK)] }),
+      booking({ id: "B-2" }),
+      booking({ id: "B-3", hooks: [hook(BANK)] }),
+    ];
+    expect(groupWithdrawalRequestOf(members)?.count).toBe(2);
+  });
+
   it("counts the series paid where a member is", () => {
     const members = [
       booking({ id: "B-1", status: "payment_due", hooks: [hook()] }),

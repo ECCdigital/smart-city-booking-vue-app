@@ -63,13 +63,21 @@ export function openWithdrawalRequestOf(booking) {
   };
 }
 
-/** The open request of a series: the first member that has one, paid where any member is. */
+/**
+ * The open requests of a series: the first member's, paid where any member
+ * is, with `count` the dates that have one - each date may be withdrawn on
+ * its own, so not necessarily all.
+ */
 export function groupWithdrawalRequestOf(members = []) {
-  for (const member of members || []) {
-    const request = openWithdrawalRequestOf(member);
-    if (request) return { ...request, paid: members.some(isPaid) };
-  }
-  return null;
+  const open = (members || []).filter((member) =>
+    openWithdrawalRequestOf(member)
+  );
+  if (open.length === 0) return null;
+  return {
+    ...openWithdrawalRequestOf(open[0]),
+    paid: members.some(isPaid),
+    count: open.length,
+  };
 }
 
 /** The list's filter „Widerruf offen“: the bookings with an open request. */

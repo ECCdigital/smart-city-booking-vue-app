@@ -2087,7 +2087,7 @@
       "titleNoDate": "Widerruf eingegangen",
       "urgent": "Handlungsbedarf",
       "hint": "Die Buchung wurde über das Formular widerrufen. Bitte prüfen Sie, ob der Widerruf zulässig ist. Bis zur Entscheidung bleibt die Buchung gültig und der Zeitraum belegt.",
-      "hint-series": "Der Widerruf gilt für alle Termine der Serie. Nehmen Sie ihn auf der Seite eines Termins an; ablehnen können Sie ihn hier für die ganze Serie.",
+      "hint-series": "{count} Termin der Serie wurde über das Formular widerrufen, dieser ist in der Liste mit „Widerruf offen“ markiert. Bitte prüfen Sie, ob der Widerruf zulässig ist. „Annehmen“ und „Ablehnen“ gelten hier ausschließlich für Termine, deren Widerruf angefragt wurde. Sie können auch direkt auf der Seite der einzelnen Termine entscheiden. | {count} Termine der Serie wurden über das Formular widerrufen, diese sind in der Liste mit „Widerruf offen“ markiert. Bitte prüfen Sie, ob der Widerruf zulässig ist. „Annehmen“ und „Ablehnen“ gelten hier ausschließlich für Termine, deren Widerruf angefragt wurde. Sie können auch direkt auf der Seite der einzelnen Termine entscheiden.",
       "refund": {
         "label": "Rückzahlung",
         "original": "Ursprüngliche Zahlung verwenden",
@@ -2098,6 +2098,18 @@
       },
       "message": "Nachricht",
       "accept": "Annehmen",
+      "acceptDialog": {
+        "title": "Widerruf annehmen",
+        "hint": "Der Termin mit offenem Widerruf wird widerrufen. Das lässt sich nicht rückgängig machen. Es entstehen keine Kosten; Bezahltes wird vollständig erstattet. Die buchende Person erhält eine Bestätigung mit dem Widerrufbeleg per E-Mail. | Die {count} Termine mit offenem Widerruf werden widerrufen. Das lässt sich nicht rückgängig machen. Es entstehen keine Kosten; Bezahltes wird vollständig erstattet. Die buchende Person erhält eine Bestätigung mit einem gemeinsamen Widerrufbeleg per E-Mail."
+      },
+      "accepted": {
+        "title": "Widerruf angenommen",
+        "message": "Die Termine sind widerrufen; die buchende Person erhält eine Bestätigung per E-Mail."
+      },
+      "acceptError": {
+        "title": "Fehler beim Annehmen des Widerrufs",
+        "message": "Der Widerruf konnte nicht angenommen werden."
+      },
       "reject": "Ablehnen",
       "marker": "Widerruf offen",
       "filter": "Widerruf",
