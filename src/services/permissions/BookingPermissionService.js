@@ -39,6 +39,23 @@ class BookingPermissionService {
   }
 
   /**
+   * Checking a customer upload and „Erneut anfordern“:
+   * the backend's `booking.reviewCustomerUpload` - `manageBookings.updateAny`
+   * or the tenant owner. Not the instance owner by the special position: a
+   * proof is no business of the instance, only what they hold in the tenant
+   * counts.
+   */
+  static allowReviewProof() {
+    const tenantId = store.getters["tenants/currentTenantId"];
+    const permissions = user.state.data.permissions.tenants.find(
+      (p) => p.tenantId === tenantId
+    );
+    if (!permissions) return false;
+    if (permissions.isOwner) return true;
+    return !!permissions.manageBookings?.updateAny;
+  }
+
+  /**
    * The transitions - Freigeben, Als bezahlt markieren, Ablehnen /
    * Stornieren, Widerruf akzeptieren, Wiederherstellen, of a booking and of
    * a series: the backend's `booking.commit`, `pay`, `reject`,
