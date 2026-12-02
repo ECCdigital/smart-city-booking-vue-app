@@ -4,7 +4,7 @@
       ref="notice"
       :shown="outdated"
       :title="$t(`${textPrefix}.title`)"
-      :text="$t(`${textPrefix}.text`)"
+      :text="noticeText"
       :actions="noticeActions"
       :busy-action="busyAction"
       :error="errors.notice"
@@ -40,6 +40,7 @@ import {
   getGroupBookingErrorMessage,
 } from "@/utils/errorMessages";
 import { groupUsesInvoicePayment } from "@/utils/groupBookingInvoices";
+import { isPaid } from "@/utils/bookingStatus";
 import {
   isGroupInvoiceOutdated,
   isInvoiceOutdated,
@@ -50,7 +51,8 @@ import { groupInvoiceSpec, singleInvoiceSpec } from "@/utils/invoiceProduction";
  * The notice above Buchungsobjekte that the invoice no longer matches the
  * booking: period or total price changed after the newest invoice. It offers
  * the "Rechnung" menu's two actions - for a series member after the single /
- * aggregated choice - and "Keine neue Rechnung". Without `booking` it is the
+ * aggregated choice - and "Keine neue Rechnung"; once the booking is paid,
+ * the invoice is only created anew, not mailed. Without `booking` it is the
  * series page's notice for the aggregated invoice. A success asks the page
  * to `reload`.
  */
@@ -80,27 +82,42 @@ export default {
     series() {
       return !this.booking;
     },
+    members() {
+      return (this.groupBooking?.bookings || []).filter(Boolean);
+    },
     outdated() {
       if (!this.series) return isInvoiceOutdated(this.booking);
-      const members = (this.groupBooking?.bookings || []).filter(Boolean);
       return (
-        groupUsesInvoicePayment(members) && isGroupInvoiceOutdated(members)
+        groupUsesInvoicePayment(this.members) &&
+        isGroupInvoiceOutdated(this.members)
       );
+    },
+    /** Paid already - the series once every member is: the booker settled the old amount, so no new invoice goes out by mail. */
+    paid() {
+      return this.series
+        ? this.members.length > 0 && this.members.every(isPaid)
+        : isPaid(this.booking);
     },
     textPrefix() {
       return this.series ? "invoice.notice.series" : "invoice.notice.single";
     },
+    /** Once paid, the text adds that the old amount is settled. */
+    noticeText() {
+      const text = this.$t(`${this.textPrefix}.text`);
+      return this.paid ? `${text} ${this.$t(`${this.textPrefix}.paid`)}` : text;
+    },
     noticeActions() {
+      const send = {
+        key: "send",
+        label: this.$t("booking.page.documents.invoice-resend"),
+        variant: "primary",
+      };
       return [
-        {
-          key: "send",
-          label: this.$t("booking.page.documents.invoice-resend"),
-          variant: "primary",
-        },
+        ...(this.paid ? [] : [send]),
         {
           key: "only",
           label: this.$t("booking.page.documents.invoice-recreate"),
-          variant: "secondary",
+          variant: this.paid ? "primary" : "secondary",
         },
         {
           key: "dismiss",

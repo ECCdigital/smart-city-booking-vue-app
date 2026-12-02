@@ -33,7 +33,7 @@ function booking(overrides = {}) {
   return {
     id: "bk-1",
     tenantId: "tenant-1",
-    status: "confirmed",
+    status: "payment_due",
     paymentProvider: "invoice",
     attachments: [INVOICE],
     invoiceRelevantChangedAt: 2,
@@ -84,6 +84,30 @@ describe("BookingInvoiceNotice", () => {
         RECREATE,
         DISMISS,
       ]);
+    });
+
+    it("offers no mail once the booking is paid", () => {
+      const wrapper = mountNotice({
+        booking: booking({ status: "confirmed" }),
+      });
+
+      expect(
+        notice(wrapper)
+          .findAll("button")
+          .wrappers.map((b) => b.text())
+      ).toEqual([RECREATE, DISMISS]);
+    });
+
+    it("adds that the old amount is settled once paid, and only then", () => {
+      const PAID =
+        "Die Rechnung mit dem vorherigen Betrag wurde bereits beglichen.";
+      const paid = mountNotice({ booking: booking({ status: "confirmed" }) });
+      expect(notice(paid).text()).toContain(
+        `nachdem die Rechnung erstellt wurde. ${PAID}`
+      );
+
+      const unpaid = mountNotice({ booking: booking() });
+      expect(notice(unpaid).text()).not.toContain(PAID);
     });
 
     it("does not stand without an invoice or without a change", () => {
@@ -178,6 +202,29 @@ describe("BookingInvoiceNotice", () => {
       expect(notice(wrapper).text()).toContain(
         "Die Sammelrechnung passt nicht mehr zur Gruppenbuchung"
       );
+    });
+
+    it("offers no mail once every member is paid", () => {
+      const wrapper = mountNotice({
+        groupBooking: series([
+          booking({ status: "confirmed" }),
+          booking({ id: "bk-2", status: "confirmed" }),
+        ]),
+      });
+
+      expect(button(wrapper, RESEND)).toBeUndefined();
+      expect(button(wrapper, RECREATE)).toBeDefined();
+    });
+
+    it("still offers the mail while one member is unpaid", () => {
+      const wrapper = mountNotice({
+        groupBooking: series([
+          booking({ status: "confirmed" }),
+          booking({ id: "bk-2" }),
+        ]),
+      });
+
+      expect(button(wrapper, RESEND)).toBeDefined();
     });
 
     it("does not stand while no member changed", () => {

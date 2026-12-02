@@ -4040,11 +4040,13 @@
     "notice": {
       "single": {
         "title": "Die Rechnung passt nicht mehr zur Buchung",
-        "text": "Zeitraum oder Gesamtpreis wurden geändert, nachdem die Rechnung erstellt wurde."
+        "text": "Zeitraum oder Gesamtpreis wurden geändert, nachdem die Rechnung erstellt wurde.",
+        "paid": "Die Rechnung mit dem vorherigen Betrag wurde bereits beglichen."
       },
       "series": {
         "title": "Die Sammelrechnung passt nicht mehr zur Gruppenbuchung",
-        "text": "Zeitraum oder Gesamtpreis einer Buchung wurden geändert, nachdem die Sammelrechnung erstellt wurde."
+        "text": "Zeitraum oder Gesamtpreis einer Buchung wurden geändert, nachdem die Sammelrechnung erstellt wurde.",
+        "paid": "Die Sammelrechnung mit dem vorherigen Betrag wurde bereits beglichen."
       },
       "dismiss": {
         "label": "Keine neue Rechnung",
