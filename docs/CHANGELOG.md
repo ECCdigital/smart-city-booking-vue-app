@@ -33,6 +33,7 @@ Every release `v<major>.<minor>.<patch>` is tagged on its branch `version/<major
 
 ### Changed
 
+-   Paying by invoice without the permission ([ECCdigital/tickets#1451](https://github.com/ECCdigital/tickets/issues/1451)): the legacy checkout toasts „Zahlung auf Rechnung nicht möglich“ – „Zahlung auf Rechnung ist für Ihr Konto nicht freigeschaltet. Bitte wählen Sie eine andere Zahlungsart.“ for `invoice_payment_not_permitted` instead of the generic error
 -   Paid and unpaid cancellations told apart ([ECCdigital/tickets#809](https://github.com/ECCdigital/tickets/issues/809)), no more „Stornogebühr“. Needs the backend's `paymentState` (`PUT /bookings/:id/payment-state`):
     -   A booking cancelled before it was paid with a share kept shows „Restzahlung offen“ beside „Storniert“ in list, kanban and series page, with a filter of its own ([ECCdigital/tickets#1377](https://github.com/ECCdigital/tickets/issues/1377)). Its page has the tick „Restzahlung erhalten“; once ticked it counts as paid
     -   The pages of the cancellation link say whether the booking is paid and what is left; a request is cancelled free of charge
