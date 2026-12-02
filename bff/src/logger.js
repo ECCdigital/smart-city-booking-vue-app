@@ -145,6 +145,14 @@ function recordApiError(status, data, request = currentRequest()) {
   request.apiError = { status, code };
 }
 
+/** The request concerns this tenant: every later line names it. */
+function recordTenant(tenantId) {
+  const request = currentRequest();
+  if (request && tenantId) {
+    request.log = request.log.child({ tenant_id: tenantId });
+  }
+}
+
 /** An own error of the BFF, for the request line (`internal_error` from 500). */
 function recordOwnError(error) {
   const request = currentRequest();
@@ -167,6 +175,7 @@ module.exports = {
   errMessage,
   recordApiError,
   recordOwnError,
+  recordTenant,
   runInRequest,
   useDestination,
   version,

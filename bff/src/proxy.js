@@ -2,7 +2,7 @@ const { AsyncResource } = require("node:async_hooks");
 const { createProxyMiddleware } = require("http-proxy-middleware");
 const { apiBaseUrl } = require("./config");
 const { getAccessToken } = require("./cookies");
-const { currentRequest, recordApiError } = require("./logger");
+const { currentRequest, recordApiError, recordTenant } = require("./logger");
 const {
   API_TIMEOUT_MS,
   BackendTimeoutError,
@@ -42,6 +42,45 @@ function recordApiErrorOf(proxyRes, request) {
       // not JSON after all: the status stands
     }
   });
+}
+
+/**
+ * The API's own paths under `/api` and `/api/v2`; any other first segment
+ * is a tenant (`/api/:tenant/…`, `/api/v2/:tenant/…`), as is the one after
+ * `/api/tenants/` but `count` and `public`.
+ */
+const API_ROOTS = new Set([
+  "access",
+  "bookings",
+  "catalog",
+  "files",
+  "holidays",
+  "instances",
+  "invitations",
+  "memberships",
+  "rules",
+  "tenants",
+  "users",
+  "v2",
+  "webhooks",
+]);
+const API_V2_ROOTS = new Set(["dashboard", "favorites", "instance"]);
+const TENANTS_ROOTS = new Set(["count", "public"]);
+const TENANT_ID = /^[\w.-]{1,100}$/;
+
+/** The tenant an API path names, or `null`. */
+function tenantOfPath(path) {
+  const [api, first, second, third] = path.split("/").slice(1);
+  if (api !== "api") return null;
+  let tenantId = null;
+  if (first === "tenants") {
+    tenantId = TENANTS_ROOTS.has(second) ? null : second;
+  } else if (first === "v2") {
+    tenantId = third && !API_V2_ROOTS.has(second) ? second : null;
+  } else if (second && !API_ROOTS.has(first)) {
+    tenantId = first;
+  }
+  return tenantId && TENANT_ID.test(tenantId) ? tenantId : null;
 }
 
 /** The PDF preview renders on the API and may take longer than 30 s. */
@@ -84,7 +123,7 @@ function browserLeft(req, res) {
  * express.json consumes the stream before this middleware runs.
  */
 function createApiProxy() {
-  return createProxyMiddleware({
+  const proxy = createProxyMiddleware({
     target: apiBaseUrl,
     changeOrigin: true,
     on: {
@@ -122,6 +161,10 @@ function createApiProxy() {
       },
     },
   });
+  return function apiProxy(req, res, next) {
+    recordTenant(tenantOfPath(req.path));
+    return proxy(req, res, next);
+  };
 }
 
 module.exports = { createApiProxy };

@@ -115,6 +115,7 @@ describe("http.request — only from status 400 on or above 2 s", () => {
         http_status: 404,
         duration_ms: expect.any(Number),
         err_code: MISSING_BOOKING_CODE,
+        tenant_id: "tenant-a",
       }),
     ]);
   });
@@ -160,6 +161,46 @@ describe("http.request — only from status 400 on or above 2 s", () => {
         http_status: 401,
         err_code: "unauthorized",
       }),
+    ]);
+  });
+});
+
+describe("tenant_id — on a line through the proxy whose path names a tenant", () => {
+  it.each([
+    ["/api/tenant-a/bookables/7", "tenant-a"],
+    ["/api/tenants/tenant-a/users", "tenant-a"],
+    ["/api/v2/tenant-a/geo/search", "tenant-a"],
+    ["/api/instances/reports", undefined],
+    ["/api/tenants/count/check", undefined],
+    ["/api/tenants", undefined],
+    ["/api/users/7", undefined],
+    ["/api/v2/dashboard/summary", undefined],
+  ])("%s carries tenant_id %s", async (path, tenantId) => {
+    bff = await startBff();
+
+    const response = await get(path, { token: VALID_ACCESS_TOKEN });
+
+    expect(response.status).toBe(404);
+    const [line] = bff.lines();
+    expect(line).toEqual(
+      expect.objectContaining({ log_event: "http.request", http_route: "/*" })
+    );
+    expect(line.tenant_id).toBe(tenantId);
+  });
+
+  it("names the tenant on the api.call of a timeout, too", async () => {
+    bff = await startBff();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+
+    const pending = get(HANGING_PATH, { token: VALID_ACCESS_TOKEN });
+    await untilApiSees(HANGING_PATH);
+    await vi.advanceTimersByTimeAsync(30_000);
+    vi.useRealTimers();
+    await pending;
+
+    expect(bff.lines().map((line) => line.tenant_id)).toEqual([
+      "tenant-a",
+      "tenant-a",
     ]);
   });
 });
