@@ -251,6 +251,24 @@ describe("browser-errors — always 204, no line off the rules", () => {
     expect(browserErrorLines()).toEqual([]);
   });
 
+  it("takes an origin of PUBLIC_ORIGIN as its own behind a proxy that drops the port", async () => {
+    mapDir = sourceMapDir();
+    bff = await startBff({
+      SOURCE_MAP_DIR: mapDir,
+      PUBLIC_ORIGIN: "https://admin.example.de:8443",
+    });
+
+    await report(
+      { err_message: "boom" },
+      {
+        origin: "https://admin.example.de:8443",
+        headers: { "x-forwarded-host": "admin.example.de" },
+      }
+    );
+
+    expect(browserErrorLines()).toHaveLength(1);
+  });
+
   it("writes no line for a report without an origin", async () => {
     await startWithMaps();
 

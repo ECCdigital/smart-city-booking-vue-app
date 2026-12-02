@@ -1,5 +1,5 @@
 const express = require("express");
-const { adminUiRoot, sourceMapDir } = require("../config");
+const { adminUiRoot, publicOrigins, sourceMapDir } = require("../config");
 const { errMessage, log } = require("../logger");
 const { getRequestOrigin } = require("../publicUrl");
 const { createStackTranslator } = require("../stackTrace");
@@ -50,10 +50,21 @@ function readReport(body) {
   return report;
 }
 
-/** Only a browser on the BFF's own origin may report. */
+/**
+ * Only a browser on the BFF's own origin may report: one of PUBLIC_ORIGIN
+ * where it is set (a proxy may drop the port from the forwarded host), else
+ * the origin the request came to.
+ */
 function fromOwnOrigin(req) {
   const origin = req.get("origin");
   if (!origin) return false;
+  if (publicOrigins.length > 0) {
+    try {
+      return publicOrigins.includes(new URL(origin).origin);
+    } catch {
+      return false;
+    }
+  }
   const own = getRequestOrigin(req);
   if (!own) return false;
   try {
