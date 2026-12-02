@@ -342,6 +342,12 @@ import { isAwaitingPayment } from "@/utils/bookingStatus";
 import { continuesToProvider } from "@/utils/checkoutNextStep";
 import { checkoutSubmitLabel } from "@/utils/checkoutSubmit";
 import ToastService from "@/services/ToastService";
+import {
+  checkoutUploadErrorKey,
+  checkoutUploadFieldsOfItems,
+  checkoutUploadRefusalOf,
+  formatsLabel,
+} from "@/utils/customerUploads";
 import { mapActions } from "vuex";
 
 export default {
@@ -401,6 +407,14 @@ export default {
     initialBookWithoutDiscount: {
       type: Boolean,
       default: false,
+    },
+    /**
+     * The files of the upload fields "in the checkout" by field id;
+     * they go with the booking.
+     */
+    customerUploadFiles: {
+      type: Object,
+      default: () => ({}),
     },
   },
 
@@ -577,12 +591,44 @@ export default {
           this.showBlacklistRefusal(refusal);
           return;
         }
+        // A file refused or a required one missing:
+        // nothing was booked; back to the contact step with the files.
+        const uploadRefusal = !booked
+          ? checkoutUploadRefusalOf(error.response?.data)
+          : null;
+        if (uploadRefusal) {
+          this.showCustomerUploadRefusal(uploadRefusal);
+          return;
+        }
         const toastKey = getCheckoutErrorToastKey(error.response?.data);
         this.addToast(ToastService.createToast(toastKey, "error"));
         console.error("Checkout process failed:", error.message);
       } finally {
         this.isSubmitting = false;
       }
+    },
+
+    /** The refusal of a customer upload, its field named. */
+    showCustomerUploadRefusal({ code, params = {} }) {
+      const field = checkoutUploadFieldsOfItems([
+        this.leadItem,
+        ...(this.subsequentItems || []),
+      ]).find((candidate) => candidate.id === params.fieldId);
+      const reason = this.$t(checkoutUploadErrorKey(code), {
+        formats: formatsLabel(params.formats ?? field?.formats ?? []),
+        size: params.maxFileSizeMb ?? field?.maxFileSizeMb,
+        count: params.maxFiles ?? field?.maxFiles,
+        fields: (params.labels || []).join(", "),
+      });
+      this.addToast(
+        ToastService.createToast(
+          "checkout.customer-uploads.refused",
+          "error",
+          8000,
+          { message: field ? `${field.label}: ${reason}` : reason }
+        )
+      );
+      this.$emit("customer-upload-refused");
     },
 
     /** Keeps the refusal on the page, in view, instead of a toast. */
@@ -602,15 +648,17 @@ export default {
       const response = await ApiCheckoutService.checkout(
         this.tenant,
         payload,
-        false
+        false,
+        this.customerUploadFiles
       );
       if (response.status !== 200) throw new Error("Checkout service failed");
       return response;
     },
 
     async processPayment(booking) {
+      // `POST /payments` takes a list of booking ids, a single one too.
       const response = await ApiPaymentService.payments(
-        booking.id,
+        [booking.id],
         booking.tenantId
       );
       if (response.status !== 200) throw new Error("Payment processing failed");

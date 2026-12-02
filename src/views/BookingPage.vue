@@ -203,6 +203,60 @@
         </v-card>
 
         <v-card
+          v-if="proofFields"
+          outlined
+          class="booking-page__proofs section-card"
+        >
+          <v-card-title class="section-header">
+            <v-icon>mdi-file-certificate-outline</v-icon>
+            <span>{{ $t("booking.page.proofs.title") }}</span>
+          </v-card-title>
+          <v-divider />
+          <v-card-text>
+            <BookingProofs
+              :fields="proofFields"
+              :can-review="canReviewProofs()"
+              @view="viewProof"
+              @download="requestProofDownload"
+              @review="openProofReview(booking, $event)"
+              @request-again="openProofReview(booking, $event)"
+              :requesting="proofRequestsOf(booking)"
+              @request="requestProof(booking, $event)"
+            />
+            <BookingProofReviewDialog
+              :open="proofReview.open"
+              :target="proofReview.target"
+              :loading="proofReview.loading"
+              :error="proofReview.error"
+              @close="closeProofReview"
+              @submit="submitProofReview"
+            />
+            <BookingProofViewer
+              :open="proofView.open"
+              :field="proofView.field"
+              :upload="proofView.upload"
+              @close="closeProofView"
+              @download="requestProofDownload"
+            />
+            <BookingProofDownloadNotice
+              :open="proofDownloadNotice.open"
+              :file-name="
+                proofDownloadNotice.upload
+                  ? proofDownloadNotice.upload.originalFileName
+                  : ''
+              "
+              :retention-days="
+                proofDownloadNotice.field
+                  ? proofDownloadNotice.field.retentionDays
+                  : null
+              "
+              @close="closeProofDownloadNotice"
+              @confirm="confirmProofDownload"
+            />
+          </v-card-text>
+        </v-card>
+
+        <v-card
           v-if="comments.length > 0"
           outlined
           class="booking-page__comments section-card"
@@ -226,6 +280,45 @@
                 {{ comment.value }}
               </div>
             </div>
+          </v-card-text>
+        </v-card>
+
+        <v-card
+          v-if="hasRefund"
+          outlined
+          class="booking-page__refund section-card"
+        >
+          <v-card-title class="section-header">
+            <v-icon>mdi-cash-refund</v-icon>
+            <span>{{ $t("booking.page.refund.title") }}</span>
+          </v-card-title>
+          <v-divider />
+          <v-card-text>
+            <CancellationRefundAudit
+              v-if="cancellationRefundAudit"
+              :audit="cancellationRefundAudit"
+            />
+            <CancellationRefundState
+              :class="{ 'mt-3': cancellationRefundAudit }"
+              :booking="booking"
+              @reload="reload"
+            />
+          </v-card-text>
+        </v-card>
+
+        <v-card outlined class="booking-page__documents section-card">
+          <v-card-title class="section-header">
+            <v-icon>mdi-file-document-multiple-outline</v-icon>
+            <span>{{ $t("booking.page.documents.title") }}</span>
+          </v-card-title>
+          <v-divider />
+          <v-card-text>
+            <BookingDocumentActions
+              :booking="booking"
+              :group-booking="groupBooking"
+              @download="downloadDocument"
+              @reload="reload"
+            />
           </v-card-text>
         </v-card>
       </div>
@@ -311,28 +404,6 @@
               class="mt-3"
               :booking="booking"
               :group-booking="groupBooking"
-            />
-            <CancellationRefundAudit
-              v-if="cancellationRefundAudit"
-              class="mt-3"
-              :audit="cancellationRefundAudit"
-            />
-            <CancellationRefundState
-              class="mt-3"
-              :booking="booking"
-              @reload="reload"
-            />
-          </div>
-
-          <div class="booking-page__documents">
-            <div class="booking-caption booking-caption--spaced">
-              {{ $t("booking.page.documents.title") }}
-            </div>
-            <BookingDocumentActions
-              :booking="booking"
-              :group-booking="groupBooking"
-              @download="downloadDocument"
-              @reload="reload"
             />
           </div>
 
@@ -436,6 +507,10 @@ import AdminLayout from "@/layouts/Admin.vue";
 import BookingPageEmptyState from "@/components/Booking/BookingPageEmptyState.vue";
 import BookingPageToolbar from "@/components/Booking/BookingPageToolbar.vue";
 import BookingDocumentActions from "@/components/Booking/BookingDocumentActions.vue";
+import BookingProofs from "@/components/Booking/BookingProofs.vue";
+import BookingProofReviewDialog from "@/components/Booking/BookingProofReviewDialog.vue";
+import BookingProofViewer from "@/components/Booking/BookingProofViewer.vue";
+import BookingProofDownloadNotice from "@/components/Booking/BookingProofDownloadNotice.vue";
 import BookingAccessPoints from "@/components/Booking/BookingAccessPoints.vue";
 import BookingStatusPath from "@/components/Booking/BookingStatusPath.vue";
 import BookingTransitions from "@/components/Booking/BookingTransitions.vue";
@@ -463,7 +538,11 @@ import {
   bookingTransitionActions,
   transitionTarget,
 } from "@/utils/bookingStatus";
-import { getCancellationRefundAudit } from "@/utils/cancellationRefund";
+import {
+  getCancellationRefundAudit,
+  refundStateOf,
+} from "@/utils/cancellationRefund";
+import { proofFieldsOf } from "@/utils/customerUploads";
 import {
   bookedViaLabel,
   bookedViaTitle,
@@ -476,7 +555,7 @@ import UserPermissionService from "@/services/permissions/UserPermissionService"
 import { reportableAddresses } from "@/utils/reports";
 
 /**
- * The Buchungsseite (CONTEXT.md): one booking at `/bookings/:bookingId`,
+ * The Buchungsseite (GLOSSARY.md): one booking at `/bookings/:bookingId`,
  * reachable by a Buchungslink that names its tenant in `?tenant=`. It is a
  * host of `BookingTransitions` (spec E3): the state as a headline over its
  * path with the state's transitions; every action on the page ends in
@@ -491,6 +570,10 @@ export default {
     BookedViaBadge,
     BookingAccessPoints,
     BookingDocumentActions,
+    BookingProofs,
+    BookingProofReviewDialog,
+    BookingProofViewer,
+    BookingProofDownloadNotice,
     BookingPageEmptyState,
     BookingPageToolbar,
     BookingPaymentLink,
@@ -652,6 +735,14 @@ export default {
     },
     cancellationRefundAudit() {
       return getCancellationRefundAudit(this.booking);
+    },
+    /** The card „Erstattung“: a cancelled booking with a refund audit or a refund state. */
+    hasRefund() {
+      return !!this.cancellationRefundAudit || !!refundStateOf(this.booking);
+    },
+    /** The section „Nachweise“: only where the answer carries their state. */
+    proofFields() {
+      return proofFieldsOf(this.booking);
     },
   },
   beforeRouteEnter(to, from, next) {

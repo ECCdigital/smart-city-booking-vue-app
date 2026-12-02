@@ -39,6 +39,23 @@ class BookingPermissionService {
   }
 
   /**
+   * Checking a customer upload and „Erneut anfordern“:
+   * the backend's `booking.reviewCustomerUpload` - `manageBookings.updateAny`
+   * or the tenant owner. Not the instance owner by the special position: a
+   * proof is no business of the instance, only what they hold in the tenant
+   * counts.
+   */
+  static allowReviewProof() {
+    const tenantId = store.getters["tenants/currentTenantId"];
+    const permissions = user.state.data.permissions.tenants.find(
+      (p) => p.tenantId === tenantId
+    );
+    if (!permissions) return false;
+    if (permissions.isOwner) return true;
+    return !!permissions.manageBookings?.updateAny;
+  }
+
+  /**
    * The transitions - Freigeben, Als bezahlt markieren, Ablehnen /
    * Stornieren, Widerruf akzeptieren, Wiederherstellen, of a booking and of
    * a series: the backend's `booking.commit`, `pay`, `reject`,
@@ -78,7 +95,7 @@ class BookingPermissionService {
   }
 
   /**
-   * The Reichweite of CONTEXT.md: *any* for the instance owner, the tenant
+   * The Reichweite of GLOSSARY.md: *any* for the instance owner, the tenant
    * owner and `manageBookings.readAny` at the current tenant, *own* for every
    * other member. The Buchungsseite words a 404 by it.
    */
