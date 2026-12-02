@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   isGroupInvoiceOutdated,
+  isGroupPaymentLinkOutdated,
   isInvoiceOutdated,
   isPaymentLinkOutdated,
+  seriesUsesPaymentLink,
   latestInvoiceOf,
   paidPriceChange,
   usesPaymentLink,
@@ -174,6 +176,30 @@ describe("billingNotices", () => {
       expect(isPaymentLinkOutdated(linked({ paymentLinkSentAt: 200 }))).toBe(
         false
       );
+    });
+
+    it("is outdated for a series once a member's is, while every member pays over the link", () => {
+      expect(
+        isGroupPaymentLinkOutdated([
+          linked(),
+          linked({ priceChangedAt: undefined }),
+        ])
+      ).toBe(true);
+      expect(
+        isGroupPaymentLinkOutdated([linked(), linked({ status: "confirmed" })])
+      ).toBe(false);
+      expect(isGroupPaymentLinkOutdated([])).toBe(false);
+    });
+
+    it("has a series pay over the link only where every member does", () => {
+      expect(seriesUsesPaymentLink([linked(), linked()])).toBe(true);
+      expect(
+        seriesUsesPaymentLink([
+          linked(),
+          linked({ paymentProvider: "invoice" }),
+        ])
+      ).toBe(false);
+      expect(seriesUsesPaymentLink([])).toBe(false);
     });
 
     it("is not outdated without a price change or once dismissed", () => {

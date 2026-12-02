@@ -200,7 +200,7 @@ describe("BookingInvoiceNotice", () => {
       });
 
       expect(notice(wrapper).text()).toContain(
-        "Die Sammelrechnung passt nicht mehr zur Gruppenbuchung"
+        "Die Sammelrechnung passt nicht mehr zur Serienbuchung"
       );
     });
 

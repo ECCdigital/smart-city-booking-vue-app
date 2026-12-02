@@ -4044,7 +4044,7 @@
         "paid": "Die Rechnung mit dem vorherigen Betrag wurde bereits beglichen."
       },
       "series": {
-        "title": "Die Sammelrechnung passt nicht mehr zur Gruppenbuchung",
+        "title": "Die Sammelrechnung passt nicht mehr zur Serienbuchung",
         "text": "Zeitraum oder Gesamtpreis einer Buchung wurden geändert, nachdem die Sammelrechnung erstellt wurde.",
         "paid": "Die Sammelrechnung mit dem vorherigen Betrag wurde bereits beglichen."
       },
@@ -4068,6 +4068,10 @@
   "payment-link-notice": {
     "title": "Der Zahlungslink für die Buchung hat sich geändert",
     "text": "Der Gesamtpreis der Buchung wurde geändert, bitte versenden Sie den angepassten Zahlungslink.",
+    "series": {
+      "title": "Der Zahlungslink für die Serienbuchung hat sich geändert",
+      "text": "Der Gesamtpreis der Serienbuchung wurde geändert, bitte versenden Sie den angepassten Zahlungslink."
+    },
     "send": {
       "label": "Geänderten Link versenden",
       "done": "Der angepasste Zahlungslink wurde versendet.",
@@ -4078,6 +4082,14 @@
       "error": {
         "title": "Fehler beim Versenden",
         "message": "Der Zahlungslink konnte nicht versendet werden."
+      }
+    },
+    "send-series": {
+      "label": "Geänderten Link für die gesamte Serie versenden",
+      "done": "Der angepasste Zahlungslink für die gesamte Serie wurde versendet.",
+      "success": {
+        "title": "Zahlungslink versendet",
+        "message": "Der angepasste Zahlungslink für die gesamte Serie wurde an die buchende Person versendet."
       }
     },
     "dismiss": {

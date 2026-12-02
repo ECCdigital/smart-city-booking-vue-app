@@ -101,6 +101,20 @@ export function isPaymentLinkOutdated(booking) {
   );
 }
 
+/** Whether every member of a series awaits payment over the link: its aggregated link can go out. */
+export function seriesUsesPaymentLink(members = []) {
+  const bookings = members.filter(Boolean);
+  return bookings.length > 0 && bookings.every(usesPaymentLink);
+}
+
+/** The series is paid over its aggregated link while every member is, and one member's link is outdated. */
+export function isGroupPaymentLinkOutdated(members = []) {
+  return (
+    seriesUsesPaymentLink(members) &&
+    members.filter(Boolean).some(isPaymentLinkOutdated)
+  );
+}
+
 /**
  * The change of price a save would make to a booking already paid, as
  * `{ fromEur, toEur }`; `null` when it is not paid, was free or keeps its

@@ -125,6 +125,24 @@ export default {
     );
     return response.data;
   },
+  /** Sends the booker the series' aggregated payment link again, for the current total. */
+  async sendGroupPaymentLink(tenantId, groupBookingId) {
+    const t = tenantId || store.getters["tenants/currentTenantId"];
+    const response = await ApiClient.post(
+      `api/${t}/group-bookings/${groupBookingId}/payment-link/send`,
+      {}
+    );
+    return response.data;
+  },
+  /** "Nicht versenden" for the series: hides the payment-link notice on every member. */
+  async dismissGroupPaymentLinkNotice(tenantId, groupBookingId) {
+    const t = tenantId || store.getters["tenants/currentTenantId"];
+    const response = await ApiClient.post(
+      `api/${t}/group-bookings/${groupBookingId}/payment-link-notice/dismiss`,
+      {}
+    );
+    return response.data;
+  },
   async updateGroupBooking(tenantId, groupBookingId, updateData) {
     const t = tenantId || store.getters["tenants/currentTenantId"];
     const response = await ApiClient.put(

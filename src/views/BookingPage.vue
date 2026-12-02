@@ -92,7 +92,11 @@
           :group-booking="groupBooking"
           @reload="reload"
         />
-        <BookingPaymentLinkNotice :booking="booking" @reload="reload" />
+        <BookingPaymentLinkNotice
+          :booking="booking"
+          :group-booking="groupBooking"
+          @reload="reload"
+        />
 
         <v-card
           v-if="objects.length > 0"

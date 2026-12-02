@@ -18,8 +18,16 @@ vi.mock("@/services/api/ApiBookingService", () => ({
   },
 }));
 
+vi.mock("@/services/api/ApiGroupBookingService", () => ({
+  default: {
+    sendGroupPaymentLink: vi.fn(),
+    dismissGroupPaymentLinkNotice: vi.fn(),
+  },
+}));
+
 import BookingPaymentLinkNotice from "@/components/Booking/BookingPaymentLinkNotice.vue";
 import ApiBookingService from "@/services/api/ApiBookingService";
+import ApiGroupBookingService from "@/services/api/ApiGroupBookingService";
 
 const SEND = "Geänderten Link versenden";
 const DISMISS = "Nicht versenden";
@@ -148,5 +156,136 @@ describe("BookingPaymentLinkNotice", () => {
       "Für diese Buchung gibt es keinen Zahlungslink."
     );
     expect(wrapper.emitted("reload")).toHaveLength(1);
+  });
+
+  describe("for a booking of a series", () => {
+    const SEND_SERIES = "Geänderten Link für die gesamte Serie versenden";
+
+    function mountMember(members) {
+      const store = new Vuex.Store({ modules: { toasts } });
+      return mountComponent(BookingPaymentLinkNotice, {
+        store,
+        propsData: {
+          booking: booking(),
+          groupBooking: {
+            id: "grp-1",
+            tenantId: "tenant-1",
+            bookings: members,
+          },
+        },
+      });
+    }
+
+    it("offers to send the series' link where the whole series pays over it", () => {
+      const wrapper = mountMember([booking(), booking({ id: "bk-2" })]);
+
+      expect(notice(wrapper).text()).toContain(
+        "Der Zahlungslink für die Buchung hat sich geändert"
+      );
+      expect(
+        notice(wrapper)
+          .findAll("button")
+          .wrappers.map((b) => b.text())
+      ).toEqual([SEND, SEND_SERIES, DISMISS]);
+    });
+
+    it("does not offer it while a member pays otherwise", () => {
+      const wrapper = mountMember([
+        booking(),
+        booking({ id: "bk-2", status: "confirmed" }),
+      ]);
+
+      expect(button(wrapper, SEND_SERIES)).toBeUndefined();
+    });
+
+    it("sends the series' link and announces it", async () => {
+      ApiGroupBookingService.sendGroupPaymentLink.mockResolvedValue({});
+      const wrapper = mountMember([booking(), booking({ id: "bk-2" })]);
+
+      await button(wrapper, SEND_SERIES).trigger("click");
+      await flushPromises();
+      expect(ApiGroupBookingService.sendGroupPaymentLink).toHaveBeenCalledWith(
+        undefined,
+        "grp-1"
+      );
+      expect(ApiBookingService.sendPaymentLink).not.toHaveBeenCalled();
+      expect(wrapper.emitted("reload")).toHaveLength(1);
+
+      await wrapper.setProps({ booking: booking({ paymentLinkSentAt: 3 }) });
+      await flushPromises();
+
+      expect(wrapper.find('[role="status"]').text()).toBe(
+        "Der angepasste Zahlungslink für die gesamte Serie wurde versendet."
+      );
+    });
+  });
+
+  describe("on the series page", () => {
+    function mountSeries(members) {
+      const store = new Vuex.Store({ modules: { toasts } });
+      return mountComponent(BookingPaymentLinkNotice, {
+        store,
+        propsData: {
+          groupBooking: {
+            id: "grp-1",
+            tenantId: "tenant-1",
+            bookings: members,
+          },
+        },
+      });
+    }
+
+    it("stands for the Serienbuchung when a member's price changed", () => {
+      const wrapper = mountSeries([
+        booking(),
+        booking({ id: "bk-2", priceChangedAt: undefined }),
+      ]);
+
+      expect(notice(wrapper).text()).toContain(
+        "Der Zahlungslink für die Serienbuchung hat sich geändert"
+      );
+      expect(notice(wrapper).text()).toContain(
+        "Der Gesamtpreis der Serienbuchung wurde geändert"
+      );
+    });
+
+    it("does not stand while a member pays otherwise or no price changed", () => {
+      expect(
+        notice(
+          mountSeries([booking(), booking({ id: "bk-2", status: "confirmed" })])
+        ).exists()
+      ).toBe(false);
+      expect(
+        notice(
+          mountSeries([
+            booking({ priceChangedAt: undefined }),
+            booking({ id: "bk-2", priceChangedAt: undefined }),
+          ])
+        ).exists()
+      ).toBe(false);
+    });
+
+    it("sends and dismisses for the series", async () => {
+      ApiGroupBookingService.sendGroupPaymentLink.mockResolvedValue({});
+      ApiGroupBookingService.dismissGroupPaymentLinkNotice.mockResolvedValue(
+        {}
+      );
+      const wrapper = mountSeries([booking(), booking({ id: "bk-2" })]);
+
+      await button(wrapper, SEND).trigger("click");
+      await flushPromises();
+      await button(wrapper, DISMISS).trigger("click");
+      await flushPromises();
+
+      expect(ApiGroupBookingService.sendGroupPaymentLink).toHaveBeenCalledWith(
+        undefined,
+        "grp-1"
+      );
+      expect(
+        ApiGroupBookingService.dismissGroupPaymentLinkNotice
+      ).toHaveBeenCalledWith(undefined, "grp-1");
+      expect(ApiBookingService.sendPaymentLink).not.toHaveBeenCalled();
+      expect(wrapper.emitted("reload")).toHaveLength(2);
+    });
   });
 });
