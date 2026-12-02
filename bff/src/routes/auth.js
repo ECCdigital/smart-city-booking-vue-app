@@ -4,6 +4,7 @@ const {
   BackendUnreachableError,
   sendCaughtError,
 } = require("../backend");
+const { errMessage, log } = require("../logger");
 const {
   setSessionCookies,
   setKeycloakSessionCookies,
@@ -25,6 +26,14 @@ const {
 } = require("../publicUrl");
 
 const router = express.Router();
+
+/** Refresh and sign-out failing: diagnosis only, on debug. */
+function logAuthStep(logEvent, error) {
+  log().debug(
+    { log_event: logEvent, result: "failed", ...errMessage(error) },
+    "Auth step failed"
+  );
+}
 
 /** `response` (optional) hands on the `Retry-After` of a hit time limit. */
 function sendBackendError(res, status, data, fallbackMessage, response) {
@@ -79,7 +88,7 @@ async function refreshKeycloakSession(res, refreshToken) {
     });
     return { success: true, accessToken: tokens.access_token };
   } catch (error) {
-    console.error("Keycloak token refresh failed:", error.message);
+    logAuthStep("auth.refresh", error);
     clearAuthCookies(res);
     return { success: false, status: 401 };
   }
@@ -331,7 +340,7 @@ router.post("/logout", async (req, res) => {
         refreshToken,
       });
     } catch (err) {
-      console.error("Keycloak logout error:", err);
+      logAuthStep("auth.logout", err);
     }
   }
 
@@ -348,7 +357,7 @@ router.post("/logout", async (req, res) => {
         postLogoutRedirectUri,
       });
     } catch (err) {
-      console.error("Keycloak browser logout URL error:", err);
+      logAuthStep("auth.logout", err);
     }
   }
 
@@ -381,9 +390,11 @@ router.post("/refresh", async (req, res) => {
   } catch (error) {
     clearAuthCookies(res);
     if (error instanceof BackendUnreachableError) {
-      return res.status(502).json({ success: false, message: error.message });
+      return res
+        .status(error.status)
+        .json({ success: false, message: error.message });
     }
-    console.error("BFF refresh error:", error);
+    logAuthStep("auth.refresh", error);
     return res.status(401).json({
       success: false,
       message: "Token refresh failed",

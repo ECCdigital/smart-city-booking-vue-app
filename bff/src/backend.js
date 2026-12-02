@@ -1,24 +1,40 @@
 const { apiBaseUrl } = require("./config");
+const {
+  currentRequest,
+  log,
+  recordApiError,
+  recordOwnError,
+} = require("./logger");
 
-const DEFAULT_FETCH_TIMEOUT_MS = 10_000;
+/** How long the BFF waits for the API (log standard, ECCdigital/tickets#1419). */
+const API_TIMEOUT_MS = 30_000;
 
+/** The API cannot be reached: the BFF answers `502`. */
 class BackendUnreachableError extends Error {
   constructor(cause) {
     super(`Backend API unreachable at ${apiBaseUrl}`);
     this.name = "BackendUnreachableError";
     this.cause = cause;
     this.status = 502;
+    this.code = "backend_unreachable";
+  }
+}
+
+/** The API did not answer in time: the BFF answers `504`. */
+class BackendTimeoutError extends BackendUnreachableError {
+  constructor(timeoutMs) {
+    super(new Error(`Request timed out after ${timeoutMs}ms`));
+    this.name = "BackendTimeoutError";
+    this.status = 504;
+    this.code = "backend_timeout";
   }
 }
 
 /**
- * fetch with AbortController timeout. Aborts become BackendUnreachableError.
+ * fetch with AbortController timeout. An abort becomes BackendTimeoutError
+ * (a BackendUnreachableError, too).
  */
-async function fetchWithTimeout(
-  url,
-  options = {},
-  timeoutMs = DEFAULT_FETCH_TIMEOUT_MS
-) {
+async function fetchWithTimeout(url, options, timeoutMs) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -28,9 +44,7 @@ async function fetchWithTimeout(
     });
   } catch (error) {
     if (error?.name === "AbortError") {
-      throw new BackendUnreachableError(
-        new Error(`Request timed out after ${timeoutMs}ms`)
-      );
+      throw new BackendTimeoutError(timeoutMs);
     }
     throw error;
   } finally {
@@ -38,11 +52,45 @@ async function fetchWithTimeout(
   }
 }
 
+/**
+ * The one line for an API the BFF cannot reach or that answers too late:
+ * `api.call` `failed` on error. The request line then stays on info with the
+ * same `err_code`, so the problem is one error line.
+ */
+function logApiCallFailed({ method, route, error }) {
+  const request = currentRequest();
+  if (request) request.apiCallFailed = error.code;
+  log().error(
+    {
+      log_event: "api.call",
+      result: "failed",
+      err_code: error.code,
+      err_message: error.cause?.message || error.message,
+      http_method: method,
+      http_route: route,
+    },
+    error instanceof BackendTimeoutError
+      ? "API did not answer in time"
+      : "API unreachable"
+  );
+}
+
+/**
+ * The wrapper for every call of the BFF to the API: `x-request-id` of the
+ * request served, a timeout of 30 s. An unreachable API throws
+ * BackendUnreachableError, a timeout BackendTimeoutError, each logged once as
+ * `api.call`. An error answer of the API comes back as it is, its `code`
+ * noted for the request line.
+ */
 async function backendFetch(path, options = {}) {
+  const route = `/${String(path).replace(/^\//, "").split("?")[0]}`;
   const url = `${apiBaseUrl}${path.startsWith("/") ? path : `/${path}`}`;
+  const method = options.method || "GET";
+  const request = currentRequest();
   const headers = {
     Accept: "application/json",
     ...(options.headers || {}),
+    ...(request ? { "x-request-id": request.requestId } : {}),
   };
 
   let body = options.body;
@@ -53,21 +101,18 @@ async function backendFetch(path, options = {}) {
 
   let response;
   try {
-    response = await fetchWithTimeout(url, {
-      method: options.method || "GET",
-      headers,
-      body,
-    });
+    response = await fetchWithTimeout(
+      url,
+      { method, headers, body },
+      API_TIMEOUT_MS
+    );
   } catch (error) {
-    if (error instanceof BackendUnreachableError) {
-      console.error(
-        `BFF → API failed (${url}):`,
-        error.cause?.message || error.message
-      );
-      throw error;
-    }
-    console.error(`BFF → API failed (${url}):`, error.message);
-    throw new BackendUnreachableError(error);
+    const failure =
+      error instanceof BackendUnreachableError
+        ? error
+        : new BackendUnreachableError(error);
+    logApiCallFailed({ method, route, error: failure });
+    throw failure;
   }
 
   const text = await response.text();
@@ -80,28 +125,32 @@ async function backendFetch(path, options = {}) {
     }
   }
 
+  recordApiError(response.status, data);
   return { response, data, status: response.status, ok: response.ok };
 }
 
 /**
  * Answers an error caught around `backendFetch`: `502` when the backend is
- * unreachable, `500` (logged) for anything else.
+ * unreachable, `504` when it timed out (both logged as `api.call`), `500`
+ * for anything else, an own error logged on the request line.
  */
 function sendCaughtError(res, error, fallbackMessage) {
   if (error instanceof BackendUnreachableError) {
-    return res.status(502).json({
+    return res.status(error.status).json({
       success: false,
       message: error.message,
     });
   }
-  console.error(fallbackMessage, error);
+  recordOwnError(error);
   return res.status(500).json({ success: false, message: fallbackMessage });
 }
 
 module.exports = {
+  API_TIMEOUT_MS,
   backendFetch,
+  BackendTimeoutError,
   BackendUnreachableError,
-  sendCaughtError,
   fetchWithTimeout,
-  DEFAULT_FETCH_TIMEOUT_MS,
+  logApiCallFailed,
+  sendCaughtError,
 };

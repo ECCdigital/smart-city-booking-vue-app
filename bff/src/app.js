@@ -6,11 +6,15 @@ const authRoutes = require("./routes/auth");
 const ssoRoutes = require("./routes/sso");
 const { createApiProxy } = require("./proxy");
 const { createCsrfGuard } = require("./csrf");
+const { createRequestLog } = require("./requestLog");
 
 function createApp() {
   const app = express();
 
   app.disable("x-powered-by");
+
+  // request_id first, so every line and every call to the API carries it
+  app.use(createRequestLog());
 
   if (corsOrigins.length > 0) {
     app.use(
