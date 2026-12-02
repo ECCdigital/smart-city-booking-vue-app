@@ -137,6 +137,17 @@
                     >
                       {{ freeChip.label }}
                     </v-chip>
+                    <v-chip
+                      v-for="marker in settlementMarkers(item)"
+                      :key="marker.label"
+                      x-small
+                      label
+                      :color="marker.color"
+                      :text-color="marker.textColor"
+                      class="ml-2"
+                    >
+                      {{ marker.label }}
+                    </v-chip>
                   </div>
                   <div class="booking-row__subtitle">
                     {{ periodOf(item) }} · {{ objectsOf(item) }}
@@ -424,6 +435,7 @@ import {
   bookingTransitionActions,
   transitionTarget,
 } from "@/utils/bookingStatus";
+import { settlementMarkers } from "@/utils/cancellationRefund";
 
 /**
  * The Serienbuchungsseite (GLOSSARY.md): one series with its members at
@@ -606,6 +618,8 @@ export default {
     statusColor,
     statusIcon,
     statusLabel,
+    /** A member's chips of refund and remaining payment, as in the list. */
+    settlementMarkers,
     /** A member row's transitions: its state's, for whoever may transition bookings. */
     memberActions(member) {
       if (!this.canTransition) {

@@ -123,6 +123,83 @@ describe.each([
   });
 });
 
+/**
+ * A request is rejected free of charge in the backend: nothing remains to
+ * pay, whatever the tiers of the preview say.
+ */
+describe.each([
+  ["the confirmation page", mountVerify],
+  ["the request page", mountRequest],
+])("payment hint for a request on %s", (_, mount) => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+  });
+
+  it("says the request is cancelled free of charge", async () => {
+    const wrapper = await mount("requested");
+    const text = wrapper.text();
+
+    expect(text).toContain("Noch nicht bezahlt");
+    expect(text).toContain(
+      "Ihre Buchungsanfrage wird kostenfrei storniert. Es fallen für Sie keine Kosten an."
+    );
+    expect(text).not.toContain("bleibt noch zu zahlen");
+    expect(text).not.toContain("Noch ausstehend");
+    expect(text).not.toContain("request.");
+  });
+});
+
+/**
+ * The public status route carries no cancellation, so an ended booking cannot
+ * be told paid from unpaid there: no hint, the panel worded for a refund.
+ */
+describe("payment hint for a booking already cancelled", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+  });
+
+  it("leaves the hint out on the confirmation page", async () => {
+    const wrapper = await mountVerify("cancelled");
+    const text = wrapper.text();
+
+    expect(text).not.toContain("Noch nicht bezahlt");
+    expect(text).not.toContain("Noch ausstehend");
+    expect(wrapper.vm.paymentOutcome).toBeNull();
+  });
+});
+
+/** Hint and panel name the same amount: the preview's, not price less refund. */
+describe("payment hint where price and invoice differ", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+  });
+
+  it("names the panel's outstanding amount", async () => {
+    ApiBookingService.getBookingStatus.mockResolvedValue({
+      data: [statusEntry("payment_due")],
+    });
+    ApiBookingService.getHookCancellationRefundPreview.mockResolvedValue({
+      ...PREVIEW,
+      originalAmountEur: 38,
+      refundAmountEur: 28.5,
+      cancellationFeeEur: 9.5,
+    });
+    const wrapper = mountComponent(VerifyRejectBooking, {
+      propsData: { tenantId: "tenant-1" },
+      mocks: { $route: { query: { id: "bk-1", hookId: "hook-1" } } },
+    });
+    await flushPromises();
+    await wrapper.vm.$nextTick();
+    const text = wrapper.text();
+
+    expect(text).toContain("Ein Betrag von voraussichtlich 9,50");
+    expect(text).not.toContain("11,50");
+  });
+});
+
 describe("rejectPaymentOutcome for the customer", () => {
   it("leaves out the admin's note on marking the refund", () => {
     expect(

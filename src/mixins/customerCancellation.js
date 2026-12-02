@@ -1,5 +1,5 @@
 import ApiBookingService from "@/services/api/ApiBookingService";
-import { isFree, isPaid } from "@/utils/bookingStatus";
+import { BOOKING_STATUS, isFree, isPaid } from "@/utils/bookingStatus";
 import {
   customerRefundWording,
   expectedRefundEur,
@@ -19,7 +19,18 @@ import {
  * (`refundPreview`, `loadingRefundPreview`, `refundPreviewError`); the mixin
  * adds `bookingStatus`, `null` while unknown: the page then words the panel
  * for a refund and leaves the hint out.
+ *
+ * Only a booking that can still be cancelled gets the hint: an ended one is
+ * read off the public status route without its cancellation, so whether it
+ * was paid is not known there. A request is rejected free of charge: nothing
+ * remains to pay, and what was paid comes back in full.
  */
+const CANCELLABLE = [
+  BOOKING_STATUS.REQUESTED,
+  BOOKING_STATUS.PAYMENT_DUE,
+  BOOKING_STATUS.CONFIRMED,
+];
+
 export default {
   data() {
     return {
@@ -27,10 +38,24 @@ export default {
     };
   },
   computed: {
-    /** A price is set but not paid yet: nothing comes back. */
+    /** The booking is known and can still be cancelled. */
+    cancellable() {
+      return (
+        !!this.bookingStatus && CANCELLABLE.includes(this.bookingStatus.status)
+      );
+    },
+    /** Still a request: its rejection costs nothing. */
+    request() {
+      return (
+        this.cancellable &&
+        this.bookingStatus.status === BOOKING_STATUS.REQUESTED
+      );
+    },
+    /** A price is set but not paid yet, and not a request: nothing comes back, the rest is due. */
     unpaid() {
       return (
-        !!this.bookingStatus &&
+        this.cancellable &&
+        !this.request &&
         !isFree(this.bookingStatus) &&
         !isPaid(this.bookingStatus)
       );
@@ -39,13 +64,18 @@ export default {
       return customerRefundWording(this.unpaid);
     },
     paymentOutcome() {
-      if (!this.bookingStatus) return null;
+      if (!this.cancellable) return null;
       return rejectPaymentOutcome({
         customer: true,
+        request: this.request,
         free: isFree(this.bookingStatus),
         paid: isPaid(this.bookingStatus),
         priceEur: this.bookingStatus.priceEur,
         refundAmountEur: expectedRefundEur(this.refundPreview),
+        // The panel's amount, so hint and panel name the same one.
+        feeEur: this.refundPreview
+          ? Number(this.refundPreview.cancellationFeeEur || 0)
+          : null,
         previewFailed: this.refundPreviewError,
       });
     },

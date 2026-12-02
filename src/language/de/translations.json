@@ -1783,7 +1783,12 @@
         "feeDue": "Ein Betrag von voraussichtlich {amount} bleibt noch zu zahlen.",
         "feeUnknown": "Betrag unbekannt: Der noch ausstehende Betrag lässt sich gerade nicht berechnen. Er richtet sich trotzdem nach den Stornierungsregeln.",
         "settled": "Es fallen für Sie keine Kosten an.",
-        "dropped": "Es fallen für Sie voraussichtlich keine Kosten an."
+        "dropped": "Es fallen für Sie voraussichtlich keine Kosten an.",
+        "request": {
+          "paid": "Buchung bereits bezahlt",
+          "refund": "Ihre Buchungsanfrage wird kostenfrei storniert. Sie bekommen den vollständigen Betrag von {amount} zurück.",
+          "settled": "Ihre Buchungsanfrage wird kostenfrei storniert. Es fallen für Sie keine Kosten an."
+        }
       }
     },
     "cancellationRefund": {
@@ -2034,7 +2039,8 @@
       "typeSingle": "Einzel",
       "typeSeries": "Serie",
       "status": "Status",
-      "refund": "Rückerstattung"
+      "refund": "Rückerstattung",
+      "payment": "Restzahlung"
     },
     "action": {
       "confirm": "Freigeben",

@@ -157,6 +157,16 @@
           <v-icon x-small left>{{ freeChip.icon }}</v-icon>
           {{ freeChip.label }}
         </v-chip>
+        <v-chip
+          v-for="marker in settlementMarkers(element.bookingItem)"
+          :key="marker.label"
+          x-small
+          :color="marker.color"
+          :text-color="marker.textColor"
+        >
+          <v-icon x-small left>{{ marker.icon }}</v-icon>
+          {{ marker.label }}
+        </v-chip>
       </div>
 
       <v-tooltip v-if="!backlog" top>
@@ -186,6 +196,7 @@ import {
   statusLabel,
   bookingTransitionActions,
 } from "@/utils/bookingStatus";
+import { settlementMarkers } from "@/utils/cancellationRefund";
 
 export default {
   name: "BookingKanbanCard",
@@ -235,6 +246,8 @@ export default {
     statusIcon,
     statusLabel,
     bookingTransitionActions,
+    /** The chips of refund and remaining payment, as in the table. */
+    settlementMarkers,
     onOpenBooking(bookingId) {
       this.$emit("open-booking", bookingId);
     },

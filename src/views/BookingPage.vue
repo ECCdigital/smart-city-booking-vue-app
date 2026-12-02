@@ -316,6 +316,7 @@
               v-if="cancellationRefundAudit"
               class="mt-3"
               :audit="cancellationRefundAudit"
+              :status="booking.status"
             />
             <CancellationRefundState
               class="mt-3"

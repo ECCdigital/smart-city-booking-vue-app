@@ -152,7 +152,9 @@ import {
 } from "@/utils/bookingStatus";
 import {
   REFUND_STATE,
+  filterBookingsByPaymentState,
   filterBookingsByRefundState,
+  paymentStateMarker,
   refundStateMarker,
 } from "@/utils/cancellationRefund";
 import {
@@ -225,6 +227,8 @@ export default {
       // The refund filter (glossary „Erstattungsstand“), like the status
       // filter: nothing selected means no filter.
       refundFilter: [],
+      // The filter of the remaining payment („Restzahlung“), the same way.
+      paymentFilter: [],
       // The Buchungsweg filter, like the status filter.
       bookedViaFilter: [],
       api: {
@@ -290,8 +294,8 @@ export default {
     /**
      * The filter card behind the funnel (spec N1): the booking type as a
      * segment switch, the five states, the four Buchungswege and the two
-     * refund states as checkbox lists. One restriction for a type other than "all", one per selected
-     * state. The refund states only for the Reichweite *any*: under *own*
+     * states each of refund and remaining payment as checkbox lists. One restriction for a type other than "all", one per selected
+     * state. Refund and remaining payment only for the Reichweite *any*: under *own*
      * the backend leaves them out, and the filter would match nothing.
      */
     filterSections() {
@@ -353,6 +357,16 @@ export default {
             value: state,
             label: this.$t(`booking.refundState.value.${state}`),
             icon: refundStateMarker(state).icon,
+          })),
+        });
+        sections.push({
+          key: "payment",
+          label: this.$t("booking.filter.payment"),
+          selected: this.paymentFilter,
+          options: Object.values(REFUND_STATE).map((state) => ({
+            value: state,
+            label: this.$t(`booking.paymentState.value.${state}`),
+            icon: paymentStateMarker(state).icon,
           })),
         });
       }
@@ -427,6 +441,9 @@ export default {
       if (this.refundFilter.length > 0) {
         bookings = filterBookingsByRefundState(bookings, this.refundFilter);
       }
+      if (this.paymentFilter.length > 0) {
+        bookings = filterBookingsByPaymentState(bookings, this.paymentFilter);
+      }
       if (this.bookedViaFilter.length > 0) {
         bookings = filterBookingsByBookedVia(bookings, this.bookedViaFilter);
       }
@@ -469,6 +486,7 @@ export default {
       if (key === "type") this.bookingTypeFilter = selection;
       if (key === "status") this.statusFilter = selection;
       if (key === "refund") this.refundFilter = selection;
+      if (key === "payment") this.paymentFilter = selection;
       if (key === "bookedVia") this.bookedViaFilter = selection;
     },
     applyBookingTypeFilter(bookings) {

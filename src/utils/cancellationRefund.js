@@ -80,9 +80,19 @@ export function filterBookingsByRefundState(bookings, states) {
   return bookings.filter((booking) => states.includes(refundStateOf(booking)));
 }
 
+/** The list's filter of the remaining payment, as `filterBookingsByRefundState`. */
+export function filterBookingsByPaymentState(bookings, states) {
+  return bookings.filter((booking) => states.includes(paymentStateOf(booking)));
+}
+
 /** The chip of a refund state; `null` for none. */
 export function refundStateMarker(state) {
   return settlementMarker("refund", state);
+}
+
+/** The chip of a payment state („Restzahlung“); `null` for none. */
+export function paymentStateMarker(state) {
+  return settlementMarker("payment", state);
 }
 
 /** The chips beside Storniert: refund, then remaining payment, each where one is set. */
@@ -316,12 +326,14 @@ export function getCancellationRefundAudit(booking) {
 
 /**
  * Whether the audit is of a booking cancelled before it was paid: nothing
- * comes back, the share kept is still owed. `false` for a rejected request
- * and for an audit that does not say where the booking was cancelled from.
+ * comes back, the share kept is still owed. `false` for a rejected request,
+ * for an audit that does not say where the booking was cancelled from, and
+ * for a withdrawn booking (`status`, where given): its payment lapses.
  */
-export function isUnpaidCancellation(audit) {
+export function isUnpaidCancellation(audit, status) {
   return (
     !!audit &&
+    status !== BOOKING_STATUS.WITHDRAWN &&
     !audit.rejection &&
     !!audit.cancelledFrom &&
     audit.cancelledFrom !== BOOKING_STATUS.CONFIRMED
@@ -411,7 +423,8 @@ export function customerRefundWording(unpaid) {
  * booking gets the refund back, an unpaid one owes the fee only. A rejected
  * request costs nothing: what was paid comes back in full, without a
  * preview to weigh. `refundAmountEur` is `null` while no
- * preview is at hand; `previewFailed` tells a failed preview from one still
+ * preview is at hand; `feeEur`, where given, is the share kept as the preview
+ * names it, else it is the price less the refund; `previewFailed` tells a failed preview from one still
  * loading - the amount is then unknown, though the tenant's tiers still apply.
  * `customer` words the same outcome for the booker on the pages of the
  * cancellation link, addressing them directly.
@@ -424,6 +437,7 @@ export function rejectPaymentOutcome({
   paid,
   priceEur,
   refundAmountEur,
+  feeEur = null,
   previewFailed,
   customer = false,
 }) {
@@ -467,7 +481,10 @@ export function rejectPaymentOutcome({
     return { type: "warning", status, text: t("feeUnknown") };
   }
   if (refundAmountEur === null) return { type: "info", status, text: "" };
-  const fee = Math.round((Number(priceEur || 0) - refundAmountEur) * 100) / 100;
+  const fee =
+    feeEur === null
+      ? Math.round((Number(priceEur || 0) - refundAmountEur) * 100) / 100
+      : feeEur;
   return fee > 0
     ? { type: "warning", status, text: t("feeDue", { amount: currency(fee) }) }
     : { type: "success", status, text: t("dropped") };

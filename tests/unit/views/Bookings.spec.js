@@ -531,6 +531,49 @@ describe("Bookings", () => {
       const card = await openFilterCard(wrapper);
 
       expect(card.textContent).not.toContain("Rückerstattung");
+      expect(card.textContent).not.toContain("Restzahlung");
+    });
+  });
+
+  /**
+   * The filter of the remaining payment („Restzahlung“), like the refund
+   * filter: offen and erhalten, for the Reichweite *any* only.
+   */
+  describe("the remaining payment filter", () => {
+    function withPayments() {
+      const payment = (paymentState) => ({
+        cancelledFrom: "payment_due",
+        cancellationFeeEur: 10,
+        paymentState,
+      });
+      return [
+        booking({
+          id: "bk-due",
+          status: "cancelled",
+          cancellationRefund: payment("open"),
+        }),
+        booking({
+          id: "bk-received",
+          status: "cancelled",
+          cancellationRefund: payment("completed"),
+        }),
+        booking({ id: "bk-requested" }),
+      ];
+    }
+
+    beforeEach(() => {
+      BookingPermissionService.allowReadAny.mockReturnValue(true);
+    });
+
+    it("keeps only the bookings whose remaining payment came in", async () => {
+      const { wrapper } = await mountBookings({ bookings: withPayments() });
+
+      const card = await openFilterCard(wrapper);
+      expect(card.textContent).toContain("Restzahlung");
+      await toggleStatus(wrapper, "erhalten");
+
+      expect(funnelBadge(wrapper)).toBe("1");
+      expect(bookingIdsOf(wrapper, "BookingTable")).toEqual(["bk-received"]);
     });
   });
 

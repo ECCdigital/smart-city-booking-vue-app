@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   bookingStartsInText,
+  filterBookingsByPaymentState,
   filterBookingsByRefundState,
   getCancellationRefundAudit,
+  isUnpaidCancellation,
   formatAppliedTierRule,
   formatTierDeadline,
   formatTierRule,
@@ -115,6 +117,49 @@ describe("filterBookingsByRefundState", () => {
         (b) => b.id
       )
     ).toEqual(["bk-open", "bk-completed"]);
+  });
+});
+
+describe("filterBookingsByPaymentState", () => {
+  const paymentCancelled = (id, paymentState) => ({
+    id,
+    status: "cancelled",
+    cancellationRefund: { cancelledFrom: "payment_due", paymentState },
+  });
+  const bookings = [
+    paymentCancelled("bk-open", "open"),
+    paymentCancelled("bk-received", "completed"),
+    cancelled("bk-refund-open", "open"),
+    { id: "bk-confirmed", status: "confirmed" },
+  ];
+
+  it("keeps only the bookings whose remaining payment state is selected", () => {
+    expect(
+      filterBookingsByPaymentState(bookings, ["open"]).map((b) => b.id)
+    ).toEqual(["bk-open"]);
+    expect(
+      filterBookingsByPaymentState(bookings, ["open", "completed"]).map(
+        (b) => b.id
+      )
+    ).toEqual(["bk-open", "bk-received"]);
+  });
+});
+
+describe("isUnpaidCancellation", () => {
+  const unpaidAudit = { cancelledFrom: "payment_due", cancellationFeeEur: 10 };
+
+  it("is true for a booking cancelled before it was paid", () => {
+    expect(isUnpaidCancellation(unpaidAudit, "cancelled")).toBe(true);
+  });
+
+  it("is false for a withdrawn booking: its payment lapses", () => {
+    expect(isUnpaidCancellation(unpaidAudit, "withdrawn")).toBe(false);
+  });
+
+  it("is false for a booking cancelled out of Bestätigt", () => {
+    expect(
+      isUnpaidCancellation({ cancelledFrom: "confirmed" }, "cancelled")
+    ).toBe(false);
   });
 });
 
@@ -433,5 +478,18 @@ describe("rejectPaymentOutcome without a preview", () => {
       status: "Noch nicht bezahlt",
       text: "Die abgelehnte Buchungsanfrage ist für den Buchenden kostenfrei. Es steht somit keine Zahlung mehr aus.",
     });
+  });
+});
+
+describe("rejectPaymentOutcome with the preview's share kept", () => {
+  it("names `feeEur` rather than the price less the refund", () => {
+    expect(
+      rejectPaymentOutcome({
+        paid: false,
+        priceEur: 40,
+        refundAmountEur: 28.5,
+        feeEur: 9.5,
+      }).text.replace(/\s/g, " ")
+    ).toBe("Der Buchende muss noch den Einbehalt von 9,50 € zahlen.");
   });
 });

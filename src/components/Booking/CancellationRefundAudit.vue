@@ -24,11 +24,16 @@ export default {
       type: Object,
       default: null,
     },
+    /** The booking's state: a withdrawn one owes nothing, whatever it left. */
+    status: {
+      type: String,
+      default: null,
+    },
   },
   computed: {
     /** Cancelled before it was paid: what dropped away and what is owed. */
     unpaid() {
-      return isUnpaidCancellation(this.audit);
+      return isUnpaidCancellation(this.audit, this.status);
     },
     title() {
       return this.$t(
