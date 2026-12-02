@@ -2955,6 +2955,10 @@
       "title": "Zeitraum liegt in der Vergangenheit",
       "message": "Der gewählte Beginn liegt in der Vergangenheit. Bitte wählen Sie einen Zeitpunkt ab jetzt."
     },
+    "invoice_payment_not_permitted": {
+      "title": "Zahlung auf Rechnung nicht möglich",
+      "message": "Zahlung auf Rechnung ist für Ihr Konto nicht freigeschaltet. Bitte wählen Sie eine andere Zahlungsart."
+    },
     "address_blacklisted": {
       "title": "Buchung nicht möglich",
       "registrationTitle": "Registrierung nicht möglich",
