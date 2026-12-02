@@ -84,6 +84,8 @@ export function reportBrowserErrors({ Vue, router }) {
       page_route: pageRoute(router),
       client_version: process.env.VUE_APP_VERSION || undefined,
     });
+    // Plain fetch, not ApiClientService: no cookie, keepalive to survive a
+    // page that is leaving, and no refresh on 401 that could loop back here.
     try {
       fetch(endpoint, {
         method: "POST",

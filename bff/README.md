@@ -78,6 +78,8 @@ Then point the UI container at it with:
 | `NODE_ENV`                         | —                         | no                  | `production` → secure cookies when no override                                                                                         |
 | `CORS_ORIGINS`                     | —                         | no                  | Comma-separated origins for credentialed CORS (dev)                                                                                    |
 | `LOG_LEVEL`                        | —                         | no                  | `info` (default). `debug` only for a while during an incident, on one instance                                                         |
+| `SOURCE_MAP_DIR`                   | —                         | no                  | The Admin UI's hidden source maps for browser errors (default `bff/sourcemaps`, as the image puts them)                                |
+| `ADMIN_UI_ROOT`                    | —                         | no                  | nginx root with the served bundle, to correct stack columns for replaced placeholders (default `/app`)                                 |
 
 ## Logs
 
