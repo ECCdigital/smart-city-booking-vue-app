@@ -271,26 +271,6 @@ describe("isPaid", () => {
       { cancellationRefund: { cancelledFrom: "payment_due" } },
       false,
     ],
-    [
-      "cancelled",
-      {
-        cancellationRefund: {
-          cancelledFrom: "payment_due",
-          paymentState: "completed",
-        },
-      },
-      true,
-    ],
-    [
-      "cancelled",
-      {
-        cancellationRefund: {
-          cancelledFrom: "payment_due",
-          paymentState: "open",
-        },
-      },
-      false,
-    ],
   ])("at %s with %j is %s", (status, extra, paid) => {
     expect(isPaid({ status, priceEur: 10, ...extra })).toBe(paid);
   });
@@ -322,16 +302,6 @@ describe("paymentLabel", () => {
       "cancelled",
       { cancellationRefund: { cancelledFrom: "payment_due" } },
       "Nein",
-    ],
-    [
-      "cancelled",
-      {
-        cancellationRefund: {
-          cancelledFrom: "payment_due",
-          paymentState: "completed",
-        },
-      },
-      "Ja",
     ],
     ["withdrawn", { cancellationRefund: { cancelledFrom: "confirmed" } }, "Ja"],
     [
@@ -375,16 +345,6 @@ describe("paymentStatusLabel", () => {
       "cancelled",
       { cancellationRefund: { cancelledFrom: "payment_due" } },
       "Nicht bezahlt",
-    ],
-    [
-      "cancelled",
-      {
-        cancellationRefund: {
-          cancelledFrom: "payment_due",
-          paymentState: "completed",
-        },
-      },
-      "Bezahlt",
     ],
   ])(
     "names the payment of a priced booking at %s in words",

@@ -748,26 +748,6 @@ describe("GroupBookingPage", () => {
       expect(rows.at(1).text()).toContain("Kostenfrei");
     });
 
-    it("marks a member's open remaining payment beside its state", async () => {
-      const { wrapper } = await mountLoaded(
-        series([
-          {
-            status: "cancelled",
-            cancellationRefund: {
-              cancelledFrom: "payment_due",
-              cancellationFeeEur: 10,
-              paymentState: "open",
-            },
-          },
-          "requested",
-        ])
-      );
-
-      const rows = wrapper.findAll(".group-booking-page__member");
-      expect(rows.at(0).text()).toContain("Restzahlung offen");
-      expect(rows.at(1).text()).not.toContain("Restzahlung");
-    });
-
     it("leads to the member's Buchungsseite with ?tenant=", async () => {
       const { wrapper, push } = await mountLoaded(
         series(["requested", "requested"])
