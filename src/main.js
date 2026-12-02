@@ -23,11 +23,14 @@ import VueTheMask from "vue-the-mask";
 
 import "@/scss/main.scss";
 import FormatService from "@/services/FormatService";
+import { reportBrowserErrors } from "@/services/browserErrors";
 
 window._ = require("lodash");
 window.ApiClient = ApiClientService;
 
 Vue.config.productionTip = false;
+// Browser errors to the BFF's `browser-errors`; nothing in direct mode.
+reportBrowserErrors({ Vue, router });
 Vue.use(VueAxios, axios);
 Vue.use(VueTheMask);
 

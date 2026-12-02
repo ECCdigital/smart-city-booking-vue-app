@@ -20,6 +20,10 @@ function readBffPort() {
   }
 }
 
+// The bundle's version for browser errors (`client_version`, see
+// src/services/browserErrors.js); Vue CLI bakes every VUE_APP_* in.
+process.env.VUE_APP_VERSION = require("./package.json").version;
+
 const bffPort = readBffPort() || 3001;
 const bffDevTarget = process.env.BFF_DEV_URL || `http://localhost:${bffPort}`;
 
@@ -46,6 +50,13 @@ module.exports = {
       "/admin/api": bffProxy("/admin/api"),
       "/api": bffProxy("/api"),
     },
+  },
+  // Production builds `hidden` source maps: the bundle does not point at them,
+  // the Dockerfile moves them to the BFF, which translates browser errors.
+  configureWebpack(config) {
+    if (process.env.NODE_ENV === "production") {
+      config.devtool = "hidden-source-map";
+    }
   },
   lintOnSave: false,
   transpileDependencies: ["vuetify"],
