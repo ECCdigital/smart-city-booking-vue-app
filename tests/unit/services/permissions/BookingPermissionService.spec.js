@@ -254,7 +254,7 @@ describe("BookingPermissionService", () => {
 
   /**
    * The backend's `ownerAfterEdit`: a corrected first mail never hands a
-   * booking to its editor, unless they may delete every booking anyway.
+   * booking to its editor who may delete their own bookings only.
    */
   describe("mayTakeOverByMail", () => {
     it("refuses the editor's own address with deleteOwn alone", () => {
@@ -279,6 +279,12 @@ describe("BookingPermissionService", () => {
       expect(BookingPermissionService.mayTakeOverByMail(USER_ID)).toBe(true);
 
       signIn({ instanceOwner: true });
+      expect(BookingPermissionService.mayTakeOverByMail(USER_ID)).toBe(true);
+    });
+
+    it("lets the own address through without any delete right", () => {
+      signIn({ tenants: [membership({ updateAny: true })] });
+
       expect(BookingPermissionService.mayTakeOverByMail(USER_ID)).toBe(true);
     });
   });

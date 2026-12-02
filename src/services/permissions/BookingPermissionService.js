@@ -106,14 +106,19 @@ class BookingPermissionService {
    */
   static allowDelete(booking) {
     if (BookingPermissionService.allowDeleteAny()) return true;
+    return (
+      BookingPermissionService.holdsDeleteOwn() &&
+      BookingPermissionService.isOwner(booking)
+    );
+  }
+
+  /** The role level „Eigene löschen“ (`manageBookings.deleteOwn`) in the tenant. */
+  static holdsDeleteOwn() {
     const tenantId = store.getters["tenants/currentTenantId"];
     const permissions = user.state.data.permissions.tenants.find(
       (p) => p.tenantId === tenantId
     );
-    return (
-      !!permissions?.manageBookings?.deleteOwn &&
-      BookingPermissionService.isOwner(booking)
-    );
+    return !!permissions?.manageBookings?.deleteOwn;
   }
 
   /**
@@ -137,13 +142,17 @@ class BookingPermissionService {
   /**
    * Whether correcting the first mail of a booking of the Buchungsweg Admin
    * to `primaryMail` hands the booking over, as the backend decides
-   * (`ownerAfterEdit`): never to the editor themself, unless they may delete
-   * every booking anyway - with `deleteOwn` alone they could delete it.
+   * (`ownerAfterEdit`): never to the editor themself where they may delete
+   * their own bookings only - with `deleteOwn` alone they could delete it.
+   * Who may delete every booking, or none, takes it over.
    */
   static mayTakeOverByMail(primaryMail) {
     const ownId = String(user.state.data?.user?.id || "").toLowerCase();
     if (!ownId || primaryMail !== ownId) return true;
-    return BookingPermissionService.allowDeleteAny();
+    return (
+      BookingPermissionService.allowDeleteAny() ||
+      !BookingPermissionService.holdsDeleteOwn()
+    );
   }
 
   static allowRead(booking) {

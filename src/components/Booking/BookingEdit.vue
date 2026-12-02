@@ -1984,8 +1984,8 @@ export default {
     /**
      * Whether the save may go ahead: a corrected first mail of a booking made
      * by an admin hands it to another account, so the admin is asked first.
-     * Where the address is the editor's own and they may not delete every
-     * booking, the backend keeps the owner - the dialog says so and why.
+     * Where the address is the editor's own and they may delete their own
+     * bookings only, the backend keeps the owner - the dialog says so and why.
      */
     confirmOwnerChange() {
       const newOwner = ownerMovedTo(this.booking, this.selectedBooking);

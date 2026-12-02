@@ -86,8 +86,8 @@ export default {
     previousOwner: { type: String, default: "" },
     newOwner: { type: String, default: "" },
     /**
-     * The corrected address is the editor's own and they may not delete
-     * every booking: the booking stays with the previous account.
+     * The corrected address is the editor's own and they may delete their
+     * own bookings only: the booking stays with the previous account.
      */
     kept: { type: Boolean, default: false },
   },
