@@ -143,6 +143,10 @@ ${ADMIN_BFF_LOCATION}
       root /app;
       add_header Cache-Control "no-cache, no-store, must-revalidate" always;
     }
+    # Source maps stay with the BFF (browser errors), never on the web.
+    location ~* \.map\$ {
+      return 404;
+    }
     location ~* ^/(js|css|img|fonts)/ {
       root /app;
       try_files \$uri =404;
@@ -198,13 +202,23 @@ ${ADMIN_BFF_LOCATION}
       alias /app/index.html;
       add_header Cache-Control "no-cache, no-store, must-revalidate" always;
     }
+    # Source maps stay with the BFF (browser errors), never on the web.
+    location ~* \.map\$ {
+      return 404;
+    }
     location ^~ ${LOCATION_PATH}/js/ {
       alias /app/js/;
       add_header Cache-Control "public, max-age=31536000, immutable" always;
+      location ~* \.map\$ {
+        return 404;
+      }
     }
     location ^~ ${LOCATION_PATH}/css/ {
       alias /app/css/;
       add_header Cache-Control "public, max-age=31536000, immutable" always;
+      location ~* \.map\$ {
+        return 404;
+      }
     }
     location ^~ ${LOCATION_PATH}/img/ {
       alias /app/img/;

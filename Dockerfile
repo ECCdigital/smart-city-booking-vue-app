@@ -18,6 +18,13 @@ RUN npm cache clean --force
 COPY . .
 RUN npm ci
 RUN npm run build
+# The hidden source maps and the bundle they describe go to the BFF, which
+# translates browser errors; nginx never serves a map. The container replaces
+# placeholders in the served bundle only, so the BFF keeps the built one.
+RUN mkdir -p /sourcemaps/js \
+  && cp dist/js/*.js /sourcemaps/js/ \
+  && mv dist/js/*.js.map /sourcemaps/js/ \
+  && find dist -name '*.map' -delete
 
 # --- Runtime: nginx + node (for embedded BFF) ---
 FROM nginx:alpine
@@ -30,6 +37,7 @@ RUN apk add --no-cache nodejs=24.22.3-r0
 
 COPY --from=ui-builder /app/dist .
 COPY --from=bff-deps /bff /opt/admin-bff
+COPY --from=ui-builder /sourcemaps /opt/admin-bff/sourcemaps
 
 COPY build_utils/substitute_environment_variables.sh /substitute_environment_variables.sh
 COPY build_utils/docker-entrypoint.sh /docker-entrypoint.sh
