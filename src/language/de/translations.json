@@ -125,7 +125,7 @@
       "forbidden": "Sie haben keine Berechtigung für diese Aktion.",
       "booking_user_cancellation_disabled": "Diese Buchung kann nicht vom Buchenden storniert werden.",
       "booking_withdrawal_not_private": "Eine geschäftliche Buchung kann nicht widerrufen werden.",
-      "tenant_declined": "Dieser Mandant wurde vom Betreiber abgewiesen. Du hast keinen Verwaltungszugriff mehr.",
+      "tenant_declined": "Dieser Mandant wurde vom Betreiber abgewiesen. Sie haben keinen Verwaltungszugriff mehr.",
       "report_target_not_of_tenant": "Melden lassen sich nur Mitglieder des Mandanten und Bucher seiner Buchungen.",
       "report_target_tenant_owner": "Einen Besitzer des Mandanten melden nur Besitzer.",
       "report_target_instance_owner": "Einen Instanz-Owner kann niemand melden.",
@@ -145,7 +145,10 @@
       "blacklist_entry_exists": "Für diese Adresse oder Domain gibt es schon einen Eintrag.",
       "report_target_already_suspended": "Der User ist bereits instanzweit gesperrt.",
       "report_not_open": "Die Meldung ist nicht mehr offen. Sie wurde inzwischen erledigt oder zurückgezogen.",
-      "report_target_already_blacklisted": "Die Adresse steht bereits auf der Sperrliste. Es entstand keine Meldung."
+      "report_target_already_blacklisted": "Die Adresse steht bereits auf der Sperrliste. Es entstand keine Meldung.",
+      "customer_upload_already_reviewed": "Dieser Nachweis wurde inzwischen schon geprüft. Bitte laden Sie die Seite neu.",
+      "customer_upload_field_not_reviewed": "Dieses Feld ist nicht geprüft oder hat noch ungeprüfte Nachweise.",
+      "customer_upload_nothing_missing": "Für diese Buchung fehlt kein Pflicht-Nachweis mehr."
     },
     "not-found-codes": {
       "booking_not_found": "Die Buchung existiert nicht mehr.",
@@ -153,9 +156,31 @@
       "tenant_not_found": "Der Mandant existiert nicht mehr.",
       "blacklist_entry_not_found": "Der Eintrag steht nicht mehr auf der Sperrliste.",
       "report_none_open": "Zu diesem User oder dieser Adresse ist keine Meldung mehr offen.",
-      "report_not_found": "Die Meldung wurde nicht gefunden."
+      "report_not_found": "Die Meldung wurde nicht gefunden.",
+      "customer_upload_not_found": "Der Nachweis wurde nicht gefunden. Bitte laden Sie die Seite neu."
     },
     "bad-request-codes": {
+      "customer_upload_settings_invalid": "Die Einstellungen zu Nachweisen sind ungültig.",
+      "customer_upload_limit_out_of_range": "Eine Grenze für Nachweise muss eine ganze Zahl von 1 bis {max} sein.",
+      "customer_upload_reason_missing": "Bitte nennen Sie einen Grund.",
+      "customer_upload_reason_too_long": "Der Grund ist zu lang.",
+      "customer_upload_review_result_invalid": "Das Ergebnis der Prüfung ist ungültig.",
+      "customer_upload_formats_invalid": "Die Formate der Nachweise sind ungültig.",
+      "customer_upload_format_not_supported": "Nachweise können nur PDF, JPEG oder PNG sein.",
+      "customer_upload_formats_empty": "Wählen Sie für Nachweise mindestens ein Format.",
+      "customer_upload_retention_out_of_range": "Die Löschfrist für Nachweise ist höchstens {max} Tage.",
+      "customer_upload_reminder_out_of_range": "Die Erinnerung an Buchende vor der Einreichfrist muss eine ganze Zahl von Tagen ab 0 sein.",
+      "upload_field_invalid": "Ein Upload-Feld ist ungültig.",
+      "upload_field_duplicate_id": "Zwei Upload-Felder haben dieselbe Id.",
+      "upload_field_label_required": "Jedes Upload-Feld braucht eine Bezeichnung.",
+      "upload_field_max_files_out_of_range": "Ein Upload-Feld nimmt {min} bis {max} Dateien.",
+      "upload_field_format_not_allowed": "Ein Upload-Feld verlangt ein Format, das der Mandant nicht erlaubt.",
+      "upload_field_formats_empty": "Jedes Upload-Feld braucht mindestens ein Format.",
+      "upload_field_max_size_invalid": "Die Höchstgröße eines Upload-Felds muss über 0 MB liegen.",
+      "upload_field_max_size_above_instance": "Die Höchstgröße eines Upload-Felds liegt über der Grenze der Instanz von {max} MB.",
+      "upload_field_category_invalid": "Die Kategorie eines Upload-Felds ist ungültig.",
+      "upload_field_timing_invalid": "Der Zeitpunkt eines Upload-Felds ist ungültig.",
+      "upload_field_deadline_invalid": "Die Frist eines Upload-Felds muss eine ganze Zahl von Tagen ab 0 sein.",
       "invalid_status_change": "Dieser Statuswechsel ist nicht möglich.",
       "invalid_status": "In diesem Zustand kann keine Buchung angelegt werden.",
       "missing_payment_details": "Eine als bezahlt angelegte Buchung braucht Zahlungsart und Zahldatum.",
@@ -187,7 +212,128 @@
     "required": "Pflichtfeld",
     "integerRequired": "Ganzzahl erforderlich"
   },
+  "customer-proofs": {
+    "title": "Nachweise einreichen",
+    "intro": "{name} benötigt für Ihre Buchung noch Nachweise. Sie können sie bis zum Ende der Buchung einreichen und bis zur Prüfung ersetzen oder löschen. Besonders schutzwürdige Nachweise werden nach der Prüfung gelöscht.",
+    "booking": "Buchung #{id}",
+    "series": "Ihre Serienbuchung umfasst {count} Termine. Wählen Sie bei jedem Nachweis, für welche Termine eine Datei gilt.",
+    "for": "Gilt für die Termine",
+    "member": "Termin {n} · {date}",
+    "loading": "Buchung wird geladen …",
+    "none": "Für diese Buchung werden keine Nachweise benötigt.",
+    "required": "Pflicht",
+    "optional": "Optional",
+    "sensitive": "Besonders schutzwürdig",
+    "sensitive-hint": "Dieser Nachweis enthält besonders schützenswerte Daten. Die Datei wird deshalb sofort nach der Prüfung gelöscht.",
+    "state": {
+      "open": "Offen · bis {deadline} (noch {days} Tag) | Offen · bis {deadline} (noch {days} Tage)",
+      "open-without-deadline": "Offen",
+      "open-before-release": "Offen · vor Freigabe einzureichen",
+      "submitted": "Eingereicht · wird geprüft",
+      "rejected": "Abgelehnt · neu hochladen",
+      "requested-again": "Erneut angefordert · neu hochladen",
+      "overdue": "Frist abgelaufen am {deadline}",
+      "fulfilled": "Geprüft am {reviewedAt} · Datei gelöscht",
+      "fulfilled-kept": "Geprüft am {reviewedAt}"
+    },
+    "rejection-reason": "Grund der Ablehnung: {reason}",
+    "request-again-reason": "Grund: {reason}",
+    "late-hint": "Die Frist ist vorbei. Sie können trotzdem einreichen, {tenant} entscheidet, ob der Nachweis noch angenommen wird.",
+    "replace": "Ersetzen",
+    "delete": "Löschen",
+    "change-until-review": "Bis zur Prüfung können Sie die Datei ersetzen oder löschen.",
+    "change-until-review-sensitive": "Bis zur Prüfung können Sie die Datei ersetzen oder löschen. Nach der Prüfung wird sie gelöscht.",
+    "choose": "Datei hochladen",
+    "discard": "Verwerfen",
+    "send": "Einreichen",
+    "limits": "{formats} · max. {size} MB",
+    "uploaded": "Der Nachweis ist eingereicht.",
+    "deleted": "Die Datei ist gelöscht.",
+    "link": {
+      "invalid": {
+        "title": "Link ungültig",
+        "text": "Dieser Link ist ungültig. Bitte nutzen Sie den Link aus Ihrer letzten E-Mail zur Buchung."
+      },
+      "expired": {
+        "title": "Link abgelaufen",
+        "text": "Die Buchung ist beendet. Über diesen Link können Sie keine Nachweise mehr einreichen."
+      },
+      "error": {
+        "title": "Buchung nicht geladen",
+        "text": "Die Buchung konnte gerade nicht geladen werden. Bitte versuchen Sie es später noch einmal.",
+        "retry": "Erneut versuchen"
+      }
+    },
+    "errors": {
+      "format": "Diese Datei hat kein erlaubtes Format. Erlaubt: {formats}.",
+      "size": "Die Datei ist zu groß. Erlaubt sind höchstens {size} MB.",
+      "field-full": "Für diesen Nachweis sind höchstens {count} Dateien erlaubt. Ersetzen oder löschen Sie eine eingereichte Datei.",
+      "booking-limit": "Für diese Buchung sind schon so viele Nachweise gespeichert wie erlaubt.",
+      "virus": "In der Datei wurde Schadsoftware gefunden. Sie wurde nicht gespeichert.",
+      "scanner": "Die Datei kann gerade nicht geprüft werden. Bitte versuchen Sie es später erneut.",
+      "rate-limit": "Zu viele Versuche. Bitte versuchen Sie es später erneut.",
+      "not-open": "Für diese Buchung können Sie gerade keine Nachweise einreichen.",
+      "already-reviewed": "Dieser Nachweis wurde schon geprüft und kann nicht mehr geändert werden.",
+      "file-missing": "Bitte wählen Sie eine Datei aus.",
+      "not-found": "Dieser Nachweis wurde nicht gefunden. Bitte laden Sie die Seite neu.",
+      "link-invalid": "Dieser Link ist ungültig. Bitte nutzen Sie den Link aus Ihrer letzten E-Mail zur Buchung.",
+      "link-expired": "Die Buchung ist beendet. Über diesen Link können Sie keine Nachweise mehr einreichen.",
+      "target-invalid": "Diese Datei kann nicht für die gewählten Termine gelten. Bitte laden Sie die Seite neu.",
+      "generic": "Die Datei konnte nicht hochgeladen werden. Bitte versuchen Sie es erneut."
+    }
+  },
   "bookable": {
+    "uploadFields": {
+      "title": "Upload-Felder",
+      "intro": "Nachweise, die Buchende zu einer Buchung hochladen. Buchende sehen die Felder erst, wenn Checkout und Nachreichen sie anbieten.",
+      "limits": "Grenzen der Instanz: höchstens {fileSize} MB je Datei, {files} Dateien und {totalSize} MB je Buchung.",
+      "empty": "Noch keine Upload-Felder",
+      "untitled": "Neues Upload-Feld",
+      "add": "Upload-Feld hinzufügen",
+      "new": "Neues Upload-Feld anlegen",
+      "edit": "Upload-Feld bearbeiten",
+      "create": "Anlegen",
+      "save": "Speichern",
+      "cancel": "Abbrechen",
+      "files": "höchstens eine Datei | höchstens {count} Dateien",
+      "remove": "Upload-Feld löschen",
+      "remove-title": "Upload-Feld löschen?",
+      "remove-text": "Das Upload-Feld „{label}“ wird entfernt. Vermerke zu bereits eingereichten Nachweisen an Buchungen bleiben lesbar.",
+      "label": "Bezeichnung",
+      "hint": "Beschreibung",
+      "hint-hint": "Beschreiben Sie für Buchende, was sie hochladen sollen. Der Hinweis erscheint unter dem Titel am Upload-Feld.",
+      "required": "Pflicht",
+      "required-label": "Pflicht-Nachweis",
+      "required-hint": "Ein Pflicht-Nachweis gilt als Voraussetzung für die Buchung. Nur in dem Fall werden Nachweise als „fehlend“ oder „überfällig“ markiert.",
+      "formats": "Zulässige Formate",
+      "category": "Kategorie",
+      "categories": {
+        "normal": "Normal",
+        "sensitive": "Besonders schutzwürdig"
+      },
+      "sensitive-info": "Was heißt besonders schutzwürdig?",
+      "sensitive-warning": "Besonders schutzwürdig sind etwa Ausweise oder Gesundheitsdaten. Die Datei wird sofort nach der Prüfung automatisch gelöscht. Wägen Sie ab, ob eine Sichtprüfung vor Ort zum Zeitpunkt der Buchung ausreichend wäre.",
+      "timing": "Zeitpunkt des Uploads",
+      "timings": {
+        "checkout": "Während des Checkouts",
+        "beforeRelease": "Vor Freigabe der Buchung",
+        "afterConfirmation": "Nach Freigabe der Buchung"
+      },
+      "timing-hints": {
+        "checkout": "Der Pflicht-Nachweis muss hochgeladen werden, bevor die Buchung abgeschlossen werden kann. Optionale Nachweise können auch nach dem Checkout hochgeladen werden.",
+        "beforeRelease": "Der Nachweis kann nach Abschluss der Buchung hochgeladen werden. Ein Pflicht-Nachweis ist Voraussetzung für die manuelle Freigabe. (Funktioniert nicht bei automatischer Freigabe)",
+        "afterConfirmation": "Der Nachweis kann erst hochgeladen werden, sobald die Buchung freigegeben wurde. Bis zu Beginn der Buchung muss der Nachweis erfolgt sein."
+      },
+      "timing-auto-commit": "Dieses Buchungsobjekt gibt Buchungen automatisch frei. Der Nachweis kann dann erst nach der Freigabe hochgeladen werden.",
+      "deadline": "Frist vor Buchungsbeginn",
+      "deadline-hint": "Legen Sie fest, bis wann der Nachweis eingereicht werden soll. Ohne Angabe gilt der Buchungsbeginn als Frist.",
+      "validation": {
+        "label": "Geben Sie eine Bezeichnung an.",
+        "formatsEmpty": "Wählen Sie mindestens ein Format.",
+        "formatsOutsideTenant": "Der Mandant erlaubt nicht alle gewählten Formate.",
+        "deadline": "Geben Sie eine ganze Zahl von Tagen ab 0 an."
+      }
+    },
     "flow": {
       "enter": "Zum geführten Ablauf",
       "leave": "Zur Bearbeitungsseite",
@@ -571,7 +717,8 @@
         "pricing": "Preise & Kapazität",
         "relatedBookables": "Abhängigkeiten",
         "permissions": "Berechtigungen",
-        "additional": "Sonstiges"
+        "additional": "Sonstiges",
+        "additionalFields": "Zusätzliche Felder"
       },
       "nav": {
         "tabs": "Bereiche des Buchungsobjekts",
@@ -861,6 +1008,11 @@
         "hint": "Werte für die Felder von Instanz und Mandant, und Felder nur für dieses Objekt.",
         "summaryValues": "{count} Wert gesetzt | {count} Werte gesetzt",
         "summaryDefinitions": "{count} Feld definiert | {count} Felder definiert"
+      },
+      "uploadFields": {
+        "title": "Upload-Felder",
+        "hint": "Welche Nachweise Buchende zu einer Buchung hochladen.",
+        "summary": "{count} Upload-Feld | {count} Upload-Felder"
       },
       "requiredFields": {
         "title": "Pflichtfelder",
@@ -1319,10 +1471,72 @@
       },
       "cards": {
         "title": "Karten"
+      },
+      "customerUploads": {
+        "title": "Nachweise von Buchenden",
+        "intro": "Geben Sie frei, dass von den Buchenden für Buchungen Nachweise hochgeladen werden können. Nach Aktivierung der Funktion kann jeder Mandant die Nachweise für sich freischalten und für seine Buchungsobjekte Upload-Felder definieren.",
+        "enabled": "Upload-Funktion für Mandanten freigeben",
+        "enabled-hint": "Ohne Freigabe nimmt kein Mandant Nachweise an, auch wenn er sie freigeschaltet hat. Bereits hochgeladene, besonders schutzwürdige Nachweise werden weiter fristgerecht gelöscht.",
+        "limits": "Grenzen",
+        "limits-hint": "Legen Sie Begrenzungen für alle Mandanten fest. Ohne Angabe wird die angegebene Maximalgrenze genutzt.",
+        "maxFileSizeMb": "Maximale Dateigröße",
+        "maxFilesPerBooking": "Max. Anzahl je Buchung",
+        "maxTotalSizeMbPerBooking": "Max. Gesamtgröße je Buchung",
+        "limit-hint": "Maximalgrenze: {max}",
+        "deletion": {
+          "title": "So werden Nachweise gelöscht",
+          "normal": "Normale Nachweise bleiben auch nach der Prüfung bei der Buchung gespeichert und können heruntergeladen werden.",
+          "sensitive": "Besonders schutzwürdige Nachweise, etwa Ausweise oder Gesundheitsdaten, werden sofort gelöscht, sobald sie akzeptiert oder abgelehnt sind. Ungeprüfte löscht das System nach der Löschfrist, die jeder Mandant festlegt (höchstens {max} Tage).",
+          "start": "Die Löschfrist beginnt:",
+          "start-ticket": "bei Tickets mit dem Ende der Veranstaltung,",
+          "start-booking": "sonst mit dem Ende der Buchungszeit,",
+          "start-upload": "bei Buchungen ohne Buchungszeit mit dem Upload.",
+          "cancelled": "Wird eine Buchung vorher storniert, zurückgezogen oder abgelehnt, beginnt die Frist schon dann."
+        },
+        "virusScan": {
+          "title": "Virenscan",
+          "required": "Jede Datei wird vor dem Speichern auf Viren geprüft. Kann der Scanner nicht antworten, wird die Datei abgelehnt.",
+          "off": "Der Virenscan ist auf diesem Server ausgeschaltet. Nachweise werden ungeprüft gespeichert und für die Sachbearbeitung als „Nicht auf Viren geprüft“ markiert. Einschalten kann ihn nur der Betrieb des Servers."
+        },
+        "validation": {
+          "limit": "Geben Sie eine ganze Zahl von 1 bis {max} an oder lassen Sie das Feld leer."
+        }
       }
     }
   },
   "tenant": {
+    "customerUploads": {
+      "title": "Nachweise von Buchenden",
+      "intro": "Ermöglichen Sie Buchenden, zu einer Buchung bestimmte Nachweise hochzuladen. Dazu kann ein Vereinsausweis, ein Sozialpass oder auch eine unterzeichnete Nutzungsvereinbarung gehören. Welche Nachweise ein Buchungsobjekt verlangt und wann diese erbracht werden müssen, legen Sie jeweils im Buchungsobjekt unter „Upload-Felder“ fest.",
+      "enabled": "Nachweis-Upload freischalten",
+      "instance-off": "Die Instanz hat Nachweise von Buchenden nicht freigegeben. Erst nach der Freigabe unter „Instanz verwalten“ können Sie Nachweise freischalten.",
+      "instance-off-enabled": "Die Instanz hat Nachweise von Buchenden nicht freigegeben. Bis zur Freigabe nimmt dieser Mandant keine Nachweise an.",
+      "formats": {
+        "label": "Erlaubte Formate",
+        "hint": "Legen Sie fest, welche Formate insgesamt zulässig sind. Pro Upload-Feld können aus diesen Formaten die passenden Optionen gewählt werden.",
+        "pdf": "PDF",
+        "jpeg": "JPEG",
+        "png": "PNG"
+      },
+      "retentionDays": "Löschfrist für besonders schutzwürdige Nachweise",
+      "retentionDays-hint": "So viele Tage nach dem Ende der Buchung löscht das System ungeprüfte, besonders schutzwürdige Nachweise. Bei Tickets zählt das Ende der Veranstaltung, ohne Buchungszeit der Upload. Höchstens {max} Tage. Normale Nachweise bleiben bei der Buchung.",
+      "days": "Tage",
+      "reminderDays": "Erinnerung an Buchende vor der Einreichfrist",
+      "reminderDays-hint": "So viele Tage vor der Einreichfrist erinnert eine E-Mail die Buchenden an einen fehlenden Pflicht-Nachweis. Bei optionalen Nachweisen erfolgt keine Erinnerung.",
+      "staff-mails": "Benachrichtigungen für die Verwaltung",
+      "notifyOnSubmitted": "E-Mail „Nachweis eingereicht“",
+      "notifyOnSubmitted-hint": "Die gewählten Rollen erhalten eine E-Mail mit Link, wenn Nachweise eingereicht werden.",
+      "notifyOnOverdue": "E-Mail „Nachweis überfällig“",
+      "notifyOnOverdue-hint": "Die gewählten Rollen erhalten eine E-Mail mit Link, wenn die Frist eines Pflicht-Nachweises abläuft.",
+      "notifyRoles": "Empfänger der E-Mails zu Nachweisen",
+      "notifyRoles-hint": "Alle aktiven Mitglieder dieser Rollen erhalten die E-Mails „Nachweis eingereicht“ und „Nachweis überfällig“.",
+      "notifyRoles-missing": "Ohne Rolle erhält niemand diese E-Mails.",
+      "validation": {
+        "formats": "Wählen Sie mindestens ein Format.",
+        "retentionDays": "Geben Sie 0 bis 30 Tage an.",
+        "reminderDays": "Geben Sie eine ganze Zahl von Tagen ab 0 an."
+      }
+    },
     "reports": {
       "title": "Meldungen",
       "open-count": "{count} offen",
@@ -1422,16 +1636,20 @@
     },
     "cancellationRefundTiers": {
       "title": "Erstattungsstaffel bei Stornierungen",
-      "description": "Legen Sie fest, welcher Anteil des Buchungspreises abhängig von den verbleibenden Kalendertagen bis zum Buchungsbeginn erstattet wird. Die Regelung gilt für alle Buchungsobjekte dieses Mandanten.",
+      "description": "Legen Sie fest, welcher Anteil des Buchungspreises abhängig von der verbleibenden Zeit bis zum Buchungsbeginn erstattet wird. Ein Tag zählt 24 Stunden. Die Regelung gilt für alle Buchungsobjekte dieses Mandanten.",
       "empty": "Noch keine Erstattungsstufen definiert. Ohne Staffel werden 100 % erstattet.",
       "orderHint": "Die Stufen werden automatisch nach dem Vorlauf sortiert. Unterhalb der niedrigsten Stufe gilt deren Erstattung weiter.",
-      "daysBeforeStart": "Ab Tagen vor Buchungsbeginn",
+      "deadline": "Frist vor Buchungsbeginn",
+      "unit": "Einheit",
+      "unitDays": "Tage",
+      "unitHours": "Stunden",
       "refundPercentage": "Erstattung",
       "add": "Stufe hinzufügen",
       "edit": "Bearbeiten",
       "remove": "Stufe entfernen",
-      "tierTitle": "Ab {days} Tagen",
-      "tierDescription": "Ab {days} Kalendertagen vor Buchungsbeginn werden {percentage} % des Buchungspreises erstattet.",
+      "tierTitle": "Bis {deadline} vor Beginn",
+      "tierTitleAtStart": "Bis zum Beginn",
+      "tierDescription": "Bei Stornierung {rule} werden {percentage} % des Buchungspreises erstattet.",
       "lowestTierHint": "Diese Erstattung gilt auch bei einem geringeren Vorlauf bis unmittelbar vor dem Buchungsbeginn.",
       "createTitle": "Neue Erstattungsstufe anlegen",
       "editTitle": "Erstattungsstufe bearbeiten",
@@ -1440,11 +1658,15 @@
       "create": "Anlegen",
       "save": "Speichern",
       "deleteTitle": "Erstattungsstufe löschen?",
-      "deleteDescription": "Die Erstattungsstufe ab {days} Tagen wird entfernt.",
-      "nonNegativeDays": "Der Wert darf nicht negativ sein",
-      "uniqueDays": "Für diese Tagesgrenze existiert bereits eine Stufe",
+      "deleteDescription": "Die Erstattungsstufe „{rule}“ wird entfernt.",
+      "nonNegativeDeadline": "Der Wert darf nicht negativ sein",
+      "uniqueDeadline": "Für diese Frist existiert bereits eine Stufe, auch 1 Tag und 24 Stunden sind dieselbe Frist",
       "percentageRange": "Der Wert muss zwischen 0 und 100 liegen",
-      "monotonic": "Mit größerem Vorlauf darf die Erstattung nicht geringer werden.",
+      "refundRangeHint": "Möglich: {min} bis {max} %",
+      "refundRangeBoth": "Für diese Frist sind {min} bis {max} % möglich. Nicht mehr als bei „{longer}“ und nicht weniger als bei „{shorter}“.",
+      "refundRangeMax": "Für diese Frist sind 0 bis {max} % möglich. Nicht mehr als bei „{longer}“.",
+      "refundRangeMin": "Für diese Frist sind {min} bis 100 % möglich. Nicht weniger als bei „{shorter}“.",
+      "preferDays": "Für Buchende ist eine Frist in ganzen Tagen verständlicher. Statt „{hours}“ besser etwa „{days}“.",
       "withoutTimeSpanHint": "Buchungen ohne festen Zeitraum fallen unter keine Stufe der Staffel. Sie werden standardmäßig zu 100 % erstattet. Legen Sie bei Bedarf einen anderen Wert fest. Dieser Wert gilt für diesen Mandanten für alle Buchungen ohne Zeitraum.",
       "withoutTimeSpanLabel": "Erstattung ohne Zeitraum"
     },
@@ -1686,6 +1908,11 @@
     }
   },
   "booking": {
+    "staff-uploads": {
+      "title": "Nachweise",
+      "intro": "Liegen Ihnen Nachweise vor, laden Sie sie hier hoch: Sie gelten mit der Buchung als geprüft und akzeptiert. Fehlende Nachweise können Sie auf der Buchungsseite anfordern.",
+      "choose": "Datei wählen"
+    },
     "owner-change": {
       "title": "Buchung einem anderen Konto zuordnen?",
       "subtitle": "Die zugewiesene E-Mail-Adresse wurde geändert",
@@ -1695,7 +1922,11 @@
       "previous": "Bisher",
       "next": "Künftig",
       "confirm": "Änderung speichern",
-      "cancel": "Abbrechen"
+      "cancel": "Abbrechen",
+      "kept": {
+        "title": "E-Mail-Adresse ändern, Konto bleibt",
+        "message": "Die neue E-Mail-Adresse ist Ihre eigene. Sie wird an der Buchung gespeichert, die Buchung bleibt aber dem bisherigen Konto zugeordnet und wird nicht Ihrem Konto zugeordnet. Da Sie nur eigene Buchungen löschen dürfen, können Sie diese Buchung deshalb nicht löschen."
+      }
     },
     "booked-via": {
       "title": "Buchungsweg",
@@ -1722,9 +1953,32 @@
         "title": "Fehler beim Löschen",
         "message": "Die Buchung konnte nicht gelöscht werden."
       },
-      "requires-rejection": {
-        "title": "Stornierung erforderlich",
-        "message": "Nur angefragte oder abgelehnte Buchungen können gelöscht werden. Bitte stornieren Sie die Buchung."
+      "not-allowed": {
+        "title": "Löschen nicht erlaubt",
+        "message": "Sie dürfen diese Buchung nicht löschen.",
+        "series": "Eine ganze Serie darf nur löschen, wer alle Buchungen löschen darf."
+      },
+      "confirmed-hint": {
+        "message": "Diese Buchung wurde bereits bestätigt. Sie wurde weder storniert noch widerrufen.",
+        "paid": "Diese Buchung wurde bestätigt und ist bereits bezahlt ({amount}). Sie wurde weder storniert noch widerrufen.",
+        "series": "Diese Serie enthält bereits bestätigte Buchungen, die weder storniert noch widerrufen wurden."
+      },
+      "paid-hint": {
+        "message": "Diese Buchung ist bereits bezahlt ({amount}).",
+        "series": "Diese Serie enthält eine bereits bezahlte Buchung. | Diese Serie enthält {n} bereits bezahlte Buchungen.",
+        "refund-open": "Bitte stellen Sie sicher, dass der Buchende seine Rückzahlung erhalten hat, bevor Sie die Buchung löschen.",
+        "series-refund-open": "Bitte stellen Sie sicher, dass der Buchende seine Rückzahlung erhalten hat, bevor Sie die Serie löschen."
+      },
+      "acknowledge": {
+        "message": "Ich habe den Hinweis gelesen und will die Buchung trotzdem löschen.",
+        "series": "Ich habe den Hinweis gelesen und will die Serie trotzdem löschen."
+      },
+      "confirmation-required": {
+        "message": "Das Löschen betrifft bestätigte oder bezahlte Buchungen. Bitte bestätigen Sie es unten."
+      },
+      "payment-due-hint": {
+        "message": "Diese Buchung wurde bereits bestätigt. Die Zahlung dieser Buchung ist noch offen.",
+        "series": "Diese Serie enthält bereits bestätigte Buchungen. Die Serie enthält Buchungen mit offener Zahlung."
       }
     },
     "reject": {
@@ -1735,6 +1989,36 @@
       "error": {
         "title": "Fehler beim Stornieren",
         "message": "Die Buchung konnte nicht storniert werden."
+      },
+      "dialog": {
+        "request": {
+          "title": "Buchungsanfrage ablehnen",
+          "question": "Sind Sie sicher, dass Sie die Buchungsanfrage {id} ablehnen wollen?",
+          "reasonLabel": "Begründung der Ablehnung",
+          "reasonPlaceholder": "Aus welchem Grund wird die Anfrage abgelehnt?"
+        },
+        "booking": {
+          "title": "Buchung stornieren",
+          "question": "Sind Sie sicher, dass Sie die Buchung {id} stornieren wollen?",
+          "reasonLabel": "Begründung der Stornierung",
+          "reasonPlaceholder": "Aus welchem Grund wird die Stornierung durchgeführt?"
+        },
+        "payment": {
+          "free": "Kostenfreie Buchung",
+          "paid": "Bereits bezahlt: {amount}",
+          "unpaid": "Noch nicht bezahlt",
+          "refund": "Der Buchende bekommt {amount} zurück. Die Rückerstattung bleibt offen, bis Sie sie an der Buchung als erfolgt vermerken.",
+          "noRefund": "Der Buchende bekommt nichts zurück. Damit ist alles erledigt.",
+          "refundUnknown": "Betrag unbekannt: Die Erstattung konnte nicht berechnet werden. Der Buchende bekommt trotzdem zurück, was die Staffel des Mandanten vorsieht.",
+          "feeDue": "Der Buchende muss noch den Einbehalt von {amount} zahlen.",
+          "feeUnknown": "Betrag unbekannt: Der Einbehalt konnte nicht berechnet werden. Er fällt trotzdem nach der Staffel des Mandanten an.",
+          "settled": "Der Buchende zahlt nichts und bekommt nichts zurück. Damit ist alles erledigt.",
+          "request": {
+            "paid": "Buchung bereits bezahlt",
+            "refund": "Die abgelehnte Buchungsanfrage ist für den Buchenden kostenfrei. Der vollständige Betrag von {amount} wird zurückerstattet.",
+            "settled": "Die abgelehnte Buchungsanfrage ist für den Buchenden kostenfrei. Es steht somit keine Zahlung mehr aus."
+          }
+        }
       }
     },
     "userCancellation": {
@@ -1750,25 +2034,42 @@
       "cancellationFee": "Einbehalt",
       "refundShare": "{percentage} % Erstattung",
       "cancelledAt": "Storniert am",
-      "auditOverride": "Bei {days} Kalendertagen bis zum Beginn schlug die Mandantenregel {suggested} % vor. Angewendet wurden {applied} % (Admin-Überschreibung).",
-      "auditOverrideWithoutTimeSpan": "Die Buchung hat keinen Zeitraum. Die Mandantenregel schlug {suggested} % vor. Angewendet wurden {applied} % (Admin-Überschreibung).",
+      "auditOverride": "Die Mandantenregel schlug {suggested} % vor. Angewendet wurden {applied} % (Admin-Überschreibung).",
       "booking": "Buchung",
       "date": "Termin",
-      "days": "Tage",
+      "timeBeforeStart": "Vor Beginn",
+      "timeDays": "{n} Tag | {n} Tage",
+      "timeHours": "{n} Stunde | {n} Stunden",
+      "timeDaysAndHours": "{days} und {hours}",
+      "inDays": "{n} Tag | {n} Tagen",
+      "startsIn": "Die Buchung beginnt in {time}.",
+      "tierRule": "bis {deadline} vor Beginn",
+      "tierRuleAtStart": "bis zum Beginn",
+      "tierRuleBelow": "unter {deadline} vor Beginn",
+      "tierRuleAfterStart": "nach Beginn",
       "policyPercentage": "Vorschlag",
       "override": "Erstattung manuell überschreiben",
       "overridePercentage": "Einheitliche Erstattung",
       "percentageRange": "Der Wert muss zwischen 0 und 100 liegen",
-      "singlePolicy": "Bei {days} Kalendertagen bis zum Beginn schlägt die Mandantenregel {percentage} % Erstattung vor.",
+      "singlePolicy": "Bei Stornierung {time} vor Beginn schlägt die Mandantenregel {percentage} % Erstattung vor.",
+      "singlePolicyWithTier": "Es gilt die Erstattungsstufe „{tier}“: Die Mandantenregel schlägt {percentage} % Erstattung vor.",
       "singlePolicyWithoutTimeSpan": "Die Buchung hat keinen Zeitraum. Die Mandantenregel schlägt {percentage} % Erstattung vor.",
-      "userPolicySummary": "Bei {days} Kalendertagen bis zum Beginn beträgt die Erstattung {percentage} %.",
+      "singlePolicyAfterStart": "Die Buchung hat bereits begonnen. Die Mandantenregel schlägt {percentage} % Erstattung vor.",
+      "singlePolicyAfterStartWithTier": "Die Buchung hat bereits begonnen. Es gilt die Erstattungsstufe „{tier}“: Die Mandantenregel schlägt {percentage} % Erstattung vor.",
+      "userPolicySummary": "Sie stornieren {time} vor Beginn der Buchung.\n\nDie Erstattung beträgt voraussichtlich {percentage} %.",
+      "userPolicySummaryWithTier": "Sie stornieren {time} vor Beginn der Buchung. Es gilt die Erstattungsstufe: {tier}.\n\nDie Erstattung beträgt voraussichtlich {percentage} %.",
       "userPolicySummaryWithoutTimeSpan": "Die Buchung hat keinen festen Zeitraum. Die Erstattung beträgt {percentage} %.",
+      "userPolicySummaryAfterStart": "Die Buchung hat bereits begonnen.\n\nDie Erstattung beträgt voraussichtlich {percentage} %.",
+      "userPolicySummaryAfterStartWithTier": "Die Buchung hat bereits begonnen. Es gilt die Erstattungsstufe: {tier}.\n\nDie Erstattung beträgt voraussichtlich {percentage} %.",
       "groupPolicySingle": "Die Mandantenregel schlägt für alle Buchungen der Serie {percentage} % Erstattung vor.",
       "groupPolicyMixed": "Pro Termin (chronologisch nach Buchungsbeginn) können unterschiedliche Erstattungswerte gelten. Ohne Überschreibung werden die Einzelwerte je Termin angewendet.",
+      "rejectionAudit": "Die Anfrage wurde abgelehnt. Das Ablehnen war für den Buchenden kostenfrei: Es wurde kein Betrag einbehalten.",
       "previewError": "Die Erstattungsvorschau konnte nicht geladen werden.",
       "finalAmountHint": "Der endgültige Erstattungsbetrag wird zum Zeitpunkt Ihrer Bestätigung berechnet.",
       "cancelGroup": "Gesamte Serie stornieren",
       "cancelSingle": "Nur diese Buchung stornieren",
+      "rejectGroup": "Gesamte Serie ablehnen",
+      "rejectSingle": "Nur diese Buchung ablehnen",
       "bankDetailsTitle": "Bankverbindung des Kunden (optional)",
       "bankDetailsHintSingle": "Diese Buchung wurde bereits bezahlt{amount}. Sie können optional die Bankverbindung des Kunden angeben.",
       "bankDetailsHintGroup": "Mindestens eine Buchung der Serie wurde bereits bezahlt{amount}. Sie können optional die Bankverbindung des Kunden für die Sammel-Stornorechnung angeben.",
@@ -1795,6 +2096,24 @@
         "title": "Rückerstattung nicht gespeichert",
         "message": "Der Stand der Rückerstattung konnte nicht gespeichert werden."
       }
+    },
+    "proofState": {
+      "label": "Nachweise",
+      "marker": {
+        "overdue": "Nachweis überfällig",
+        "missing": "Nachweis fehlt",
+        "toReview": "Nachweis zu prüfen"
+      },
+      "release-hint": "Es ist {count} Nachweis offen bzw. ungeprüft. | Es sind {count} Nachweise offen bzw. ungeprüft.",
+      "release-hint-series": "In der Serie ist {count} Nachweis offen bzw. ungeprüft. Freigeben ist trotzdem möglich. | In der Serie sind {count} Nachweise offen bzw. ungeprüft. Freigeben ist trotzdem möglich.",
+      "release-missing": "Es fehlt noch: {labels}.",
+      "release-missing-series": "Es fehlen noch:",
+      "release-missing-booking": "Buchung #{id}: {labels}",
+      "remind": "Nachweis anfordern | Nachweise anfordern",
+      "remind-sent": "Die Buchenden wurden per E-Mail an die fehlenden Nachweise erinnert.",
+      "remind-error": "Die Erinnerung konnte nicht gesendet werden.",
+      "release-title": "Buchung freigeben",
+      "release-question": "Buchung {id} trotzdem freigeben?"
     },
     "create": {
       "success": {
@@ -1941,7 +2260,8 @@
       "typeSingle": "Einzel",
       "typeSeries": "Serie",
       "status": "Status",
-      "refund": "Rückerstattung"
+      "refund": "Rückerstattung",
+      "proof": "Nachweise"
     },
     "action": {
       "confirm": "Freigeben",
@@ -2153,13 +2473,19 @@
           "manual": "Manuelle Zahlung"
         }
       },
+      "refund": {
+        "title": "Erstattung"
+      },
       "documents": {
         "title": "Dokumente",
         "receipts": "Belege",
-        "invoices": "Rechnungen",
-        "cancellations": "Stornobelege",
-        "withdrawals": "Widerrufbelege",
         "attachments": "Anhänge",
+        "kinds": {
+          "receipts": "Beleg",
+          "invoices": "Rechnung",
+          "cancellations": "Stornobeleg",
+          "withdrawals": "Widerrufbeleg"
+        },
         "none": "keine",
         "issued-at": "Ausgestellt am {date}",
         "accepted": "Gelesen und akzeptiert",
@@ -2177,6 +2503,100 @@
           "title": "Fehler beim Herunterladen",
           "message": "Das Dokument konnte nicht heruntergeladen werden."
         }
+      },
+      "proofs": {
+        "title": "Nachweise",
+        "required": "Pflicht",
+        "optional": "optional",
+        "sensitive": "Besonders schutzwürdig",
+        "sensitive-hint": "Dazu gehören beispielsweise personenbezogene Daten. Die Datei wird sofort nach der Prüfung gelöscht.",
+        "not-scanned": "Nicht auf Viren geprüft",
+        "none": "noch nichts eingereicht",
+        "deadline": "Frist: {date}",
+        "submitted-at": "Eingereicht am {date}, ungeprüft",
+        "view": "Ansehen",
+        "download": "Herunterladen",
+        "state": {
+          "open": "Offen",
+          "submitted": "Eingereicht",
+          "rejected": "Abgelehnt",
+          "overdue": "Überfällig",
+          "fulfilled": "Erfüllt",
+          "requestedAgain": "Erneut angefordert"
+        },
+        "note": {
+          "accepted": "Akzeptiert",
+          "rejected": "Abgelehnt",
+          "submitted": "Nicht geprüft",
+          "deleted": "Datei gelöscht",
+          "deleted-auto": "Datei automatisch gelöscht",
+          "reason": "Grund: {reason}"
+        },
+        "accept": "Akzeptieren",
+        "reject": "Ablehnen",
+        "request-again": "Erneut anfordern",
+        "request": "Nachreichen anfordern",
+        "requested": "„{label}“ ist bei den Buchenden angefordert.",
+        "request-error": "Der Nachweis konnte nicht angefordert werden.",
+        "requested-again-by": "Erneut angefordert von {name} am {date}: {reason}",
+        "requested-again-at": "Erneut angefordert am {date}: {reason}",
+        "dialog": {
+          "deletes": "Die Datei wird danach gelöscht.",
+          "reason": "Grund",
+          "reason-required": "Bitte nennen Sie einen Grund.",
+          "reason-too-long": "Höchstens {max} Zeichen.",
+          "cancel": "Abbrechen",
+          "error": "Die Prüfung konnte nicht gespeichert werden.",
+          "accepted": {
+            "title": "Nachweis akzeptieren",
+            "text": "„{file}“ als Nachweis für „{field}“ akzeptieren?",
+            "submit": "Akzeptieren",
+            "done": "Nachweis akzeptiert",
+            "done-deleted": "Nachweis akzeptiert, Datei gelöscht"
+          },
+          "rejected": {
+            "title": "Nachweis ablehnen",
+            "text": "„{file}“ als Nachweis für „{field}“ ablehnen?",
+            "consequence": "Eine E-Mail mit der Begründung wird an den Buchenden gesendet. Danach ist ein erneuter Upload möglich.",
+            "submit": "Ablehnen",
+            "done": "Nachweis abgelehnt",
+            "done-deleted": "Nachweis abgelehnt, Datei gelöscht"
+          },
+          "requestAgain": {
+            "title": "Nachweis erneut anfordern",
+            "text": "Den Nachweis „{field}“ erneut anfordern?",
+            "consequence": "Die bisherigen Vermerke bleiben bestehen. Der Buchende bekommt eine Mail mit dem Grund für die erneute Anforderung.",
+            "submit": "Erneut anfordern",
+            "done": "Nachweis erneut angefordert"
+          },
+          "also-for": "Der Nachweis gilt auch für:",
+          "also-for-booking": "Buchung #{id} · {time}",
+          "also-for-booking-field": "Buchung #{id} · {time} · {field}",
+          "also-for-note": {
+            "accepted": "Der Nachweis wird für alle markierten Buchungen akzeptiert.",
+            "rejected": "Der Nachweis wird für alle markierten Buchungen abgelehnt."
+          },
+          "also-for-own": "Buchung #{id} · {time} (diese Buchung)",
+          "also-for-open": "Buchung in neuem Tab öffnen",
+          "deletes-series": "Die Datei wird für die markierte Buchung gelöscht. | Die Datei wird für alle {count} markierten Buchungen gelöscht."
+        },
+        "download-progress": "Stelle Nachweis bereit...",
+        "download-error": {
+          "title": "Fehler beim Herunterladen",
+          "message": "Der Nachweis konnte nicht heruntergeladen werden."
+        },
+        "viewer": {
+          "close": "Schließen",
+          "error": "Der Nachweis konnte nicht angezeigt werden."
+        },
+        "download-notice": {
+          "title": "Besonders schutzwürdige Daten",
+          "text": "Dieser Nachweis enthält sensible Daten, etwa personenbezogene Angaben. Wenn Sie ihn herunterladen, sind Sie für die Kopie auf Ihrem Gerät verantwortlich.",
+          "deletion": "Löschen Sie die Datei, sobald Sie den Nachweis akzeptiert oder abgelehnt haben, spätestens aber nach Ablauf der Löschfrist.",
+          "deletion-days": "Löschen Sie die Datei, sobald Sie den Nachweis akzeptiert oder abgelehnt haben, spätestens aber nach Ablauf der Löschfrist von einem Tag. | Löschen Sie die Datei, sobald Sie den Nachweis akzeptiert oder abgelehnt haben, spätestens aber nach Ablauf der Löschfrist von {days} Tagen.",
+          "confirm": "Verstanden, herunterladen"
+        },
+        "also-for": "Gilt auch für {bookings}"
       },
       "details": {
         "title": "Details",
@@ -2403,6 +2823,10 @@
         "invoice-recreate": "Erneut nur erstellen",
         "reprint": "Neu ausstellen"
       },
+      "proofs": {
+        "title": "Nachweise",
+        "member": "Buchung #{id}"
+      },
       "details": {
         "title": "Details",
         "number": "Nummer",
@@ -2414,6 +2838,45 @@
   "checkout": {
     "no-permission": {
       "message": "Dieses Angebot ist für Sie nicht buchbar. Entweder ist es nicht verfügbar, oder Ihnen fehlt die Berechtigung dafür."
+    },
+    "documents-title": "Dokumente",
+    "customer-uploads": {
+      "title": "Nachweise",
+      "intro": "Für Ihre Buchung werden folgende Nachweise benötigt:",
+      "required": "Pflicht",
+      "optional": "optional",
+      "drop-hint": "Datei hierher ziehen oder",
+      "choose": "Datei auswählen",
+      "remove": "Entfernen",
+      "limits": "{formats} · max. {size} MB",
+      "max-files": "höchstens {count} Dateien",
+      "summary-none": "keine Datei",
+      "errors": {
+        "format": "Diese Datei hat kein erlaubtes Format. Erlaubt: {formats}.",
+        "size": "Die Datei ist zu groß. Erlaubt sind höchstens {size} MB.",
+        "field-full": "Für dieses Feld sind höchstens {count} Dateien erlaubt.",
+        "booking-limit": "Für diese Buchung sind nicht mehr Nachweise erlaubt.",
+        "virus": "In der Datei wurde Schadsoftware gefunden.",
+        "scanner": "Die Datei kann gerade nicht geprüft werden. Bitte versuchen Sie es später erneut.",
+        "rate-limit": "Zu viele Versuche. Bitte versuchen Sie es später erneut.",
+        "file-missing": "Bitte wählen Sie eine Datei aus.",
+        "not-found": "Dieses Nachweisfeld gibt es nicht mehr. Bitte laden Sie die Seite neu.",
+        "required-missing": "Bitte fügen Sie die verlangten Nachweise hinzu: {fields}.",
+        "generic": "Die Datei konnte nicht angenommen werden. Bitte versuchen Sie es erneut.",
+        "target-invalid": "Diese Datei kann nicht für die gewählten Termine gelten. Bitte wählen Sie die Termine erneut."
+      },
+      "refused": {
+        "title": "Nachweis nicht angenommen",
+        "message": "{message} Es wurde nichts gebucht."
+      },
+      "group": {
+        "intro": "Der Anbieter benötigt diese Nachweise zu jedem Termin der Serie. Eine Datei können Sie für mehrere Termine verwenden. Sie werden mit Ihrer Buchung gesendet.",
+        "for": "Gilt für die Termine",
+        "member": "Termin {n} · {date}",
+        "member-undated": "Termin {n}",
+        "missing": "Fehlt noch für: {members}",
+        "max-files": "höchstens {count} Dateien je Termin"
+      }
     },
     "error": {
       "booking-conflict": {
@@ -2445,9 +2908,9 @@
     "address_blacklisted": {
       "title": "Buchung nicht möglich",
       "registrationTitle": "Registrierung nicht möglich",
-      "registrationNotice": "Mit dieser E-Mail-Adresse ist keine Registrierung möglich. Bei Fragen wende dich per Mail an {contact}.",
-      "message": "Mit dieser E-Mail-Adresse ist keine Buchung möglich. Bei Fragen wende dich per Mail an den Betreiber dieses Angebots.",
-      "notice": "Mit dieser E-Mail-Adresse ist keine Buchung möglich. Bei Fragen wende dich per Mail an {contact}.",
+      "registrationNotice": "Mit dieser E-Mail-Adresse ist keine Registrierung möglich. Bei Fragen wenden Sie sich per Mail an {contact}.",
+      "message": "Mit dieser E-Mail-Adresse ist keine Buchung möglich. Bei Fragen wenden Sie sich per Mail an den Betreiber dieses Angebots.",
+      "notice": "Mit dieser E-Mail-Adresse ist keine Buchung möglich. Bei Fragen wenden Sie sich per Mail an {contact}.",
       "operator": "den Betreiber dieses Angebots",
       "copy": "Mailadresse kopieren",
       "copied": "Mailadresse kopiert",
@@ -2516,7 +2979,9 @@
           "message": "Leider ist bei der Einlösung des Rabattcodes ein Fehler aufgetreten. Bitte versuchen Sie es erneut."
         }
       }
-    }
+    },
+    "commitBooking": "Zahlungspflichtig buchen",
+    "commitBookingFree": "Verbindlich buchen"
   },
   "session": {
     "expired": {
@@ -3086,7 +3551,6 @@
       "apiCredentials": "API-Zugangsdaten",
       "apiToken": "API-Token",
       "apiTokenPlaceholder": "Nuki Web API Token",
-      "apiTokenUnchanged": "•••••••• (unverändert)",
       "apiTokenHint": "Es ist bereits ein Token hinterlegt. Leer lassen, um ihn unverändert zu übernehmen.",
       "apiBaseUrl": "API Base-URL",
       "permissionsTitle": "Benötigte Token-Berechtigungen",
@@ -3117,14 +3581,12 @@
         "clientId": "Client-ID",
         "clientSecret": "Client-Secret",
         "clientSecretPlaceholder": "Salto KS Client-Secret",
-        "clientSecretUnchanged": "•••••••• (unverändert)",
         "clientSecretHint": "Es ist bereits ein Secret hinterlegt. Leer lassen, um es unverändert zu übernehmen.",
         "username": "System-User (E-Mail)",
         "usernamePlaceholder": "z. B. service-user@example.com",
         "usernameHint": "E-Mail des Salto-KS-System-Users mit der Rolle „site_admin“ für alle relevanten Sites.",
         "password": "System-User-Passwort",
         "passwordPlaceholder": "Salto KS System-User-Passwort",
-        "passwordUnchanged": "•••••••• (unverändert)",
         "passwordHint": "Es ist bereits ein Passwort hinterlegt. Leer lassen, um es unverändert zu übernehmen.",
         "systemUserMissing": "System-User fehlt – ohne E-Mail und Passwort ist keine Verbindung möglich. Bitte tragen Sie die Zugangsdaten des KS-System-Users ein und speichern Sie.",
         "siteId": "Site-ID",
@@ -3537,7 +3999,7 @@
       "notListed": "Nicht dabei? „{text}“ auf der Karte setzen",
       "noHit": "Kein Treffer. „{text}“ auf der Karte setzen",
       "notListedHint": "Der Text kommt in den Zusatz.",
-      "unavailable": "Suche gerade nicht erreichbar, setze den Punkt auf der Karte",
+      "unavailable": "Suche gerade nicht erreichbar, setzen Sie den Punkt auf der Karte",
       "searchText": "Text suchen"
     },
     "fields": {
@@ -3556,7 +4018,7 @@
       "none": "Kein Punkt",
       "missing": "Punkt fehlt.",
       "missingText": "Gespeichert ist nur der Text „{text}“.",
-      "missingAddress": "Setze den Punkt auf der Karte oder suche die Anschrift.",
+      "missingAddress": "Setzen Sie den Punkt auf der Karte oder suchen Sie die Anschrift.",
       "clear": "Standort leeren"
     },
     "suggestion": {
@@ -3568,16 +4030,16 @@
       "keepPoint": "Punkt behalten"
     },
     "map": {
-      "place": "Klicke in die Karte, wo „{text}“ liegt.",
+      "place": "Klicken Sie in die Karte, wo „{text}“ liegt.",
       "cancel": "Abbrechen",
       "unavailable": "Karte gerade nicht erreichbar",
       "sources": "Datenquellen",
       "search": "Suche"
     },
     "reason": {
-      "pointNotSet": "Ort ohne Punkt. Setze den Punkt auf der Karte.",
-      "addressWithoutPoint": "Anschrift ohne Punkt. Setze den Punkt auf der Karte.",
-      "oldTextWithoutPoint": "Standort ohne Punkt. Suche den Text oder setze den Punkt auf der Karte."
+      "pointNotSet": "Ort ohne Punkt. Setzen Sie den Punkt auf der Karte.",
+      "addressWithoutPoint": "Anschrift ohne Punkt. Setzen Sie den Punkt auf der Karte.",
+      "oldTextWithoutPoint": "Standort ohne Punkt. Suchen Sie den Text oder setzen Sie den Punkt auf der Karte."
     }
   },
   "invoice": {
@@ -3608,7 +4070,7 @@
   "supervision": {
     "pending-banner": {
       "title": "Freigabe ausstehend.",
-      "text": "Der Betreiber prüft den Mandanten ‚{name}‘. Du kannst Angebote vollständig vorbereiten; öffentlich wird nichts, bis der Betreiber freigegeben hat. Du erhältst eine Mail."
+      "text": "Der Betreiber prüft den Mandanten ‚{name}‘. Sie können Angebote vollständig vorbereiten; öffentlich wird nichts, bis der Betreiber freigegeben hat. Sie erhalten eine Mail."
     },
     "declined-tenant": {
       "declined": "Vom Betreiber abgewiesen.",
@@ -3616,7 +4078,7 @@
       "reason": "Begründung: „{reason}“",
       "toast": {
         "title": "Mandant abgewiesen",
-        "message": "Der Mandant ‚{name}‘ wurde vom Betreiber abgewiesen. Du hast keinen Verwaltungszugriff mehr."
+        "message": "Der Mandant ‚{name}‘ wurde vom Betreiber abgewiesen. Sie haben keinen Verwaltungszugriff mehr."
       }
     },
     "offer-types": {
@@ -3965,5 +4427,10 @@
     "list": {
       "search": "Name, Beschreibung oder Ressource"
     }
+  },
+  "secretField": {
+    "remove": "Gespeicherten Wert entfernen",
+    "show": "Eingabe anzeigen",
+    "hide": "Eingabe verbergen"
   }
 }

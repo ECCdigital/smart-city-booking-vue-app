@@ -24,9 +24,11 @@ vi.mock("@/services/permissions/BookingPermissionService", () => ({
   default: {
     allowRead: vi.fn(() => true),
     allowUpdate: vi.fn(() => true),
+    allowTransition: vi.fn(() => true),
     allowDelete: vi.fn(() => true),
     allowReadAny: vi.fn(() => true),
     allowReprint: vi.fn(() => true),
+    allowReviewProof: vi.fn(() => true),
   },
 }));
 vi.mock("@/services/api/ApiBookingService", () => ({
@@ -255,6 +257,7 @@ describe("GroupBookingPage", () => {
     vi.clearAllMocks();
     isTenantMember.mockReturnValue(true);
     BookingPermissionService.allowUpdate.mockReturnValue(true);
+    BookingPermissionService.allowTransition.mockReturnValue(true);
     BookingPermissionService.allowReadAny.mockReturnValue(true);
     BookingPermissionService.allowReprint.mockReturnValue(true);
     ApiGroupBookingService.getGroupBooking.mockResolvedValue({
@@ -447,6 +450,32 @@ describe("GroupBookingPage", () => {
    * allows it; a member row's action handed to the same module. There is no
    * series-wide Wiederherstellen.
    */
+  describe("the proofs", () => {
+    it("names each booking with its number, date and time", async () => {
+      const fields = [
+        {
+          fieldId: "f1",
+          label: "Vereinsausweis",
+          required: true,
+          state: "open",
+          uploads: [],
+        },
+      ];
+      const { wrapper } = await mountLoaded(
+        series([
+          { customerUploadState: { fields } },
+          { customerUploadState: { fields } },
+        ])
+      );
+
+      const headings = wrapper.findAll("[data-test='group-proofs-member']");
+      expect(headings).toHaveLength(2);
+      expect(headings.at(1).text()).toMatch(
+        /^Buchung #bk-2\s+11\.03\.26, 10:00 – 11\.03\.26, 12:00$/
+      );
+    });
+  });
+
   describe("the series' state", () => {
     it("shows the members' shared state in the headline, captioned as the series' state", async () => {
       const { wrapper } = await mountLoaded(series(["confirmed", "confirmed"]));
@@ -562,8 +591,8 @@ describe("GroupBookingPage", () => {
       }
     );
 
-    it("offers nothing to a reader without the update right, and no hint either", async () => {
-      BookingPermissionService.allowUpdate.mockReturnValue(false);
+    it("offers nothing to whoever may not transition, and no hint either", async () => {
+      BookingPermissionService.allowTransition.mockReturnValue(false);
 
       const uniform = await mountLoaded(series(["requested", "requested"]));
       expect(await offeredActions(uniform.wrapper)).toEqual({
@@ -766,8 +795,8 @@ describe("GroupBookingPage", () => {
       });
     });
 
-    it("offers no row menu to a reader without the update right", async () => {
-      BookingPermissionService.allowUpdate.mockReturnValue(false);
+    it("offers no row menu to whoever may not transition", async () => {
+      BookingPermissionService.allowTransition.mockReturnValue(false);
       const { wrapper } = await mountLoaded(series(["requested"]));
       expect(wrapper.find(".group-booking-page__member-menu").exists()).toBe(
         false
@@ -862,8 +891,9 @@ describe("GroupBookingPage", () => {
       );
 
       const documents = wrapper.find(".group-booking-page__documents").text();
-      expect(documents).toContain("Rechnungen (1)");
-      expect(documents).toContain("Stornobelege (1)");
+      expect(documents).toContain("Belege (2)");
+      expect(documents).toContain("Rechnung ·");
+      expect(documents).toContain("Stornobeleg");
       expect(documents).not.toContain("Anhänge");
 
       await wrapper.find(".booking-documents__download").trigger("click");

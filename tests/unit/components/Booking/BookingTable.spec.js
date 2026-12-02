@@ -1,11 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 import BookingTable from "@/components/Booking/BookingTable.vue";
+import BookingPermissionService from "@/services/permissions/BookingPermissionService";
 import { mountComponent } from "@tests/unit/support/mount";
 
 vi.mock("@/services/permissions/BookingPermissionService", () => ({
   default: {
     allowRead: vi.fn(() => true),
     allowUpdate: vi.fn(() => true),
+    allowTransition: vi.fn(() => true),
     allowDelete: vi.fn(() => true),
   },
 }));
@@ -202,15 +204,48 @@ describe("BookingTable", () => {
     });
 
     it.each([
-      ["requested", false],
-      ["rejected", false],
-      ["payment_due", true],
-      ["confirmed", true],
-      ["cancelled", true],
-    ])("on a %s booking Löschen is disabled: %s", async (status, disabled) => {
-      const menu = await openRowMenu(mountTable([booking({ status })]));
+      "requested",
+      "payment_due",
+      "confirmed",
+      "rejected",
+      "cancelled",
+      "withdrawn",
+    ])(
+      "offers Löschen on a %s booking to whoever may delete it",
+      async (status) => {
+        const menu = await openRowMenu(mountTable([booking({ status })]));
 
-      expect(menu["Löschen"]).toBe(disabled);
+        expect(menu["Löschen"]).toBe(false);
+      }
+    );
+
+    it("leaves Löschen out for whoever may not delete the booking", async () => {
+      BookingPermissionService.allowDelete.mockReturnValue(false);
+      try {
+        const menu = await openRowMenu(
+          mountTable([booking({ status: "requested" })])
+        );
+
+        expect(menu).not.toHaveProperty("Löschen");
+      } finally {
+        BookingPermissionService.allowDelete.mockReturnValue(true);
+      }
+    });
+
+    /**
+     * Updating the own booking (`updateOwn`) does not open the transitions:
+     * the backend answers them with `updateAny` only, so the menu keeps
+     * them disabled and still lets the booking be edited (#836, #837).
+     */
+    it("disables the transitions for whoever may not transition, keeping Bearbeiten", async () => {
+      BookingPermissionService.allowTransition.mockReturnValue(false);
+      const wrapper = mountTable([booking({ status: "confirmed" })]);
+
+      const menu = await openRowMenu(wrapper);
+      BookingPermissionService.allowTransition.mockReturnValue(true);
+
+      expect(menu["Stornieren"]).toBe(true);
+      expect(menu["Bearbeiten"]).toBe(false);
     });
 
     it("hands the chosen transition and the booking to the host", async () => {

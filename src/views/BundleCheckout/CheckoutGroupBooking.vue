@@ -73,6 +73,12 @@ import BookingSidebar from "@/views/BundleCheckout/BookingSidebar.vue";
 import ToastService from "@/services/ToastService";
 import { isTimeDependentBookable } from "@/utils/bookableBookingMode";
 import {
+  checkoutUploadErrorKey,
+  checkoutUploadFieldsOfItems,
+  checkoutUploadRefusalOf,
+  formatsLabel,
+} from "@/utils/customerUploads";
+import {
   addressBlacklistedRefusal,
   formatCheckoutValidationError,
   getGroupCheckoutErrorToastKey,
@@ -101,6 +107,11 @@ export default {
         loading: false,
         percentage: 0,
       },
+      // Price checks still waiting for their answer (ECCdigital/tickets#1303).
+      runningChecks: 0,
+      // The latest price check of each item, so an older one that answers
+      // late does not overwrite it. Vue 2 does not observe a WeakMap.
+      latestChecks: new WeakMap(),
       loading: false,
       leadItem: {
         bookableId: null,
@@ -129,6 +140,10 @@ export default {
       activePaymentApps: [],
       selectedPaymentApp: null,
       subsequentItems: [],
+      // The files of the upload fields "in the checkout" of the series,
+      // each for the bookings chosen; they go
+      // with the group checkout.
+      groupCustomerUploads: [],
 
       coupon: null,
       couponError: null,
@@ -173,6 +188,18 @@ export default {
     },
     selectedSeriesTimeEnd() {
       return this.bookingAttempts[0]?.timeEnd || null;
+    },
+    /** The series as its times: a file of the group names its bookings by position. */
+    seriesSignature() {
+      return this.bookingAttempts
+        .map((attempt) => `${attempt.timeBegin}-${attempt.timeEnd}`)
+        .join(",");
+    },
+  },
+  watch: {
+    // Another series: the files chosen for the bookings of the old one go.
+    seriesSignature() {
+      this.groupCustomerUploads = [];
     },
   },
   methods: {
@@ -223,12 +250,18 @@ export default {
         component: CheckoutContactDetails,
         props: {
           leadItem: this.leadItem,
+          subsequentItems: this.subsequentItems,
           me: this.me,
           contactDetails: this.contactDetails,
+          groupMembers: this.bookingAttempts,
+          groupCustomerUploads: this.groupCustomerUploads,
         },
         events: {
           back: () => this.currentStep--,
           submit: () => this.currentStep++,
+          "update:group-customer-uploads": (uploads) => {
+            this.groupCustomerUploads = uploads;
+          },
         },
       };
 
@@ -253,6 +286,7 @@ export default {
           activePaymentApps: this.activePaymentApps,
           selectedPaymentApp: this.selectedPaymentApp,
           isSubmitting: this.isSubmitting,
+          validating: this.runningChecks > 0,
           blacklistRefusal: this.blacklistRefusal,
           coupon: this.coupon,
           couponError: this.couponError,
@@ -683,6 +717,16 @@ export default {
     },
 
     async validateItems(bookingAttempts) {
+      const check = {};
+      this.runningChecks++;
+      try {
+        await this.runPriceCheck(bookingAttempts, check);
+      } finally {
+        this.runningChecks--;
+      }
+    },
+
+    async runPriceCheck(bookingAttempts, check) {
       this.progress.percentage = 0;
       const totalBookableItems = bookingAttempts.reduce(
         (sum, bookingAttempt) => sum + bookingAttempt.bookableItems.length,
@@ -691,6 +735,8 @@ export default {
 
       for (const bookingAttempt of bookingAttempts) {
         for (const item of bookingAttempt.bookableItems) {
+          this.latestChecks.set(item, check);
+          const isLatest = () => this.latestChecks.get(item) === check;
           if (
             isTimeDependentBookable(item.bookable) &&
             (bookingAttempt.timeBegin == null || bookingAttempt.timeEnd == null)
@@ -706,7 +752,7 @@ export default {
                 bookingAttempt.timeEnd,
                 this.coupon?.id
               );
-              if (response.status === 200) {
+              if (response.status === 200 && isLatest()) {
                 item.regularPriceEur = response.data.regularPriceEur;
                 item.userPriceEur = response.data.userPriceEur;
                 item.regularGrossPriceEur = response.data.regularGrossPriceEur;
@@ -715,6 +761,9 @@ export default {
                 delete item.error;
               }
             } catch (error) {
+              if (!isLatest()) {
+                continue;
+              }
               item.regularPriceEur = null;
               item.userPriceEur = null;
               item.regularGrossPriceEur = null;
@@ -802,6 +851,15 @@ export default {
           this.blacklistRefusal = blacklistedAddress;
           return;
         }
+        // A file refused or a required one missing:
+        // nothing was booked; back to the contact step with the files.
+        const uploadRefusal = booked
+          ? null
+          : checkoutUploadRefusalOf(error.response?.data);
+        if (uploadRefusal) {
+          this.showCustomerUploadRefusal(uploadRefusal);
+          return;
+        }
         const toastKey = booked
           ? "checkout.error.unexpected"
           : getGroupCheckoutErrorToastKey(error);
@@ -822,7 +880,8 @@ export default {
           bookingAttempts: this.bookingAttempts,
           paymentProvider: this.selectedPaymentApp,
         },
-        false
+        false,
+        this.groupCustomerUploads
       );
 
       if (response.status !== 200) {
@@ -830,6 +889,32 @@ export default {
       }
 
       return response.data;
+    },
+
+    /** The refusal of a customer upload, its field named; back to the files. */
+    showCustomerUploadRefusal({ code, params = {} }) {
+      const field = checkoutUploadFieldsOfItems([
+        this.leadItem,
+        ...this.subsequentItems,
+      ]).find((candidate) => candidate.id === params.fieldId);
+      const reason = this.$t(checkoutUploadErrorKey(code), {
+        formats: formatsLabel(params.formats ?? field?.formats ?? []),
+        size: params.maxFileSizeMb ?? field?.maxFileSizeMb,
+        count: params.maxFiles ?? field?.maxFiles,
+        fields: (params.labels || []).join(", "),
+      });
+      this.addToast(
+        ToastService.createToast(
+          "checkout.customer-uploads.refused",
+          "error",
+          8000,
+          { message: field ? `${field.label}: ${reason}` : reason }
+        )
+      );
+      const contactStep = this.steps.findIndex(
+        (step) => step.component === CheckoutContactDetails
+      );
+      if (contactStep !== -1) this.currentStep = contactStep + 1;
     },
 
     async processGroupPayment(bookingsToPay) {
