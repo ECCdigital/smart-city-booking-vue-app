@@ -93,6 +93,7 @@ const NEUTRAL_ENV = {
   VUE_APP_IS_PRODUCTION: "",
   CORS_ORIGINS: "",
   LOG_LEVEL: "",
+  SOURCE_MAP_DIR: "",
 };
 
 function listen(app) {

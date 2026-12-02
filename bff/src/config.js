@@ -152,6 +152,11 @@ function parsePublicOrigins() {
   return origins;
 }
 
+// The Admin UI's `hidden` source maps (`js/<file>.js.map`), beside the BFF in
+// the image (see the root Dockerfile); none in a dev checkout.
+const sourceMapDir =
+  firstEnv("SOURCE_MAP_DIR") || path.join(__dirname, "..", "sourcemaps");
+
 // Browser-facing origins for OIDC redirect_uri + CSRF (comma-separated allowlist)
 const publicOrigins = parsePublicOrigins();
 
@@ -163,4 +168,5 @@ module.exports = {
   bffPublicPath,
   spaBasePath,
   publicOrigins,
+  sourceMapDir,
 };
