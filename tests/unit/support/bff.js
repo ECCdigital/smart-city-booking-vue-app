@@ -94,6 +94,7 @@ const NEUTRAL_ENV = {
   CORS_ORIGINS: "",
   LOG_LEVEL: "",
   SOURCE_MAP_DIR: "",
+  ADMIN_UI_ROOT: "",
 };
 
 function listen(app) {

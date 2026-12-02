@@ -1,5 +1,5 @@
 const express = require("express");
-const { sourceMapDir } = require("../config");
+const { adminUiRoot, sourceMapDir } = require("../config");
 const { errMessage, log } = require("../logger");
 const { getRequestOrigin } = require("../publicUrl");
 const { createStackTranslator } = require("../stackTrace");
@@ -159,7 +159,7 @@ function writeLine(report, req, translate) {
 function createBrowserErrorsRoute() {
   const router = express.Router();
   const spend = createBudget(REPORTS_PER_MINUTE, MINUTE_MS);
-  const translate = createStackTranslator(sourceMapDir);
+  const translate = createStackTranslator(sourceMapDir, adminUiRoot);
 
   router.post(
     "/browser-errors",

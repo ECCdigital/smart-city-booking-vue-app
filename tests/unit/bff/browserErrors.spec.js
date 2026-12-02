@@ -184,6 +184,60 @@ describe("browser.error — a report from the Admin UI", () => {
   });
 });
 
+describe("browser.error — a bundle whose placeholders the container replaced", () => {
+  const APP_FILE = "app.a232ce34.js";
+  const BUILT =
+    'var n="VUE_APP_NAME_PLACEHOLDER",u="__BASE_URL_PLACEHOLDER__/";function boom(){throw new Error("x")}';
+  const SERVED =
+    'var n="Buchungsplattform Kiel",u="/admin/";function boom(){throw new Error("x")}';
+
+  /**
+   * The image as the Dockerfile lays it out: map and built bundle beside the
+   * BFF, the bundle nginx serves under the UI's root, its placeholders
+   * replaced at the container's start.
+   */
+  function replacedBundle() {
+    const dir = mkdtempSync(join(tmpdir(), "admin-image-"));
+    const maps = join(dir, "sourcemaps");
+    const root = join(dir, "app");
+    mkdirSync(join(maps, "js"), { recursive: true });
+    mkdirSync(join(root, "js"), { recursive: true });
+    const map = new SourceMapGenerator({ file: APP_FILE });
+    map.addMapping({
+      generated: { line: 1, column: BUILT.indexOf("throw") },
+      original: { line: 10, column: 2 },
+      source: "webpack://smart-city-booking-vue-app/./src/main.js",
+      name: "boom",
+    });
+    writeFileSync(join(maps, "js", `${APP_FILE}.map`), map.toString());
+    writeFileSync(join(maps, "js", APP_FILE), BUILT);
+    writeFileSync(join(root, "js", APP_FILE), SERVED);
+    return { dir, maps, root };
+  }
+
+  it("translates a frame behind a replaced placeholder at its built column", async () => {
+    const image = replacedBundle();
+    mapDir = image.dir;
+    bff = await startBff({
+      SOURCE_MAP_DIR: image.maps,
+      ADMIN_UI_ROOT: image.root,
+    });
+    const column = SERVED.indexOf("throw") + 1;
+
+    await report({
+      err_message: "x",
+      err_stack: `Error: x\n    at boom (${bff.url}/admin/js/${APP_FILE}:1:${column})`,
+    });
+
+    expect(browserErrorLines()).toEqual([
+      expect.objectContaining({
+        err_stack: "Error: x | at boom (src/main.js:10:3)",
+        stack_resolved: true,
+      }),
+    ]);
+  });
+});
+
 describe("browser-errors — always 204, no line off the rules", () => {
   it("writes no line for a report from a foreign origin", async () => {
     await startWithMaps();
