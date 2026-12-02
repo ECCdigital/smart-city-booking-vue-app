@@ -1,8 +1,14 @@
+const { AsyncResource } = require("node:async_hooks");
 const { createProxyMiddleware } = require("http-proxy-middleware");
 const { apiBaseUrl } = require("./config");
 const { getAccessToken } = require("./cookies");
 const { currentRequest, recordApiError } = require("./logger");
-const { BackendUnreachableError, logApiCallFailed } = require("./backend");
+const {
+  API_TIMEOUT_MS,
+  BackendTimeoutError,
+  BackendUnreachableError,
+  logApiCallFailed,
+} = require("./backend");
 
 /** At most this much of an error answer is read for the API's `code`. */
 const ERROR_BODY_LIMIT = 16 * 1024;
@@ -38,6 +44,39 @@ function recordApiErrorOf(proxyRes, request) {
   });
 }
 
+/** The PDF preview renders on the API and may take longer than 30 s. */
+const PDF_PREVIEW = /^\/api\/tenants\/[^/]+\/pdf-preview$/;
+const PDF_PREVIEW_TIMEOUT_MS = 90_000;
+
+function timeoutFor(req) {
+  return PDF_PREVIEW.test(req.path) ? PDF_PREVIEW_TIMEOUT_MS : API_TIMEOUT_MS;
+}
+
+/**
+ * Like the wrapper, the API has 30 s until its answer starts, else the
+ * call ends as `backend_timeout` (504). A browser that leaves first ends the
+ * call to the API, too: no answer is due, and no error of the API is logged.
+ */
+function limitCall(proxyReq, req, res) {
+  const timeoutMs = timeoutFor(req);
+  // Bound, so the `api.call` it leads to belongs to this request.
+  const timer = setTimeout(
+    AsyncResource.bind(() =>
+      proxyReq.destroy(new BackendTimeoutError(timeoutMs))
+    ),
+    timeoutMs
+  );
+  proxyReq.on("response", () => clearTimeout(timer));
+  proxyReq.on("close", () => clearTimeout(timer));
+  res.on("close", () => {
+    if (!res.writableFinished) proxyReq.destroy();
+  });
+}
+
+function browserLeft(req, res) {
+  return res.destroyed || req.socket.destroyed;
+}
+
 /**
  * Generic proxy: browser → Admin BFF → Backend API with Bearer from cookie.
  * Auth routes under /auth/* are mounted first and are not proxied.
@@ -49,7 +88,7 @@ function createApiProxy() {
     target: apiBaseUrl,
     changeOrigin: true,
     on: {
-      proxyReq: (proxyReq, req) => {
+      proxyReq: (proxyReq, req, res) => {
         proxyReq.removeHeader("cookie");
         const request = currentRequest();
         if (request) {
@@ -61,21 +100,23 @@ function createApiProxy() {
         } else {
           proxyReq.removeHeader("authorization");
         }
+        limitCall(proxyReq, req, res);
       },
       proxyRes: (proxyRes) => {
         const request = currentRequest();
         if (request) recordApiErrorOf(proxyRes, request);
       },
       error: (err, req, res) => {
-        logApiCallFailed({
-          method: req.method,
-          route: "/*",
-          error: new BackendUnreachableError(err),
-        });
+        if (browserLeft(req, res)) return;
+        const error =
+          err instanceof BackendUnreachableError
+            ? err
+            : new BackendUnreachableError(err);
+        logApiCallFailed({ method: req.method, route: "/*", error });
         if (!res.headersSent) {
-          res.status(502).json({
+          res.status(error.status).json({
             success: false,
-            message: "Bad gateway",
+            message: error.message,
           });
         }
       },

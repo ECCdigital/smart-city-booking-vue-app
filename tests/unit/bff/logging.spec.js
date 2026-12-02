@@ -3,6 +3,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   accessTokenAnswering,
   HANGING_ACCESS_TOKEN,
+  HANGING_PATH,
+  HANGING_PDF_PREVIEW_PATH,
   MISSING_BOOKING_CODE,
   MISSING_BOOKING_PATH,
   SLOW_API_MS,
@@ -23,8 +25,9 @@ afterEach(async () => {
   bff = null;
 });
 
-function get(path, { headers = {}, token } = {}) {
+function get(path, { headers = {}, token, signal } = {}) {
   return fetch(`${bff.url}${path}`, {
+    signal,
     headers: {
       ...headers,
       ...(token ? { Cookie: `access-token=${token}` } : {}),
@@ -217,49 +220,124 @@ describe("api.call — on error only when the API is unreachable or too slow", (
   );
 });
 
-describe("the timeout to the API — 30 s", () => {
-  /** Until the API has the request, so the BFF's timer runs. */
-  async function untilApiSees(path) {
-    while (seenByApi(path).length === 0) {
-      await new Promise((resolve) => setImmediate(resolve));
-    }
+/** Until the API has the request, so the BFF's timer runs. */
+async function untilApiSees(path) {
+  while (seenByApi(path).length === 0) {
+    await new Promise((resolve) => setImmediate(resolve));
   }
+}
 
-  it("answers 504 with backend_timeout after 30 s, not before", async () => {
+/** `fetch` of `path`, with `answered` telling whether it came back yet. */
+function pendingRequest(path, init = {}) {
+  const request = { answered: false };
+  request.response = fetch(`${bff.url}${path}`, {
+    ...init,
+    headers: { Cookie: `access-token=${VALID_ACCESS_TOKEN}` },
+  }).then((response) => {
+    request.answered = true;
+    return response;
+  });
+  return request;
+}
+
+describe("the timeout to the API — 30 s", () => {
+  it.each([
+    ["the wrapper", "/auth/me", HANGING_ACCESS_TOKEN, "/auth/me"],
+    ["the proxy", HANGING_PATH, VALID_ACCESS_TOKEN, "/*"],
+  ])(
+    "answers 504 with backend_timeout after 30 s through %s, not before",
+    async (_via, path, token, route) => {
+      bff = await startBff();
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+
+      let answered = false;
+      const pending = get(path, { token }).then((response) => {
+        answered = true;
+        return response;
+      });
+      await untilApiSees(path);
+
+      await vi.advanceTimersByTimeAsync(29_999);
+      expect(answered).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      vi.useRealTimers();
+      const response = await pending;
+
+      expect(response.status).toBe(504);
+      expect(bff.lines()).toEqual([
+        expect.objectContaining({
+          level: 50,
+          log_event: "api.call",
+          result: "failed",
+          err_code: "backend_timeout",
+          http_route: route,
+        }),
+        expect.objectContaining({
+          level: 30,
+          log_event: "http.request",
+          http_route: route,
+          http_status: 504,
+          err_code: "backend_timeout",
+        }),
+      ]);
+    }
+  );
+
+  it("waits 90 s for the PDF preview of a tenant", async () => {
     bff = await startBff();
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
 
-    let answered = false;
-    const pending = get("/auth/me", { token: HANGING_ACCESS_TOKEN }).then(
-      (response) => {
-        answered = true;
-        return response;
-      }
-    );
-    await untilApiSees("/auth/me");
+    const preview = pendingRequest(HANGING_PDF_PREVIEW_PATH, {
+      method: "POST",
+    });
+    await untilApiSees(HANGING_PDF_PREVIEW_PATH);
 
-    await vi.advanceTimersByTimeAsync(29_999);
-    expect(answered).toBe(false);
+    await vi.advanceTimersByTimeAsync(89_999);
+    expect(preview.answered).toBe(false);
     await vi.advanceTimersByTimeAsync(1);
     vi.useRealTimers();
-    const response = await pending;
+    const response = await preview.response;
 
     expect(response.status).toBe(504);
     expect(bff.lines()).toEqual([
       expect.objectContaining({
         level: 50,
         log_event: "api.call",
-        result: "failed",
         err_code: "backend_timeout",
-        http_route: "/auth/me",
       }),
       expect.objectContaining({
-        level: 30,
         log_event: "http.request",
         http_status: 504,
-        err_code: "backend_timeout",
       }),
     ]);
+  });
+});
+
+describe("a request the browser aborts — not an error of the API", () => {
+  async function until(condition) {
+    for (let i = 0; i < 1000 && !condition(); i += 1) {
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+  }
+
+  it("gives up on the API as well and writes no api.call", async () => {
+    bff = await startBff();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const browser = new AbortController();
+
+    const pending = get(HANGING_PATH, {
+      token: VALID_ACCESS_TOKEN,
+      signal: browser.signal,
+    }).catch((error) => error.name);
+    await untilApiSees(HANGING_PATH);
+    browser.abort();
+    expect(await pending).toBe("AbortError");
+
+    await until(() => seenByApi(HANGING_PATH)[0].closed);
+    expect(seenByApi(HANGING_PATH)[0].closed).toBe(true);
+    await vi.advanceTimersByTimeAsync(30_000);
+
+    expect(bff.lines()).toEqual([]);
   });
 });
 
