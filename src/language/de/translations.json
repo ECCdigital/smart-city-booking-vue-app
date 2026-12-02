@@ -1910,6 +1910,11 @@
       "intro": "Liegen Ihnen Nachweise vor, laden Sie sie hier hoch: Sie gelten mit der Buchung als geprüft und akzeptiert. Fehlende Nachweise können Sie auf der Buchungsseite anfordern.",
       "choose": "Datei wählen"
     },
+    "summary": {
+      "net": "Preis (netto)",
+      "vat": "zzgl. Umsatzsteuer {rate} %",
+      "gross": "Preis (brutto)"
+    },
     "paid-price-change": {
       "title": "Buchung bereits bezahlt",
       "message": "Sie haben Änderungen an der Buchung vorgenommen, die dazu führen, dass sich der {change}. Die Buchung wurde jedoch bereits bezahlt.",

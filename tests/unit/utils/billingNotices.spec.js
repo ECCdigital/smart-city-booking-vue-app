@@ -218,21 +218,27 @@ describe("billingNotices", () => {
   });
 
   describe("paidPriceChange", () => {
-    it("names old and new price of a paid booking", () => {
+    it("names the paid gross price and the new one, scaled by the form's net totals", () => {
       expect(
-        paidPriceChange({ status: "confirmed", priceEur: 30 }, 25)
+        paidPriceChange({ status: "confirmed", priceEur: 119 }, 100, 200)
+      ).toEqual({ fromEur: 119, toEur: 238 });
+      expect(
+        paidPriceChange({ status: "confirmed", priceEur: 30 }, 0, 25)
       ).toEqual({ fromEur: 30, toEur: 25 });
     });
 
-    it("is null for the same price to the cent, an unpaid or a free booking", () => {
+    it("is null while the form's net total stays, however far from the gross price", () => {
       expect(
-        paidPriceChange({ status: "confirmed", priceEur: 30 }, 30.001)
+        paidPriceChange({ status: "confirmed", priceEur: 119 }, 100, 100.001)
+      ).toBeNull();
+    });
+
+    it("is null for an unpaid or a free booking", () => {
+      expect(
+        paidPriceChange({ status: "payment_due", priceEur: 30 }, 25, 20)
       ).toBeNull();
       expect(
-        paidPriceChange({ status: "payment_due", priceEur: 30 }, 25)
-      ).toBeNull();
-      expect(
-        paidPriceChange({ status: "confirmed", priceEur: 0 }, 25)
+        paidPriceChange({ status: "confirmed", priceEur: 0 }, 25, 20)
       ).toBeNull();
     });
   });

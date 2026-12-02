@@ -1,5 +1,6 @@
 import { invoiceKey } from "@/utils/groupBookingInvoices";
 import { isAwaitingPayment, isFree, isPaid } from "@/utils/bookingStatus";
+import { roundEur } from "@/utils/priceBreakdown";
 
 /**
  * What an admin's change to a booking means for its billing:
@@ -117,14 +118,23 @@ export function isGroupPaymentLinkOutdated(members = []) {
 
 /**
  * The change of price a save would make to a booking already paid, as
- * `{ fromEur, toEur }`; `null` when it is not paid, was free or keeps its
- * price to the cent.
+ * `{ fromEur, toEur }`; `null` when it is not paid, was free or the edit
+ * keeps the form's total to the cent.
+ *
+ * The edit form sums net prices, while the booking keeps the gross price
+ * the backend computed (VAT, coupon). So whether the price changes is told
+ * by the form's net total before (`netBeforeEur`) and after the edit
+ * (`netAfterEur`), and the new gross price is the paid one scaled by their
+ * ratio - exact for one VAT rate and a coupon in percent.
  */
-export function paidPriceChange(booking, priceEur) {
+export function paidPriceChange(booking, netBeforeEur, netAfterEur) {
   if (!isPaid(booking) || isFree(booking)) return null;
+  const before = roundEur(netBeforeEur);
+  const after = roundEur(netAfterEur);
+  if (before === after) return null;
   const fromEur = Number(booking.priceEur) || 0;
-  const toEur = Number(priceEur) || 0;
-  return Math.round(fromEur * 100) === Math.round(toEur * 100)
-    ? null
-    : { fromEur, toEur };
+  return {
+    fromEur,
+    toEur: roundEur(before > 0 ? (fromEur * after) / before : after),
+  };
 }
