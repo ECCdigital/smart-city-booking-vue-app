@@ -274,6 +274,31 @@ describe("price", () => {
     }
   });
 
+  it("switches counting started hours off when leaving Kostenfrei", () => {
+    const item = bookable({
+      priceType: "per-hour",
+      priceCountStartedHours: true,
+      priceCategories: [category(10)],
+    });
+    applyPriceMode(item, "free");
+    const next = applyPriceMode(item, "simple");
+    expect(next.priceCountStartedHours).toBe(false);
+  });
+
+  it("switches counting started hours off on a change of the Preisart", () => {
+    const next = applyPriceType(
+      bookable({ priceType: "per-hour", priceCountStartedHours: true }),
+      "per-day"
+    );
+    expect(next.priceCountStartedHours).toBe(false);
+
+    const same = applyPriceType(
+      bookable({ priceType: "per-hour", priceCountStartedHours: true }),
+      "per-hour"
+    );
+    expect(same.priceCountStartedHours).toBe(true);
+  });
+
   it("keeps the fixed price while the Preisart stays", () => {
     const next = applyPriceType(
       bookable({
@@ -323,8 +348,8 @@ describe("price", () => {
           priceCategories: [category(20, { fixedPrice: true })],
         })
       )
-    ).toEqual({ key: "per-day-full", amounts: { total: 60 } });
-    // Tagespauschale: once per touched calendar day, as for a day price.
+    ).toEqual({ key: "per-day-full", amounts: { total: 40 } });
+    // Tagespauschale: once per booking.
     expect(
       priceExplanation(
         bookable({
@@ -332,7 +357,17 @@ describe("price", () => {
           priceCategories: [category(20, { fixedPrice: true })],
         })
       )
-    ).toEqual({ key: "per-hour-daily", amounts: { total: 60 } });
+    ).toEqual({ key: "per-hour-daily", amounts: { total: 20 } });
+    // Started hours: 2.5 hours count as 3.
+    expect(
+      priceExplanation(
+        bookable({
+          priceType: "per-hour",
+          priceCountStartedHours: true,
+          priceCategories: [category(10)],
+        })
+      )
+    ).toEqual({ key: "per-hour-started", amounts: { total: 30 } });
     expect(
       priceExplanation(
         bookable({
@@ -676,6 +711,19 @@ describe("overview", () => {
     ]);
   });
 
+  it("names an hour price counting started hours as such", () => {
+    const item = bookable({
+      priceCategories: [category(25)],
+      priceType: "per-hour",
+      priceCountStartedHours: true,
+    });
+
+    expect(shown(blockOf("price", item))[0]).toEqual([
+      "Preis",
+      "25,00 € je angefangene Stunde",
+    ]);
+  });
+
   it("names a coupon setting never stored as switched on", () => {
     const item = bookable({ priceCategories: [category(25)] });
     delete item.enableCoupons;
@@ -846,6 +894,18 @@ describe("overview", () => {
       ["Zusatzobjekte", "2 Zusatzobjekte"],
       ["Serienbuchung", "Erlaubt"],
     ]);
+  });
+
+  it("lists the Upload-Felder only while the tenant has customer uploads", () => {
+    const item = bookable({
+      requiredFields: ["address", "zipCode", "city"],
+      uploadFieldDefinitions: [{ id: "u1", label: "Vereinsausweis" }],
+    });
+
+    expect(
+      shown(blockOf("more", item, { customerUploadsEnabled: true }))
+    ).toEqual([["Upload-Felder", "1 Upload-Feld"]]);
+    expect(shown(blockOf("more", item))).toEqual([[null, "Nicht festgelegt"]]);
   });
 
   it("says „Nicht festgelegt“ alone while no area is in use", () => {
