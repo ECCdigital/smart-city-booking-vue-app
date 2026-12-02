@@ -406,6 +406,7 @@
           "tiers": "{count} Tarif | {count} Tarife",
           "once": "{price} für die ganze Buchung",
           "daily-flat": "{price} Tagespauschale",
+          "started-hour": "{price} je angefangene Stunde",
           "price-per": {
             "per-hour": "{price}/h",
             "per-day": "{price}/Tag",
@@ -562,11 +563,11 @@
       "fixed": {
         "per-hour": {
           "label": "Tagespauschale",
-          "hint": "Jeder angefangene Tag kostet den Preis einmal, egal wie viele Stunden."
+          "hint": "Der Preis gilt einmal für die ganze Buchung, egal wie viele Stunden."
         },
         "per-day": {
           "label": "Angefangene Tage zählen voll",
-          "hint": "Jeder angefangene Tag kostet den vollen Preis. Aus: anteilig nach Minuten."
+          "hint": "Jeder angefangene Tag, gezählt in 24 Stunden ab Buchungsbeginn, kostet den vollen Preis. Andernfalls wird der Preis minutengenau berechnet."
         },
         "per-item": {
           "label": "Gilt einmal je Buchung",
@@ -577,11 +578,16 @@
           "hint": "Sonderfall: Die gebuchte Fläche multipliziert den Preis dann nicht."
         }
       },
+      "started-hours": {
+        "label": "Angefangene Stunden zählen voll",
+        "hint": "Jede angefangene Stunde kostet den vollen Preis. Andernfalls wird der Preis minutengenau berechnet."
+      },
       "explain": {
         "none": "Ohne Betrag bleibt die Buchung kostenfrei.",
         "per-hour": "Gerechnet wird minutengenau – eine Buchung über 2,5 Stunden kostet {total}.",
-        "per-hour-daily": "Jeder angefangene Tag zählt einmal – Freitag 14:00 bis Sonntag 12:00 sind 3 Tage: {total}.",
-        "per-day-full": "Jeder angefangene Tag zählt voll – Freitag 14:00 bis Sonntag 12:00 sind 3 Tage: {total}.",
+        "per-hour-started": "Jede angefangene Stunde zählt voll – eine Buchung über 2,5 Stunden sind 3 Stunden: {total}.",
+        "per-hour-daily": "Der Preis gilt einmal je Buchung – Freitag 14:00 bis Sonntag 12:00 kostet {total}.",
+        "per-day-full": "Jeder angefangene Tag zählt voll, gezählt ab Buchungsbeginn – Freitag 14:00 bis Sonntag 12:00 sind 46 Stunden, also 2 Tage: {total}.",
         "per-day-exact": "Gerechnet wird minutengenau – 6 Stunden kosten {total}.",
         "week": "Eine Woche sind 7 Tage: {total}.",
         "month": "Ein Monat sind je nach Monat 28 bis 31 Tage: {low} bis {high}.",

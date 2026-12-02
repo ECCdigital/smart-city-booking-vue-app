@@ -944,6 +944,11 @@ import { ownerMovedTo } from "@/utils/bookedVia";
 import BookingPermissionService from "@/services/permissions/BookingPermissionService";
 import { isBusinessBooking } from "@/utils/businessBooking";
 import _ from "lodash";
+import {
+  ignoresAmount,
+  priceCategoryOf,
+  regularUnitPriceEur,
+} from "@/utils/bookingPrice";
 
 export default {
   name: "BookingEdit",
@@ -1690,26 +1695,21 @@ export default {
         return (Number(price?.priceEur) || 0) * item.amount;
       }
 
-      const category = this.getPriceCategory(item.bookableId);
-      if (!category) return 0;
-
-      const base = Number(category.priceEur) || 0;
-      if (category.fixedPrice) return base;
-
-      const duration = this.getBookingDuration();
+      // As the backend reckons it, day by day; a booking without a fitting
+      // Tarif costs nothing here, its check names the problem.
       const bookable = item._bookableUsed;
-      const amount = item.amount || 1;
-
-      switch (bookable?.priceType) {
-        case "per-hour":
-          return base * (duration / 60) * amount;
-        case "per-day":
-          return base * (duration / 60 / 24) * amount;
-        case "per-square-meter":
-        case "per-item":
-        default:
-          return base * amount;
-      }
+      const period = this.pricePeriod(item);
+      const unitPrice = regularUnitPriceEur(bookable, period);
+      if (unitPrice === null) return 0;
+      return unitPrice * (ignoresAmount(bookable, period) ? 1 : period.amount);
+    },
+    /** The period and amount the price of an item is reckoned for. */
+    pricePeriod(item) {
+      return {
+        timeBegin: this.selectedBooking?.timeBegin,
+        timeEnd: this.selectedBooking?.timeEnd,
+        amount: item.amount || 1,
+      };
     },
     getItemPriceLabel(item) {
       const price = this.calculateItemPrice(item);
@@ -1737,43 +1737,12 @@ export default {
       const bookableItem = this.bookableItems.find(
         (b) => b.bookableId === bookableId
       );
-      const { priceCategories, priceType } = bookableItem._bookableUsed;
-
-      if (priceCategories.length === 1) {
-        if (field) {
-          return priceCategories[0][field];
-        }
-        return priceCategories[0];
-      }
-
-      const bookingDurationInMinutes = this.getBookingDuration();
-
-      let valueToCheck;
-      switch (priceType) {
-        case "per-hour":
-          valueToCheck = bookingDurationInMinutes / 60;
-          break;
-        case "per-day":
-          valueToCheck = bookingDurationInMinutes / 60 / 24;
-          break;
-        case "per-item":
-          valueToCheck = bookableItem.amount;
-          break;
-        case "per-square-meter":
-          valueToCheck = bookableItem.amount;
-          break;
-        default:
-          return null;
-      }
-
+      const bookable = bookableItem._bookableUsed;
+      // The Tarif of the whole booking, as the form edits it; the first
+      // where none fits.
       const category =
-        priceCategories.find(({ interval }) => {
-          const { start, end } = interval;
-          return (
-            (start === null || start <= valueToCheck) &&
-            (end === null || end >= valueToCheck)
-          );
-        }) || priceCategories[0];
+        priceCategoryOf(bookable, this.pricePeriod(bookableItem)) ||
+        bookable.priceCategories[0];
 
       if (field) {
         return category[field];

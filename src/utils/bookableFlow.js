@@ -211,11 +211,13 @@ export function suggestedPriceType(bookable) {
  * Sets the Preisart. `fixedPrice` means something else for each of them
  * (Tagespauschale, full days, once per booking), so every category falls
  * back to the new Preisart's default rather than silently changing meaning.
+ * Counting started hours belongs to the hour price and starts off again.
  * The same Preisart again changes nothing.
  */
 export function applyPriceType(bookable, priceType) {
   if (bookable.priceType === priceType) return bookable;
   bookable.priceType = priceType;
+  bookable.priceCountStartedHours = false;
   (bookable.priceCategories || []).forEach((category) => {
     category.fixedPrice = defaultFixedPrice(priceType);
   });
@@ -223,10 +225,42 @@ export function applyPriceType(bookable, priceType) {
 }
 
 /**
+ * A simple hour price as Tagespauschale is not billed by the hour, so
+ * counting started hours goes off with it; hidden there, it would come
+ * back on with Tarife.
+ */
+function dropStartedHoursOfFlatRate(bookable) {
+  const categories = bookable.priceCategories || [];
+  if (
+    bookable.priceCountStartedHours &&
+    bookable.priceType === "per-hour" &&
+    categories.length === 1 &&
+    categories[0].fixedPrice
+  ) {
+    bookable.priceCountStartedHours = false;
+  }
+}
+
+/**
+ * Sets the fixed price of a simple price (Tagespauschale, full days, once
+ * per booking); a Tagespauschale switches counting started hours off.
+ */
+export function applyFixedPrice(bookable, fixedPrice) {
+  const categories = bookable.priceCategories?.length
+    ? bookable.priceCategories
+    : [{}];
+  bookable.priceCategories = categories.map((category, index) =>
+    index === 0 ? { ...category, fixedPrice } : category
+  );
+  dropStartedHoursOfFlatRate(bookable);
+  return bookable;
+}
+
+/**
  * Lands the price form on the bookable. Free keeps one category at 0 €;
  * simple keeps the first category's amount; tiers start from what is
  * stored. Leaving free takes the Preisart the availability suggests, with
- * its default `fixedPrice`.
+ * its default `fixedPrice` and without counting started hours.
  */
 export function applyPriceMode(bookable, mode) {
   if (mode === "free") {
@@ -238,6 +272,8 @@ export function applyPriceMode(bookable, mode) {
   }
   if (priceModeOf(bookable) === "free") {
     bookable.priceType = suggestedPriceType(bookable);
+    // Counting started hours starts off again, like the fixed price.
+    bookable.priceCountStartedHours = false;
     bookable.priceCategories.forEach((category) => {
       category.fixedPrice = defaultFixedPrice(bookable.priceType);
     });
@@ -247,20 +283,22 @@ export function applyPriceMode(bookable, mode) {
     bookable.priceCategories = [
       plainCategory(toNumber(first.priceEur), first.fixedPrice),
     ];
+    dropStartedHoursOfFlatRate(bookable);
   }
   return bookable;
 }
 
 /**
  * The sentence under a simple price: what an example booking costs, as the
- * backend reckons it (`_internalRegularPriceEur`). The booking is split into
- * calendar days; per day an hour price counts the hours, a day price the
- * share of 24 hours, and `fixedPrice` drops that factor, so each touched day
- * costs the price once. Item and m² ignore the duration; with `fixedPrice`
- * they ignore the booked quantity too. The key below
- * `bookable.price.explain` and the amounts (net, in euros) its
- * parameters need. The examples: 2.5 hours, Friday 14:00 to Sunday 12:00
- * (three touched days), 6 hours, 3 items.
+ * backend reckons it (`_internalRegularPriceEur`). An hour price counts the
+ * hours, a day price the share of 24 hours. Counting started units, every
+ * started hour (`priceCountStartedHours`) or, for a day price with
+ * `fixedPrice`, every started 24 hours from the booking's begin costs the
+ * full price. An hour price with `fixedPrice` (Tagespauschale) holds once
+ * per booking. Item and m² ignore the duration; with `fixedPrice` they
+ * ignore the booked quantity too. The key below `bookable.price.explain`
+ * and the amounts (net, in euros) its parameters need. The examples: 2.5
+ * hours, Friday 14:00 to Sunday 12:00 (46 hours), 6 hours, 3 items.
  */
 export function priceExplanation(bookable) {
   const category = bookable?.priceCategories?.[0];
@@ -271,9 +309,10 @@ export function priceExplanation(bookable) {
   const mode = bookingModeOf(bookable);
   switch (bookable.priceType) {
     case "per-hour":
-      // Tagespauschale: no time factor, once per touched calendar day.
-      return fixed
-        ? { key: "per-hour-daily", amounts: { total: price * 3 } }
+      // Tagespauschale: no time factor, once per booking.
+      if (fixed) return { key: "per-hour-daily", amounts: { total: price } };
+      return bookable.priceCountStartedHours
+        ? { key: "per-hour-started", amounts: { total: price * 3 } }
         : { key: "per-hour", amounts: { total: price * 2.5 } };
     case "per-day":
       if (mode === "week")
@@ -282,7 +321,7 @@ export function priceExplanation(bookable) {
         return { key: "month", amounts: { low: price * 28, high: price * 31 } };
       }
       return fixed
-        ? { key: "per-day-full", amounts: { total: price * 3 } }
+        ? { key: "per-day-full", amounts: { total: price * 2 } }
         : { key: "per-day-exact", amounts: { total: (price * 6) / 24 } };
     case "per-square-meter":
       return fixed
@@ -652,7 +691,8 @@ const AVAILABILITY_ROWS = [
 
 /**
  * A simple price's amount with its unit; a fixed price that holds once per
- * booking, or an hour price as Tagespauschale, in the words of the price.
+ * booking, an hour price as Tagespauschale or counting started hours, in the
+ * words of the price.
  */
 function simpleAmountValue(bookable) {
   const category = bookable.priceCategories[0];
@@ -662,6 +702,9 @@ function simpleAmountValue(bookable) {
   }
   if (bookable.priceType === "per-hour" && category.fixedPrice) {
     return asWord(`${VALUES}.daily-flat`, { price: amount });
+  }
+  if (bookable.priceType === "per-hour" && bookable.priceCountStartedHours) {
+    return asWord(`${VALUES}.started-hour`, { price: amount });
   }
   // The price with the unit of its Preisart, as „25,00 €/h“.
   if (PRICE_TYPES.includes(bookable.priceType)) {
