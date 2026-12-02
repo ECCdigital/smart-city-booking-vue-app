@@ -113,6 +113,7 @@
       :contains-confirmed="selectedGroupContainsConfirmed"
       :contains-payment-due="selectedGroupContainsPaymentDue"
       :paid-count="selectedGroupPaidCount"
+      :contains-refund-open="selectedGroupContainsRefundOpen"
       :requires-confirmation="selectedGroupRequiresConfirmation"
       :confirmation-required="deleteConfirmationRequired"
       @close="openDeleteGroupBookingDialog = false"
@@ -163,6 +164,7 @@ import {
   REFUND_STATE,
   filterBookingsByRefundState,
   refundStateMarker,
+  refundStateOf,
 } from "@/utils/cancellationRefund";
 import {
   BOOKED_VIA,
@@ -396,6 +398,20 @@ export default {
         (booking) => isPaid(booking) && Number(booking?.priceEur) > 0
       ).length;
     },
+    /**
+     * A paid member whose money the booker may still be owed, as the
+     * dialog of one booking says it: confirmed, or cancelled or withdrawn
+     * with its refund still open.
+     */
+    selectedGroupContainsRefundOpen() {
+      return this.selectedGroupMembers.some(
+        (booking) =>
+          isPaid(booking) &&
+          Number(booking?.priceEur) > 0 &&
+          (booking.status === BOOKING_STATUS.CONFIRMED ||
+            refundStateOf(booking) === REFUND_STATE.OPEN)
+      );
+    },
     mappedBookings() {
       return this.api.bookings.map((booking) => {
         return {
@@ -591,6 +607,11 @@ export default {
      */
     async deleteBooking(bookingId, { confirmed = false } = {}) {
       const booking = this.api.bookings.find((item) => item.id === bookingId);
+      // Gone since the dialog opened, such as deleted by someone else.
+      if (!booking) {
+        await this.reportDeleteFailure();
+        return;
+      }
       if (!BookingPermissionService.allowDelete(booking)) {
         await this.addToast(
           ToastService.createToast("booking.delete.not-allowed", "error")

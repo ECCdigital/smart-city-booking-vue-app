@@ -16,13 +16,15 @@ const REFUND =
 
 /**
  * The warning of a series is one block, the most urgent: how many members
- * are paid and the refund to make sure of; else the confirmed members;
+ * are paid and, while one is open, the refund to make sure of; else the
+ * confirmed members;
  * else those awaiting payment.
  */
 describe("GroupBookingDeleteConformationDialog", () => {
   it("counts the paid members and asks for the refund, alone", () => {
     const alerts = alertsOf({
       paidCount: 2,
+      containsRefundOpen: true,
       containsConfirmed: true,
       containsPaymentDue: true,
     });
@@ -33,8 +35,14 @@ describe("GroupBookingDeleteConformationDialog", () => {
   });
 
   it("says one paid member in the singular", () => {
-    expect(alertsOf({ paidCount: 1 })).toEqual([
+    expect(alertsOf({ paidCount: 1, containsRefundOpen: true })).toEqual([
       `Diese Serie enthält eine bereits bezahlte Buchung. ${REFUND}`,
+    ]);
+  });
+
+  it("asks for no refund where none is open", () => {
+    expect(alertsOf({ paidCount: 1 })).toEqual([
+      "Diese Serie enthält eine bereits bezahlte Buchung.",
     ]);
   });
 

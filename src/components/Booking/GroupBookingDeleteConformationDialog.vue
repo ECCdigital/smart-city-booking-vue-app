@@ -17,7 +17,9 @@
         -->
         <v-alert v-if="paidCount > 0" type="warning" text dense class="mb-4">
           {{ $tc("booking.delete.paid-hint.series", paidCount) }}
-          {{ $t("booking.delete.paid-hint.series-refund-open") }}
+          <template v-if="containsRefundOpen">
+            {{ $t("booking.delete.paid-hint.series-refund-open") }}
+          </template>
         </v-alert>
         <v-alert
           v-else-if="containsConfirmed"
@@ -142,6 +144,14 @@ export default {
     paidCount: {
       type: Number,
       default: 0,
+    },
+    /**
+     * A paid member whose refund is still to be made sure of: confirmed, or
+     * cancelled or withdrawn with the refund open.
+     */
+    containsRefundOpen: {
+      type: Boolean,
+      default: false,
     },
     /** A member is confirmed or paid: the series goes only after the checkbox. */
     requiresConfirmation: {

@@ -979,5 +979,64 @@ describe("Bookings", () => {
         ApiGroupBookingService.deleteGroupBooking
       ).toHaveBeenLastCalledWith(null, "grp-1", { confirmed: true });
     });
+
+    it("says so in a toast when the booking is gone from the list before „Löschen“", async () => {
+      const { wrapper, store } = await mountBookings({ bookings: [booking()] });
+
+      await clickRowMenuEntry(wrapper, "Löschen");
+      wrapper.vm.api.bookings = [];
+      await clickDialogButton(wrapper, "Löschen");
+
+      expect(ApiBookingService.deleteBooking).not.toHaveBeenCalled();
+      expect(toastMessages(store)).toContain(
+        "Die Buchung konnte nicht gelöscht werden."
+      );
+    });
+
+    describe("the refund in the dialog of a series", () => {
+      const REFUND =
+        "Bitte stellen Sie sicher, dass der Buchende seine Rückzahlung erhalten hat, bevor Sie die Serie löschen.";
+      const cancelledPaid = (refundState) =>
+        booking({
+          id: "bk-2",
+          status: "cancelled",
+          cancellationRefund: {
+            cancelledFrom: "confirmed",
+            refundAmountEur: 20,
+            refundState,
+          },
+        });
+
+      async function seriesDialogWith(member) {
+        const { wrapper } = await mountBookings({
+          bookings: [booking(), member],
+          groupBookings: [{ id: "grp-1", bookingIds: ["bk-1", "bk-2"] }],
+        });
+        await clickRowMenuEntry(wrapper, "Löschen");
+        return dialogText();
+      }
+
+      it("is asked for while a paid member's refund is open", async () => {
+        const text = await seriesDialogWith(cancelledPaid("open"));
+
+        expect(text).toContain("eine bereits bezahlte Buchung");
+        expect(text).toContain(REFUND);
+      });
+
+      it("is asked for of a confirmed paid member", async () => {
+        const text = await seriesDialogWith(
+          booking({ id: "bk-2", status: "confirmed" })
+        );
+
+        expect(text).toContain(REFUND);
+      });
+
+      it("is not asked for once the refund is completed", async () => {
+        const text = await seriesDialogWith(cancelledPaid("completed"));
+
+        expect(text).toContain("eine bereits bezahlte Buchung");
+        expect(text).not.toContain(REFUND);
+      });
+    });
   });
 });
