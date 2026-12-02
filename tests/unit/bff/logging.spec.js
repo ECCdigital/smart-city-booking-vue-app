@@ -1,0 +1,323 @@
+// @vitest-environment node
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  accessTokenAnswering,
+  HANGING_ACCESS_TOKEN,
+  MISSING_BOOKING_CODE,
+  MISSING_BOOKING_PATH,
+  SLOW_API_MS,
+  SLOW_PATH,
+  startBff,
+  UNREACHABLE_API,
+  VALID_ACCESS_TOKEN,
+} from "@tests/unit/support/bff";
+
+const UUID =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
+let bff;
+
+afterEach(async () => {
+  vi.useRealTimers();
+  await bff?.close();
+  bff = null;
+});
+
+function get(path, { headers = {}, token } = {}) {
+  return fetch(`${bff.url}${path}`, {
+    headers: {
+      ...headers,
+      ...(token ? { Cookie: `access-token=${token}` } : {}),
+    },
+  });
+}
+
+function seenByApi(path) {
+  return bff.backendRequests.filter((request) => request.path === path);
+}
+
+describe("request_id — one new id per request, the same at the API and in the answer", () => {
+  it("ignores an id from outside and hands its own to the API through the proxy", async () => {
+    bff = await startBff();
+
+    const response = await get("/api/tenant-a/bookings", {
+      headers: { "x-request-id": "fremd" },
+      token: VALID_ACCESS_TOKEN,
+    });
+
+    expect(response.status).toBe(200);
+    const requestId = response.headers.get("x-request-id");
+    expect(requestId).toMatch(UUID);
+    expect(seenByApi("/api/tenant-a/bookings")).toEqual([
+      expect.objectContaining({ requestId }),
+    ]);
+  });
+
+  it("hands its id to the API through the wrapper on /auth/me", async () => {
+    bff = await startBff();
+
+    const response = await get("/auth/me", { token: VALID_ACCESS_TOKEN });
+
+    expect(response.status).toBe(200);
+    const requestId = response.headers.get("x-request-id");
+    expect(requestId).toMatch(UUID);
+    expect(seenByApi("/auth/me")).toEqual([
+      expect.objectContaining({ requestId }),
+    ]);
+  });
+
+  it("gives every request an id of its own", async () => {
+    bff = await startBff();
+
+    const first = await get("/health");
+    const second = await get("/health");
+
+    expect(first.headers.get("x-request-id")).toMatch(UUID);
+    expect(second.headers.get("x-request-id")).toMatch(UUID);
+    expect(first.headers.get("x-request-id")).not.toBe(
+      second.headers.get("x-request-id")
+    );
+  });
+});
+
+describe("http.request — only from status 400 on or above 2 s", () => {
+  it("writes no line for a quick 200", async () => {
+    bff = await startBff();
+
+    const response = await get("/api/tenant-a/bookings", {
+      token: VALID_ACCESS_TOKEN,
+    });
+
+    expect(response.status).toBe(200);
+    expect(bff.lines()).toEqual([]);
+  });
+
+  it("writes the API's 404 through the proxy on info with the API's code", async () => {
+    bff = await startBff();
+
+    const response = await get(MISSING_BOOKING_PATH, {
+      token: VALID_ACCESS_TOKEN,
+    });
+
+    expect(response.status).toBe(404);
+    expect(bff.lines()).toEqual([
+      expect.objectContaining({
+        level: 30,
+        log_event: "http.request",
+        msg: expect.any(String),
+        version: expect.any(String),
+        request_id: response.headers.get("x-request-id"),
+        http_method: "GET",
+        http_route: "/*",
+        http_status: 404,
+        duration_ms: expect.any(Number),
+        err_code: MISSING_BOOKING_CODE,
+      }),
+    ]);
+  });
+
+  it("writes a 200 slower than 2 s on info", async () => {
+    bff = await startBff();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "hrtime"] });
+
+    const pending = get(SLOW_PATH, { token: VALID_ACCESS_TOKEN });
+    while (seenByApi(SLOW_PATH).length === 0) {
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+    await vi.advanceTimersByTimeAsync(SLOW_API_MS);
+    vi.useRealTimers();
+    const response = await pending;
+    await response.text();
+
+    expect(response.status).toBe(200);
+    const [line] = bff.lines();
+    expect(line).toEqual(
+      expect.objectContaining({
+        level: 30,
+        log_event: "http.request",
+        http_route: "/*",
+        http_status: 200,
+      })
+    );
+    expect(line.duration_ms).toBeGreaterThan(2000);
+    expect(line).not.toHaveProperty("err_code");
+  });
+
+  it("names the BFF's own route, never the path with its values", async () => {
+    bff = await startBff();
+
+    const response = await get("/auth/me");
+
+    expect(response.status).toBe(401);
+    expect(bff.lines()).toEqual([
+      expect.objectContaining({
+        level: 30,
+        log_event: "http.request",
+        http_route: "/auth/me",
+        http_status: 401,
+        err_code: "unauthorized",
+      }),
+    ]);
+  });
+});
+
+describe("an error of the API — on info with its code, never on error", () => {
+  it("keeps the API's 500 handed on by /auth/me on info", async () => {
+    bff = await startBff();
+
+    const response = await get("/auth/me", {
+      token: accessTokenAnswering(500),
+    });
+
+    expect(response.status).toBe(500);
+    const lines = bff.lines();
+    expect(lines).toEqual([
+      expect.objectContaining({
+        level: 30,
+        log_event: "http.request",
+        http_status: 500,
+        err_code: "http_500",
+      }),
+    ]);
+  });
+});
+
+describe("api.call — on error only when the API is unreachable or too slow", () => {
+  it.each([
+    ["the wrapper", "/auth/me", "/auth/me"],
+    ["the proxy", "/api/tenant-a/bookings", "/*"],
+  ])(
+    "answers 502 with backend_unreachable through %s",
+    async (_via, path, route) => {
+      bff = await startBff({ API_BASE_URL: UNREACHABLE_API });
+
+      const response = await get(path, { token: VALID_ACCESS_TOKEN });
+
+      expect(response.status).toBe(502);
+      const requestId = response.headers.get("x-request-id");
+      const lines = bff.lines();
+      expect(lines).toEqual([
+        expect.objectContaining({
+          level: 50,
+          log_event: "api.call",
+          result: "failed",
+          err_code: "backend_unreachable",
+          request_id: requestId,
+        }),
+        expect.objectContaining({
+          level: 30,
+          log_event: "http.request",
+          http_route: route,
+          http_status: 502,
+          err_code: "backend_unreachable",
+          request_id: requestId,
+        }),
+      ]);
+    }
+  );
+});
+
+describe("the timeout to the API — 30 s", () => {
+  /** Until the API has the request, so the BFF's timer runs. */
+  async function untilApiSees(path) {
+    while (seenByApi(path).length === 0) {
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+  }
+
+  it("answers 504 with backend_timeout after 30 s, not before", async () => {
+    bff = await startBff();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+
+    let answered = false;
+    const pending = get("/auth/me", { token: HANGING_ACCESS_TOKEN }).then(
+      (response) => {
+        answered = true;
+        return response;
+      }
+    );
+    await untilApiSees("/auth/me");
+
+    await vi.advanceTimersByTimeAsync(29_999);
+    expect(answered).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    vi.useRealTimers();
+    const response = await pending;
+
+    expect(response.status).toBe(504);
+    expect(bff.lines()).toEqual([
+      expect.objectContaining({
+        level: 50,
+        log_event: "api.call",
+        result: "failed",
+        err_code: "backend_timeout",
+        http_route: "/auth/me",
+      }),
+      expect.objectContaining({
+        level: 30,
+        log_event: "http.request",
+        http_status: 504,
+        err_code: "backend_timeout",
+      }),
+    ]);
+  });
+});
+
+describe("an own error of the BFF — one line on error with its stack", () => {
+  it("writes the 500 of a failed sign-in as internal_error", async () => {
+    bff = await startBff();
+
+    const response = await fetch(`${bff.url}/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: "erika@example.de", password: "geheim" }),
+    });
+
+    expect(response.status).toBe(500);
+    expect(bff.lines()).toEqual([
+      expect.objectContaining({
+        level: 50,
+        log_event: "http.request",
+        http_route: "/auth/login",
+        http_status: 500,
+        err_code: "internal_error",
+        err_message: expect.any(String),
+        err_stack: expect.stringContaining("auth.js"),
+      }),
+    ]);
+  });
+});
+
+describe("debug — only while LOG_LEVEL asks for it", () => {
+  function cancelledAtKeycloak() {
+    return fetch(
+      `${bff.url}/auth/sso/callback?error=access_denied&state=abgebrochen`,
+      { redirect: "manual" }
+    );
+  }
+
+  it("writes nothing for a sign-in cancelled at Keycloak on info", async () => {
+    bff = await startBff();
+
+    const response = await cancelledAtKeycloak();
+
+    expect(response.status).toBe(302);
+    expect(bff.lines()).toEqual([]);
+  });
+
+  it("names Keycloak's code on debug", async () => {
+    bff = await startBff({ LOG_LEVEL: "debug" });
+
+    const response = await cancelledAtKeycloak();
+
+    expect(response.status).toBe(302);
+    expect(bff.lines()).toEqual([
+      expect.objectContaining({
+        level: 20,
+        log_event: "sso.callback",
+        result: "rejected",
+        reason: "access_denied",
+      }),
+    ]);
+  });
+});

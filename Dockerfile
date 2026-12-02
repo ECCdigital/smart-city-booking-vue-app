@@ -8,6 +8,8 @@ WORKDIR /bff
 COPY bff/package.json bff/package-lock.json ./
 RUN npm ci --omit=dev
 COPY bff/src ./src
+# The Admin UI's version for the `version` of every log line (bff/src/logger.js)
+COPY package.json ./admin-ui-package.json
 
 # --- Vue Admin UI build ---
 FROM node:18-alpine AS ui-builder

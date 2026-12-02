@@ -21,6 +21,14 @@ module.exports = {
   },
   overrides: [
     {
+      // The BFF logs through pino only, one JSON line per entry
+      // (`bff/src/logger.js`, ECCdigital/tickets#1419).
+      files: ["bff/**/*.js"],
+      rules: {
+        "no-console": "error",
+      },
+    },
+    {
       // A plain object as state is one object for every store built from the
       // module, so stores in tests share it. `user.js` stays an object: the
       // permission services read `user.state` from the module directly.
