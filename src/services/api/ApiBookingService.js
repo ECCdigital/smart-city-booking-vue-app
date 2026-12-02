@@ -189,6 +189,17 @@ export default {
     );
     return response.data;
   },
+  /**
+   * "Keine neue Rechnung": hides the notice that the invoice no longer
+   * matches the booking, for every admin, until period or price change again.
+   */
+  async dismissInvoiceNotice(id) {
+    const response = await ApiClient.post(
+      `api/${store.getters["tenants/currentTenantId"]}/bookings/${id}/invoice-notice/dismiss`,
+      {}
+    );
+    return response.data;
+  },
   getReceipt(id, receiptId) {
     return ApiClient.get(
       `api/${store.getters["tenants/currentTenantId"]}/bookings/${id}/receipt/${receiptId}`,

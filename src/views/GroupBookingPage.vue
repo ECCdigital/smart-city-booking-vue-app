@@ -90,6 +90,8 @@
           </template>
         </BookingStatusPath>
 
+        <BookingInvoiceNotice :group-booking="groupBooking" @reload="reload" />
+
         <v-card outlined class="group-booking-page__members section-card">
           <v-card-title class="section-header">
             <v-icon>mdi-calendar-multiple</v-icon>
@@ -463,6 +465,7 @@ import BookingPageEmptyState from "@/components/Booking/BookingPageEmptyState.vu
 import BookingPageToolbar from "@/components/Booking/BookingPageToolbar.vue";
 import BookingStatusPath from "@/components/Booking/BookingStatusPath.vue";
 import GroupBookingDocumentActions from "@/components/Booking/GroupBookingDocumentActions.vue";
+import BookingInvoiceNotice from "@/components/Booking/BookingInvoiceNotice.vue";
 import BookingProofs from "@/components/Booking/BookingProofs.vue";
 import BookingProofReviewDialog from "@/components/Booking/BookingProofReviewDialog.vue";
 import BookingProofViewer from "@/components/Booking/BookingProofViewer.vue";
@@ -526,6 +529,7 @@ export default {
     BookingStatusPath,
     BookingTransitions,
     GroupBookingDocumentActions,
+    BookingInvoiceNotice,
     BookingProofs,
     BookingProofReviewDialog,
     BookingProofViewer,

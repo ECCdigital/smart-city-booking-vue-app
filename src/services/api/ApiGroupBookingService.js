@@ -116,6 +116,15 @@ export default {
     );
     return response.data;
   },
+  /** "Keine neue Rechnung" for the series' aggregated invoice: hides the notice on every member. */
+  async dismissGroupInvoiceNotice(tenantId, groupBookingId) {
+    const t = tenantId || store.getters["tenants/currentTenantId"];
+    const response = await ApiClient.post(
+      `api/${t}/group-bookings/${groupBookingId}/invoice-notice/dismiss`,
+      {}
+    );
+    return response.data;
+  },
   async updateGroupBooking(tenantId, groupBookingId, updateData) {
     const t = tenantId || store.getters["tenants/currentTenantId"];
     const response = await ApiClient.put(

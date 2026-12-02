@@ -85,6 +85,7 @@ import ApiGroupBookingService from "@/services/api/ApiGroupBookingService";
 import BookingPermissionService from "@/services/permissions/BookingPermissionService";
 import BookingDocuments from "@/components/Booking/BookingDocuments.vue";
 import documentProduction from "@/mixins/documentProduction";
+import { groupInvoiceSpec } from "@/utils/invoiceProduction";
 import { getGroupBookingErrorMessage } from "@/utils/errorMessages";
 import {
   collectGroupCancellationReceipts,
@@ -165,17 +166,10 @@ export default {
   },
   methods: {
     async createGroupInvoice(sendEmail) {
-      await this.produceDocument("invoice", {
-        call: () =>
-          ApiGroupBookingService.generateGroupInvoice(
-            undefined,
-            this.groupBooking.id,
-            sendEmail === true
-          ),
-        successKey: "group-booking.invoice.success",
-        errorKey: "group-booking.invoice.error",
-        errorMessage: getGroupBookingErrorMessage,
-      });
+      await this.produceDocument(
+        "invoice",
+        groupInvoiceSpec(this.groupBooking.id, sendEmail)
+      );
     },
     /** Reissues the aggregated receipt as a further revision (spec E8); a 409 `not_cancelled` says the screen is stale and reloads too. */
     async reprintCancellationReceipt() {

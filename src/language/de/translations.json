@@ -4025,6 +4025,29 @@
         "title": "Fehler beim Herunterladen",
         "message": "Die Rechnung konnte nicht heruntergeladen werden."
       }
+    },
+    "notice": {
+      "single": {
+        "title": "Die Rechnung passt nicht mehr zur Buchung",
+        "text": "Zeitraum oder Gesamtpreis wurden geändert, nachdem die Rechnung erstellt wurde."
+      },
+      "series": {
+        "title": "Die Sammelrechnung passt nicht mehr zur Gruppenbuchung",
+        "text": "Zeitraum oder Gesamtpreis einer Buchung wurden geändert, nachdem die Sammelrechnung erstellt wurde."
+      },
+      "dismiss": {
+        "label": "Keine neue Rechnung",
+        "done": "Hinweis ausgeblendet. Die bestehende Rechnung bleibt, wie sie ist.",
+        "success": {
+          "title": "Hinweis ausgeblendet",
+          "message": "Die bestehende Rechnung bleibt, wie sie ist."
+        },
+        "error": {
+          "title": "Fehler beim Ausblenden",
+          "message": "Der Hinweis konnte nicht ausgeblendet werden."
+        }
+      },
+      "recreated": "Die Rechnung wurde neu erstellt und passt wieder zur Buchung."
     }
   },
   "list": {
