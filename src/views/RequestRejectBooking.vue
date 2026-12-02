@@ -116,12 +116,12 @@
             <CancellationRefundPanel
               v-else-if="refundPreview"
               show-divider
-              :title="$t('booking.cancellationRefund.expectedTitle')"
+              :title="refundWording.title"
               :original-amount-eur="refundPreview.originalAmountEur"
               :refund-amount-eur="refundPreview.refundAmountEur"
               :cancellation-fee-eur="refundPreview.cancellationFeeEur"
               :policy-summary="refundPolicySummary"
-              :footer="$t('booking.cancellationRefund.finalAmountHint')"
+              :unpaid="unpaid"
             />
             <v-alert
               v-else-if="refundPreviewError"
@@ -130,7 +130,7 @@
               dense
               class="mt-3 mb-0"
             >
-              {{ $t("booking.cancellationRefund.previewError") }}
+              {{ refundWording.previewError }}
             </v-alert>
           </div>
 
@@ -185,6 +185,19 @@
               :disabled="fetching"
             ></v-text-field>
           </div>
+          <!-- Last before the button: what the cancellation leaves the customer. -->
+          <CancellationPaymentHint
+            v-if="paymentOutcome"
+            :outcome="paymentOutcome"
+            class="text-left"
+          />
+          <!-- Right above the button: the amount is fixed at the confirmation. -->
+          <div
+            v-if="showFinalAmountHint"
+            class="text-left text-caption text--secondary mt-2"
+          >
+            {{ refundWording.footer }}
+          </div>
         </v-card-text>
         <v-card-actions>
           <v-btn
@@ -220,16 +233,12 @@
 
 <script>
 import ApiBookingService from "@/services/api/ApiBookingService";
+import CancellationPaymentHint from "@/components/Booking/CancellationPaymentHint.vue";
 import CancellationRefundPanel from "@/components/Booking/CancellationRefundPanel.vue";
+import customerCancellation from "@/mixins/customerCancellation";
 import FormatService from "@/services/FormatService";
 import { getApiErrorMessage } from "@/services/api/apiErrorMessage";
 import { BOOKING_STATUS, isRejectedOrCancelled } from "@/utils/bookingStatus";
-import {
-  formatAppliedTierRule,
-  formatTimeBeforeStartForBooker,
-  hasBegun,
-  refundPolicyText,
-} from "@/utils/cancellationRefund";
 
 /** The 403 `request-reject` answers with when the tenant's policy forbids it. */
 const USER_CANCELLATION_DISABLED = "booking_user_cancellation_disabled";
@@ -267,7 +276,8 @@ function isValidIban(value) {
 
 export default {
   name: "RequestRejectBooking",
-  components: { CancellationRefundPanel },
+  components: { CancellationPaymentHint, CancellationRefundPanel },
+  mixins: [customerCancellation],
   props: {
     tenantId: {
       type: String,
@@ -285,7 +295,6 @@ export default {
       valid: false,
       loadingStatus: true,
       statusError: false,
-      bookingStatus: null,
       refundPreview: null,
       loadingRefundPreview: false,
       refundPreviewError: false,
@@ -332,15 +341,6 @@ export default {
         this.refundPreviewError ||
         (this.refundPreview && Number(this.refundPreview.originalAmountEur) > 0)
       );
-    },
-    refundPolicySummary() {
-      if (!this.refundPreview) return "";
-      return refundPolicyText("userPolicySummary", {
-        time: formatTimeBeforeStartForBooker(this.refundPreview),
-        tier: formatAppliedTierRule(this.refundPreview),
-        begun: hasBegun(this.refundPreview),
-        percentage: this.refundPreview.suggestedRefundPercentage,
-      });
     },
     /** A refund is only owed at `confirmed` with a price (spec E12). */
     requiresBankDetails() {
@@ -523,16 +523,7 @@ export default {
       this.loadingStatus = true;
       this.statusError = false;
       try {
-        const bookingStatusResponse = await ApiBookingService.getBookingStatus(
-          this.bookingNumber,
-          this.tenantId
-        );
-        const data = bookingStatusResponse && bookingStatusResponse.data;
-        const status = Array.isArray(data)
-          ? data.find(
-              (entry) => entry && entry.bookingId === this.bookingNumber
-            ) || data[0]
-          : data;
+        const status = await this.fetchBookingStatus();
         if (!status) {
           this.statusError = true;
           return;

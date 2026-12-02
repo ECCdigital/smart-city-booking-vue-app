@@ -31,6 +31,11 @@ Every release `v<major>.<minor>.<patch>` is tagged on its branch `version/<major
 
 ### Changed
 
+-   Paid and unpaid cancellations told apart ([ECCdigital/tickets#809](https://github.com/ECCdigital/tickets/issues/809)), no more „Stornogebühr“. Needs the backend's `paymentState` (`PUT /bookings/:id/payment-state`):
+    -   A booking cancelled before it was paid with a share kept shows „Restzahlung offen“ beside „Storniert“ in list, kanban and series page, with a filter of its own ([ECCdigital/tickets#1377](https://github.com/ECCdigital/tickets/issues/1377)). Its page has the tick „Restzahlung erhalten“; once ticked it counts as paid
+    -   The pages of the cancellation link say whether the booking is paid and what is left; a request is cancelled free of charge
+    -   The administration's cancellation dialogs ask for bank details only where something comes back
+    -   Mail editor: fallback text „Die nachfolgende Buchung wurde storniert:“, `cancellationFee` reads „Einbehaltener Betrag“. PDF editor: preview of `pdfCancellationSettlementTable`, variables `originalAmount` and `hasNoRefund`
 -   Deleting bookings in every state ([ECCdigital/tickets#635](https://github.com/ECCdigital/tickets/issues/635)): list and calendar offer „Löschen“ in every state, with `manageBookings.deleteAny` for every booking and `deleteOwn` for one's own; a whole series still takes `deleteAny`. The confirmation warns about confirmed, payment-due and paid bookings or series, and a confirmed or paid one goes only after a checkbox, with `?confirmed=true`. With `deleteOwn` alone, correcting the mail of an admin's booking to one's own address keeps its owner. Needs the backend with ECCdigital/tickets#635
 
 -   The admin UI addresses everyone with „Sie“: the refusal of a blacklisted address („Bei Fragen wenden Sie sich per Mail an …“), the banner of a tenant waiting for approval („Sie können Angebote vollständig vorbereiten … Sie erhalten eine Mail.“) and the notice on a declined tenant („Sie haben keinen Verwaltungszugriff mehr.“) said „du“

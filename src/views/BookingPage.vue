@@ -297,9 +297,16 @@
             <CancellationRefundAudit
               v-if="cancellationRefundAudit"
               :audit="cancellationRefundAudit"
+              :status="booking.status"
             />
             <CancellationRefundState
               :class="{ 'mt-3': cancellationRefundAudit }"
+              :booking="booking"
+              @reload="reload"
+            />
+            <CancellationRefundState
+              class="mt-3"
+              kind="payment"
               :booking="booking"
               @reload="reload"
             />
@@ -540,6 +547,7 @@ import {
 } from "@/utils/bookingStatus";
 import {
   getCancellationRefundAudit,
+  paymentStateOf,
   refundStateOf,
 } from "@/utils/cancellationRefund";
 import { proofFieldsOf } from "@/utils/customerUploads";
@@ -736,9 +744,13 @@ export default {
     cancellationRefundAudit() {
       return getCancellationRefundAudit(this.booking);
     },
-    /** The card „Erstattung“: a cancelled booking with a refund audit or a refund state. */
+    /** The card „Erstattung“: a cancelled booking with a refund audit, a refund or a remaining payment state. */
     hasRefund() {
-      return !!this.cancellationRefundAudit || !!refundStateOf(this.booking);
+      return (
+        !!this.cancellationRefundAudit ||
+        !!refundStateOf(this.booking) ||
+        !!paymentStateOf(this.booking)
+      );
     },
     /** The section „Nachweise“: only where the answer carries their state. */
     proofFields() {

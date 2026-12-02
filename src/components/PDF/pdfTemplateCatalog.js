@@ -533,7 +533,7 @@ export const PDF_TEMPLATE_CATALOG = {
     key: "cancellation",
     title: "Stornorechnungs-Vorlage",
     description:
-      "Vorlage für Einzel- und Sammel-Stornorechnungen. Pflichtvariablen: {{cancellationNumber}}, {{{invoiceAddress}}} sowie {{{mainContent}}} oder ein Tabellen-Partial ({{> pdfBookingItemsTable}} / {{> pdfAggregatedBookingsTable}}). Erstattungsstaffel: {{timeBeforeStartLabel}}, {{refundPercentage}}, {{cancellationFee}}, {{calculationMode}}, {{#if isFullRefund}} …",
+      "Vorlage für Einzel- und Sammel-Stornorechnungen. Pflichtvariablen: {{cancellationNumber}}, {{{invoiceAddress}}} sowie {{{mainContent}}} (die Abrechnung der Stornierung, auch als {{> pdfCancellationSettlementTable}}) oder ein Tabellen-Partial ({{> pdfBookingItemsTable}} / {{> pdfAggregatedBookingsTable}}). Erstattungsstaffel: {{timeBeforeStartLabel}}, {{refundPercentage}}, {{cancellationFee}}, {{calculationMode}}, {{#if isFullRefund}} …",
     icon: "mdi-receipt-text-remove-outline",
     variables: CANCELLATION_VARIABLES,
     sampleData: SAMPLE_DATA.cancellation,

@@ -247,7 +247,9 @@ export function freeMarker() {
 
 /**
  * Whether the booking has been paid, read off the state: `confirmed` says so;
- * a `cancelled` or `withdrawn` booking was paid iff it left `confirmed`.
+ * a `cancelled` or `withdrawn` booking was paid iff it left `confirmed`, or
+ * once the administration ticked its remaining payment as received
+ * (`cancellationRefund.paymentState` `completed`, see `paymentStateOf`).
  */
 export function isPaid(booking) {
   if (booking?.status === BOOKING_STATUS.CONFIRMED) {
@@ -258,7 +260,8 @@ export function isPaid(booking) {
     booking?.status === BOOKING_STATUS.WITHDRAWN
   ) {
     return (
-      booking.cancellationRefund?.cancelledFrom === BOOKING_STATUS.CONFIRMED
+      booking.cancellationRefund?.cancelledFrom === BOOKING_STATUS.CONFIRMED ||
+      booking.cancellationRefund?.paymentState === "completed"
     );
   }
   return false;
