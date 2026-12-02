@@ -303,6 +303,8 @@ export default {
               company: booking.company || "",
               isBusiness: booking.isBusiness,
               status: booking.status,
+              // `allowDelete` reads the owner with `deleteOwn`.
+              assignedUserId: booking.assignedUserId,
             };
           }) || []
       );
