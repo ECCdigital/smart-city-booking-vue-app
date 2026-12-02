@@ -30,6 +30,8 @@ Every release `v<major>.<minor>.<patch>` is tagged on its branch `version/<major
 
 ### Changed
 
+-   Deleting bookings in every state ([ECCdigital/tickets#635](https://github.com/ECCdigital/tickets/issues/635)): list and calendar offer „Löschen“ in every state, with `manageBookings.deleteAny` for every booking and `deleteOwn` for one's own; a whole series still takes `deleteAny`. The confirmation warns about confirmed, payment-due and paid bookings or series, and a confirmed or paid one goes only after a checkbox, with `?confirmed=true`. With `deleteOwn` alone, correcting the mail of an admin's booking to one's own address keeps its owner. Needs the backend with ECCdigital/tickets#635
+
 -   The admin UI addresses everyone with „Sie“: the refusal of a blacklisted address („Bei Fragen wenden Sie sich per Mail an …“), the banner of a tenant waiting for approval („Sie können Angebote vollständig vorbereiten … Sie erhalten eine Mail.“) and the notice on a declined tenant („Sie haben keinen Verwaltungszugriff mehr.“) said „du“
 -   A guest chooses the dates of a proof in the series checkout as a signed-in customer does: a file is preset for every date with room in its field and can be set for several, as in the storefront, instead of for the first date only. „Ohne Anmeldung laden Sie für jeden Termin eine eigene Datei hoch.“ is gone
 -   Series page, section „Nachweise“: each booking is headed by its number in semi-bold with its date and time beside it, above a thin line, instead of a small grey „Buchung #…“
