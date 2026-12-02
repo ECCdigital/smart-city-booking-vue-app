@@ -157,6 +157,7 @@
           <BookableEditPublication
             :bookable="bookable"
             :level="supervisionLevel"
+            :missing-checkout-bookable="missingCheckoutBookable"
             @update:bookable="onUpdateBookable"
           />
         </v-sheet>
@@ -212,6 +213,17 @@
                 <span class="bookable-edit-nav__tab-label">{{
                   $t(t.labelKey)
                 }}</span>
+                <span
+                  v-if="tabHasIssue(t.key)"
+                  class="bookable-edit-nav__issue"
+                  :title="$t('bookable.edit.nav.issue')"
+                  :data-test="`nav-issue-${t.key}`"
+                >
+                  <v-icon small color="warning"> mdi-alert </v-icon>
+                  <span class="d-sr-only">{{
+                    $t("bookable.edit.nav.issue")
+                  }}</span>
+                </span>
               </button>
 
               <div
@@ -251,6 +263,16 @@
               >
                 <v-icon left small>{{ t.icon }}</v-icon>
                 {{ $t(t.labelKey) }}
+                <span
+                  v-if="tabHasIssue(t.key)"
+                  class="bookable-edit-nav__issue ml-1"
+                  :title="$t('bookable.edit.nav.issue')"
+                >
+                  <v-icon small color="warning"> mdi-alert </v-icon>
+                  <span class="d-sr-only">{{
+                    $t("bookable.edit.nav.issue")
+                  }}</span>
+                </span>
               </v-tab>
             </v-tabs>
             <div
@@ -325,6 +347,8 @@ import _ from "lodash";
 import SaveBar from "@/components/commons/SaveBar.vue";
 import UnsavedChangesDialog from "@/components/commons/UnsavedChangesDialog.vue";
 import unsavedChangesGuard from "@/mixins/unsavedChangesGuard";
+import otherBookables from "@/mixins/otherBookables";
+import { missesMandatoryCheckoutBookable } from "@/utils/checkoutBookables";
 import Bookable from "@/entities/bookable";
 import { normalizeBookable } from "@/utils/normalizeBookable";
 import { mapActions, mapGetters } from "vuex";
@@ -377,7 +401,9 @@ export default {
     BookableFlow,
     BookableEditTab,
   },
-  mixins: [unsavedChangesGuard],
+  // otherBookables: the tenant's bookables, to tell a Pflicht-Zusatz that is
+  // gone (ECCdigital/tickets#1432).
+  mixins: [unsavedChangesGuard, otherBookables],
   props: {
     type: {
       type: String,
@@ -423,6 +449,20 @@ export default {
     };
   },
   computed: {
+    /**
+     * A Pflicht-Zusatz points at a bookable that is gone, so the checkout
+     * refuses this one: said in the status band and marked at „Abhängigkeiten“.
+     * Only against the bookables loaded in full.
+     */
+    missingCheckoutBookable() {
+      return (
+        this.bookablesLoaded &&
+        missesMandatoryCheckoutBookable(
+          this.bookable.checkoutBookableIds,
+          this.bookables
+        )
+      );
+    },
     ...mapGetters({
       currentTenant: "tenants/currentTenant",
       adminSupervisionLevel: "tenants/currentSupervisionLevel",
@@ -519,6 +559,10 @@ export default {
     },
   },
   methods: {
+    /** Whether the tab `key` holds something to fix, marked in the nav. */
+    tabHasIssue(key) {
+      return key === "relatedBookables" && this.missingCheckoutBookable;
+    },
     ...mapActions({
       addToast: "toasts/add",
     }),
@@ -1198,6 +1242,11 @@ export default {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.bookable-edit-nav__issue {
+  display: inline-flex;
+  flex: 0 0 auto;
 }
 
 .bookable-edit-nav__sections {
