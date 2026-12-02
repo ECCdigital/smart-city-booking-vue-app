@@ -43,15 +43,7 @@ function errorOf(status, state) {
   if (state.apiCallFailed) {
     return { level: "info", fields: { err_code: state.apiCallFailed } };
   }
-  if (state.ownError) {
-    return status >= 500
-      ? {
-          level: "error",
-          fields: { err_code: "internal_error", err: state.ownError },
-        }
-      : { level: "info", fields: { err_code: codeForStatus(status) } };
-  }
-  if (state.apiError) {
+  if (state.apiError && !state.ownError) {
     const { code, status: apiStatus } = state.apiError;
     return {
       level: "info",
@@ -59,7 +51,13 @@ function errorOf(status, state) {
     };
   }
   return status >= 500
-    ? { level: "error", fields: { err_code: "internal_error" } }
+    ? {
+        level: "error",
+        fields: {
+          err_code: "internal_error",
+          ...(state.ownError ? { err: state.ownError } : {}),
+        },
+      }
     : { level: "info", fields: { err_code: codeForStatus(status) } };
 }
 
@@ -105,4 +103,4 @@ function createRequestLog() {
   };
 }
 
-module.exports = { createRequestLog, SLOW_REQUEST_MS };
+module.exports = { createRequestLog };

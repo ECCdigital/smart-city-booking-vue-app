@@ -7,7 +7,8 @@ import { getApiHttpBaseUrl, isBffAuthMode } from "@/services/auth/authMode";
  * Reported are `Vue.config.errorHandler` and the window's `error` and
  * `unhandledrejection`, each error once and at most 5 per page load. Not
  * reported are failed calls of the BFF and errors without a frame of the own
- * bundle (extensions, foreign scripts, `Script error.`). The report carries no
+ * bundle (extensions, foreign scripts, `Script error.`); a chunk that failed
+ * to load has none and is reported all the same. The report carries no
  * cookie and the reporter keeps nothing in storage. Without a BFF (direct
  * mode) nothing is sent.
  */
@@ -39,6 +40,17 @@ function ownFramePattern() {
   return new RegExp(`${origin}/(?:[^\\s()]*/)?js/[\\w.-]+\\.js:\\d+:\\d+`);
 }
 
+/**
+ * A chunk webpack could not load, mostly after a deploy replaced the build.
+ * The same rule as the BFF's, which writes it on warn.
+ */
+function isChunkLoadFailure(error) {
+  return (
+    error.name === "ChunkLoadError" ||
+    /^Loading (?:CSS )?chunk \S+ failed/i.test(String(error.message || ""))
+  );
+}
+
 function pageRoute(router) {
   const matched = router?.currentRoute?.matched || [];
   return matched.length ? matched[matched.length - 1].path || "/" : undefined;
@@ -56,10 +68,11 @@ export function reportBrowserErrors({ Vue, router }) {
     if (!error || typeof error !== "object") return;
     if (error.isAxiosError) return;
     const stack = typeof error.stack === "string" ? error.stack : "";
-    if (!ownFrame.test(stack)) return;
+    const frame = stack.match(ownFrame)?.[0];
+    if (!frame && !isChunkLoadFailure(error)) return;
 
     const message = String(error.message || error.name || "Error");
-    const key = `${error.name}|${message}|${stack.match(ownFrame)[0]}`;
+    const key = `${error.name}|${message}|${frame ?? ""}`;
     if (seen.has(key) || sent >= MAX_REPORTS_PER_PAGE) return;
     seen.add(key);
     sent += 1;
@@ -71,6 +84,8 @@ export function reportBrowserErrors({ Vue, router }) {
       page_route: pageRoute(router),
       client_version: process.env.VUE_APP_VERSION || undefined,
     });
+    // Plain fetch, not ApiClientService: no cookie, keepalive to survive a
+    // page that is leaving, and no refresh on 401 that could loop back here.
     try {
       fetch(endpoint, {
         method: "POST",

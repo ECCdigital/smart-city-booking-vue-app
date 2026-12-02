@@ -21,14 +21,27 @@ function deriveOrigin(req) {
   return `${proto}://${host}`;
 }
 
-function isAllowedOrigin(origin) {
-  if (!origin) return false;
-  if (!publicOrigins.length) return true;
+function originOf(url) {
   try {
-    return publicOrigins.includes(new URL(origin).origin);
+    return new URL(url).origin;
   } catch {
-    return false;
+    return null;
   }
+}
+
+/**
+ * Whether the browser sending `req` is on the BFF's own origin, by its
+ * Origin, else its Referer: one of PUBLIC_ORIGIN where it is set (a proxy
+ * may drop the port from the forwarded host), else the origin the request
+ * came to. False without either header.
+ */
+function isOwnOrigin(req) {
+  const header = req.get("origin") || req.get("referer");
+  const origin = header ? originOf(header) : null;
+  if (!origin) return false;
+  if (publicOrigins.length > 0) return publicOrigins.includes(origin);
+  const own = getRequestOrigin(req);
+  return Boolean(own) && origin === originOf(own);
 }
 
 /**
@@ -145,7 +158,7 @@ function spaPath(pathname = "/") {
 
 module.exports = {
   deriveOrigin,
-  isAllowedOrigin,
+  isOwnOrigin,
   resolveAllowlistedOrigin,
   getRequestOrigin,
   requireRequestOrigin,

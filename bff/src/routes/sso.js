@@ -7,7 +7,7 @@ const {
   checkUserExists,
 } = require("../keycloak");
 const { backendFetch } = require("../backend");
-const { errMessage, log, recordOwnError } = require("../logger");
+const { logAuthStep, recordOwnError } = require("../logger");
 const {
   generateCodeVerifier,
   generateCodeChallenge,
@@ -43,23 +43,6 @@ const {
 const { requireSession } = require("../session");
 
 const router = express.Router();
-
-/**
- * A failed SSO step, for diagnosis only (debug; `auth.sso` is the
- * storefront's). A step answered with 500 is on the request line instead.
- * `reason` is a code, Keycloak's or the BFF's; never a person or a token.
- */
-function logSsoStep(logEvent, result, { reason, error } = {}) {
-  log().debug(
-    {
-      log_event: logEvent,
-      result,
-      ...(reason ? { reason: String(reason).replace(/[^\w.-]/g, "") } : {}),
-      ...errMessage(error),
-    },
-    `SSO step ${result}`
-  );
-}
 
 /** Same-origin relative path only (blocks open redirects / protocol-relative URLs). */
 function safeRedirect(value, fallback = spaPath("/")) {
@@ -172,7 +155,7 @@ router.get("/login", async (req, res) => {
     if (error.statusCode === 400) {
       return res.status(400).json({ success: false, message: error.message });
     }
-    logSsoStep("sso.login", "failed", { error });
+    logAuthStep("sso.login", "failed", { error });
     return res.redirect(spaPath("/login?error=sso_unavailable"));
   }
 });
@@ -230,12 +213,12 @@ router.get("/callback", async (req, res) => {
     ) {
       return res.redirect(redirectPath);
     }
-    logSsoStep("sso.callback", "rejected", { reason: error });
+    logAuthStep("sso.callback", "rejected", { reason: error });
     return res.redirect(spaPath("/login?error=sso_failed"));
   }
 
   if (!state || !pkce) {
-    logSsoStep("sso.callback", "rejected", { reason: "invalid_state" });
+    logAuthStep("sso.callback", "rejected", { reason: "invalid_state" });
     if (isSilentCheck) return res.redirect(redirectPath);
     return res.redirect(spaPath("/login?error=invalid_state"));
   }
@@ -291,7 +274,7 @@ router.get("/callback", async (req, res) => {
       spaPath(`/login/sso?flow=${flow}&ticket=${encodeURIComponent(ticket)}`)
     );
   } catch (err) {
-    logSsoStep("sso.callback", "failed", { error: err });
+    logAuthStep("sso.callback", "failed", { error: err });
     if (isSilentCheck) return res.redirect(redirectPath);
     return res.redirect(spaPath("/login?error=sso_failed"));
   }
@@ -447,7 +430,7 @@ router.post("/logout", async (req, res) => {
         refreshToken,
       });
     } catch (err) {
-      logSsoStep("sso.logout", "failed", { error: err });
+      logAuthStep("sso.logout", "failed", { error: err });
     }
   }
 
@@ -485,7 +468,7 @@ router.get("/change-user", async (req, res) => {
           refreshToken: pending.refreshToken,
         });
       } catch (err) {
-        logSsoStep("sso.change_user", "failed", { error: err });
+        logAuthStep("sso.change_user", "failed", { error: err });
       }
     }
 
@@ -498,7 +481,7 @@ router.get("/change-user", async (req, res) => {
 
     return res.redirect(logoutUrl.toString());
   } catch (error) {
-    logSsoStep("sso.change_user", "failed", { error });
+    logAuthStep("sso.change_user", "failed", { error });
     return res.redirect(spaPath("/login?error=sso_failed"));
   }
 });

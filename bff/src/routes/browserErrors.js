@@ -1,7 +1,7 @@
 const express = require("express");
-const { adminUiRoot, publicOrigins, sourceMapDir } = require("../config");
+const { adminUiRoot, sourceMapDir } = require("../config");
 const { errMessage, log } = require("../logger");
-const { getRequestOrigin } = require("../publicUrl");
+const { isOwnOrigin } = require("../publicUrl");
 const { createStackTranslator } = require("../stackTrace");
 
 /**
@@ -50,30 +50,6 @@ function readReport(body) {
   return report;
 }
 
-/**
- * Only a browser on the BFF's own origin may report: one of PUBLIC_ORIGIN
- * where it is set (a proxy may drop the port from the forwarded host), else
- * the origin the request came to.
- */
-function fromOwnOrigin(req) {
-  const origin = req.get("origin");
-  if (!origin) return false;
-  if (publicOrigins.length > 0) {
-    try {
-      return publicOrigins.includes(new URL(origin).origin);
-    } catch {
-      return false;
-    }
-  }
-  const own = getRequestOrigin(req);
-  if (!own) return false;
-  try {
-    return new URL(origin).origin === new URL(own).origin;
-  } catch {
-    return false;
-  }
-}
-
 const PRIVATE_ADDRESS =
   /^(?:127\.|10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.|::1$|f[cd][0-9a-f]{2}:|fe80:)/i;
 
@@ -105,7 +81,7 @@ function clientAddress(req) {
 /** A fixed window per address; spent windows are swept on the way. */
 function createBudget(limit, windowMs) {
   const windows = new Map();
-  return function spend(key, now = Date.now()) {
+  return function withinBudget(key, now = Date.now()) {
     if (windows.size > 10000) {
       for (const [k, w] of windows) {
         if (now - w.start >= windowMs) windows.delete(k);
@@ -169,7 +145,7 @@ function writeLine(report, req, translate) {
 
 function createBrowserErrorsRoute() {
   const router = express.Router();
-  const spend = createBudget(REPORTS_PER_MINUTE, MINUTE_MS);
+  const withinBudget = createBudget(REPORTS_PER_MINUTE, MINUTE_MS);
   const translate = createStackTranslator(sourceMapDir, adminUiRoot);
 
   router.post(
@@ -177,10 +153,10 @@ function createBrowserErrorsRoute() {
     express.json({ limit: MAX_BODY }),
     (req, res) => {
       res.status(204).end();
-      if (!fromOwnOrigin(req)) return;
+      if (!req.get("origin") || !isOwnOrigin(req)) return;
       const report = readReport(req.body);
       if (!report) return;
-      if (!spend(clientAddress(req))) return;
+      if (!withinBudget(clientAddress(req))) return;
       writeLine(report, req, translate);
     },
     // A body over 8 KB or not JSON: still 204, no line.

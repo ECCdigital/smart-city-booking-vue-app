@@ -177,6 +177,27 @@ describe("reportBrowserErrors — what the Admin UI sends to its BFF", () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
+  it("reports a chunk that failed to load, which has no frame of its own", async () => {
+    await startOn("/bookings/7");
+
+    const chunk = new Error(
+      "Loading chunk 412 failed.\n(error: https://admin.example/js/412.8c1d.js)"
+    );
+    chunk.name = "ChunkLoadError";
+    chunk.stack = "ChunkLoadError: Loading chunk 412 failed.";
+    const css = new Error(
+      "Loading CSS chunk 77 failed.\n(https://admin.example/css/77.css)"
+    );
+    css.stack = "Error: Loading CSS chunk 77 failed.";
+    fireUnhandledRejection(chunk);
+    fireUnhandledRejection(css);
+
+    expect(sentReports().map((report) => report.body.err_message)).toEqual([
+      chunk.message,
+      css.message,
+    ]);
+  });
+
   it("reports no failed call of the BFF", async () => {
     await startOn("/bookings/7");
 

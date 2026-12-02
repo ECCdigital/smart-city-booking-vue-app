@@ -58,6 +58,15 @@ export const SLOW_PATH = "/api/tenant-a/report";
 /** How long the stub backend takes for `SLOW_PATH`. */
 export const SLOW_API_MS = 2500;
 
+/** A path through the proxy the stub backend never answers. */
+export const HANGING_PATH = "/api/tenant-a/hangs";
+
+/**
+ * The PDF preview of a tenant: the stub backend never answers it, the BFF
+ * waits longer for it than for anything else.
+ */
+export const HANGING_PDF_PREVIEW_PATH = "/api/tenants/tenant-a/pdf-preview";
+
 /** An address where no backend listens: the API is unreachable. */
 export const UNREACHABLE_API = "http://127.0.0.1:1";
 
@@ -122,14 +131,21 @@ async function startBackendStub() {
   // What the API saw of each request, for a spec to read off.
   const requests = [];
 
-  app.use((req, _res, next) => {
-    requests.push({
+  app.use((req, res, next) => {
+    const request = {
       method: req.method,
       path: req.path,
       requestId: req.get("x-request-id"),
+      closed: false,
+    };
+    requests.push(request);
+    res.on("close", () => {
+      request.closed = true;
     });
     next();
   });
+
+  app.all([HANGING_PATH, HANGING_PDF_PREVIEW_PATH], () => {});
 
   app.get(MISSING_BOOKING_PATH, (_req, res) => {
     res.status(404).json({
@@ -268,7 +284,8 @@ function loadBff(destination) {
  * done; it also restores the env and checks the lines logged.
  *
  * `lines()` are the BFF's log lines so far, `backendRequests` what the stub
- * API saw of each request (`method`, `path`, `requestId`).
+ * API saw of each request (`method`, `path`, `requestId`, and `closed` once
+ * its connection is gone).
  */
 export async function startBff(env = {}) {
   const backend = await startBackendStub();

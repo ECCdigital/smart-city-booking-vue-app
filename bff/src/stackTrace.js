@@ -36,33 +36,34 @@ const ANCHOR_CHARS = 32;
  */
 function alignLine(built, served) {
   const points = [{ served: 0, built: 0 }];
-  let b = 0;
-  let sv = 0;
+  let builtAt = 0;
+  let servedAt = 0;
   const placeholders = [...built.matchAll(PLACEHOLDER)];
   for (let i = 0; i < placeholders.length; i += 1) {
     const match = placeholders[i];
-    const literal = built.slice(b, match.index);
-    if (served.slice(sv, sv + literal.length) !== literal) return null;
-    sv += literal.length;
+    const literal = built.slice(builtAt, match.index);
+    if (served.slice(servedAt, servedAt + literal.length) !== literal)
+      return null;
+    servedAt += literal.length;
     // The replaced value sits at the placeholder's own start.
-    points.push({ served: sv, built: match.index });
+    points.push({ served: servedAt, built: match.index });
     const after = match.index + match[0].length;
     const next = placeholders[i + 1]?.index ?? built.length;
     const anchor = built.slice(after, Math.min(next, after + ANCHOR_CHARS));
     let end;
     if (anchor) {
-      end = served.indexOf(anchor, sv);
+      end = served.indexOf(anchor, servedAt);
     } else if (next === built.length) {
       end = served.length;
     } else {
       return null;
     }
     if (end < 0) return null;
-    sv = end;
-    b = after;
-    points.push({ served: sv, built: b });
+    servedAt = end;
+    builtAt = after;
+    points.push({ served: servedAt, built: builtAt });
   }
-  if (served.slice(sv) !== built.slice(b)) return null;
+  if (served.slice(servedAt) !== built.slice(builtAt)) return null;
   return points;
 }
 
@@ -189,4 +190,4 @@ function createStackTranslator(mapDir, uiRoot) {
   };
 }
 
-module.exports = { createStackTranslator, MAX_RESOLVED_FRAMES };
+module.exports = { createStackTranslator };
