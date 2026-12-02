@@ -23,7 +23,7 @@ function readVersion() {
     try {
       return require(file).version;
     } catch {
-      // next candidate
+      continue;
     }
   }
   return "unknown";
@@ -153,30 +153,57 @@ function recordTenant(tenantId) {
   }
 }
 
+/**
+ * The API could not be reached or did not answer in time: the request line
+ * stays on info with this `err_code`, the `api.call` is the error line.
+ */
+function recordApiCallFailed(code) {
+  const request = currentRequest();
+  if (request) request.apiCallFailed = code;
+}
+
 /** An own error of the BFF, for the request line (`internal_error` from 500). */
 function recordOwnError(error) {
   const request = currentRequest();
   if (request) request.ownError = error;
 }
 
-/** The state of the request being served, or `undefined` outside one. */
 function currentRequest() {
   return requestContext.getStore();
 }
 
-/** The logger of the request being served, with its `request_id`. */
 function log() {
   return currentRequest()?.log || root;
 }
 
+/**
+ * A failed step of sign-in, refresh or sign-out, for diagnosis only (debug;
+ * `auth.sso` is the storefront's). A step answered with 500 is on the
+ * request line instead. `reason` is a code, Keycloak's or the BFF's; never a
+ * person or a token.
+ */
+function logAuthStep(logEvent, result, { reason, error } = {}) {
+  const area = logEvent.startsWith("sso.") ? "SSO" : "Auth";
+  log().debug(
+    {
+      log_event: logEvent,
+      result,
+      ...(reason ? { reason: String(reason).replace(/[^\w.-]/g, "") } : {}),
+      ...errMessage(error),
+    },
+    `${area} step ${result}`
+  );
+}
+
 module.exports = {
   log,
+  logAuthStep,
   currentRequest,
   errMessage,
+  recordApiCallFailed,
   recordApiError,
   recordOwnError,
   recordTenant,
   runInRequest,
   useDestination,
-  version,
 };

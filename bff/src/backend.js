@@ -2,6 +2,7 @@ const { apiBaseUrl } = require("./config");
 const {
   currentRequest,
   log,
+  recordApiCallFailed,
   recordApiError,
   recordOwnError,
 } = require("./logger");
@@ -58,8 +59,7 @@ async function fetchWithTimeout(url, options, timeoutMs) {
  * same `err_code`, so the problem is one error line.
  */
 function logApiCallFailed({ method, route, error }) {
-  const request = currentRequest();
-  if (request) request.apiCallFailed = error.code;
+  recordApiCallFailed(error.code);
   log().error(
     {
       log_event: "api.call",

@@ -18,10 +18,10 @@ const ERROR_BODY_LIMIT = 16 * 1024;
  * browser, unchanged: an extra listener, the proxy still pipes every chunk.
  * Only an uncompressed JSON answer is read; any other keeps the status.
  */
-function recordApiErrorOf(proxyRes, request) {
+function readApiErrorAnswer(proxyRes, request) {
   const status = proxyRes.statusCode;
   if (status < 400) return;
-  request.apiError = { status, code: null };
+  recordApiError(status, null, request);
 
   const type = String(proxyRes.headers["content-type"] || "");
   const encoding = String(proxyRes.headers["content-encoding"] || "identity");
@@ -143,7 +143,7 @@ function createApiProxy() {
       },
       proxyRes: (proxyRes) => {
         const request = currentRequest();
-        if (request) recordApiErrorOf(proxyRes, request);
+        if (request) readApiErrorAnswer(proxyRes, request);
       },
       error: (err, req, res) => {
         if (browserLeft(req, res)) return;

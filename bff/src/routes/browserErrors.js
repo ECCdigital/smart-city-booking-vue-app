@@ -81,7 +81,7 @@ function clientAddress(req) {
 /** A fixed window per address; spent windows are swept on the way. */
 function createBudget(limit, windowMs) {
   const windows = new Map();
-  return function spend(key, now = Date.now()) {
+  return function withinBudget(key, now = Date.now()) {
     if (windows.size > 10000) {
       for (const [k, w] of windows) {
         if (now - w.start >= windowMs) windows.delete(k);
@@ -145,7 +145,7 @@ function writeLine(report, req, translate) {
 
 function createBrowserErrorsRoute() {
   const router = express.Router();
-  const spend = createBudget(REPORTS_PER_MINUTE, MINUTE_MS);
+  const withinBudget = createBudget(REPORTS_PER_MINUTE, MINUTE_MS);
   const translate = createStackTranslator(sourceMapDir, adminUiRoot);
 
   router.post(
@@ -156,7 +156,7 @@ function createBrowserErrorsRoute() {
       if (!req.get("origin") || !isOwnOrigin(req)) return;
       const report = readReport(req.body);
       if (!report) return;
-      if (!spend(clientAddress(req))) return;
+      if (!withinBudget(clientAddress(req))) return;
       writeLine(report, req, translate);
     },
     // A body over 8 KB or not JSON: still 204, no line.
