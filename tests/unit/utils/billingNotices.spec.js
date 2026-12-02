@@ -2,8 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   isGroupInvoiceOutdated,
   isInvoiceOutdated,
+  isPaymentLinkOutdated,
   latestInvoiceOf,
-} from "@/utils/invoiceNotice";
+  paidPriceChange,
+  usesPaymentLink,
+} from "@/utils/billingNotices";
 
 const INVOICE = { type: "invoice", name: "RG-1.pdf", timeCreated: 100 };
 
@@ -16,7 +19,7 @@ function booking(overrides = {}) {
   };
 }
 
-describe("invoiceNotice", () => {
+describe("billingNotices", () => {
   describe("latestInvoiceOf", () => {
     it("picks the newest invoice and ignores other documents", () => {
       const newer = { type: "invoice", name: "RG-1-r2.pdf", timeCreated: 200 };
@@ -142,6 +145,69 @@ describe("invoiceNotice", () => {
           booking({ id: "bk-2" }),
         ])
       ).toBe(false);
+    });
+  });
+
+  describe("the payment link", () => {
+    function linked(overrides = {}) {
+      return {
+        status: "payment_due",
+        paymentProvider: "pmPayment",
+        paymentLinkSentAt: 100,
+        priceChangedAt: 150,
+        ...overrides,
+      };
+    }
+
+    it("is used while a booking awaits payment with a provider other than the invoice", () => {
+      expect(usesPaymentLink(linked())).toBe(true);
+      expect(usesPaymentLink(linked({ paymentProvider: "invoice" }))).toBe(
+        false
+      );
+      expect(usesPaymentLink(linked({ paymentProvider: "" }))).toBe(false);
+      expect(usesPaymentLink(linked({ status: "confirmed" }))).toBe(false);
+      expect(usesPaymentLink(linked({ status: "requested" }))).toBe(false);
+    });
+
+    it("is outdated once the price changed after it went out", () => {
+      expect(isPaymentLinkOutdated(linked())).toBe(true);
+      expect(isPaymentLinkOutdated(linked({ paymentLinkSentAt: 200 }))).toBe(
+        false
+      );
+    });
+
+    it("is not outdated without a price change or once dismissed", () => {
+      expect(isPaymentLinkOutdated(linked({ priceChangedAt: undefined }))).toBe(
+        false
+      );
+      expect(
+        isPaymentLinkOutdated(linked({ paymentLinkNoticeDismissedAt: 160 }))
+      ).toBe(false);
+      expect(
+        isPaymentLinkOutdated(
+          linked({ paymentLinkNoticeDismissedAt: 160, priceChangedAt: 170 })
+        )
+      ).toBe(true);
+    });
+  });
+
+  describe("paidPriceChange", () => {
+    it("names old and new price of a paid booking", () => {
+      expect(
+        paidPriceChange({ status: "confirmed", priceEur: 30 }, 25)
+      ).toEqual({ fromEur: 30, toEur: 25 });
+    });
+
+    it("is null for the same price to the cent, an unpaid or a free booking", () => {
+      expect(
+        paidPriceChange({ status: "confirmed", priceEur: 30 }, 30.001)
+      ).toBeNull();
+      expect(
+        paidPriceChange({ status: "payment_due", priceEur: 30 }, 25)
+      ).toBeNull();
+      expect(
+        paidPriceChange({ status: "confirmed", priceEur: 0 }, 25)
+      ).toBeNull();
     });
   });
 });

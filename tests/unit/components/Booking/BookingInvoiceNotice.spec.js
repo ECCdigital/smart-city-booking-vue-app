@@ -145,7 +145,9 @@ describe("BookingInvoiceNotice", () => {
       await flushPromises();
 
       expect(notice(wrapper).exists()).toBe(false);
-      expect(document.activeElement).toBe(wrapper.element);
+      expect(document.activeElement).toBe(
+        wrapper.find(".booking-action-notice").element
+      );
       expect(wrapper.find('[role="status"]').text()).toBe(
         "Hinweis ausgeblendet. Die bestehende Rechnung bleibt, wie sie ist."
       );
