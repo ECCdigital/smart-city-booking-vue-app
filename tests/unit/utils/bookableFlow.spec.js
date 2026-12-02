@@ -274,6 +274,17 @@ describe("price", () => {
     }
   });
 
+  it("switches counting started hours off when leaving Kostenfrei", () => {
+    const item = bookable({
+      priceType: "per-hour",
+      priceCountStartedHours: true,
+      priceCategories: [category(10)],
+    });
+    applyPriceMode(item, "free");
+    const next = applyPriceMode(item, "simple");
+    expect(next.priceCountStartedHours).toBe(false);
+  });
+
   it("switches counting started hours off on a change of the Preisart", () => {
     const next = applyPriceType(
       bookable({ priceType: "per-hour", priceCountStartedHours: true }),
@@ -337,8 +348,8 @@ describe("price", () => {
           priceCategories: [category(20, { fixedPrice: true })],
         })
       )
-    ).toEqual({ key: "per-day-full", amounts: { total: 60 } });
-    // Tagespauschale: once per touched calendar day, as for a day price.
+    ).toEqual({ key: "per-day-full", amounts: { total: 40 } });
+    // Tagespauschale: once per booking.
     expect(
       priceExplanation(
         bookable({
@@ -346,7 +357,7 @@ describe("price", () => {
           priceCategories: [category(20, { fixedPrice: true })],
         })
       )
-    ).toEqual({ key: "per-hour-daily", amounts: { total: 60 } });
+    ).toEqual({ key: "per-hour-daily", amounts: { total: 20 } });
     // Started hours: 2.5 hours count as 3.
     expect(
       priceExplanation(

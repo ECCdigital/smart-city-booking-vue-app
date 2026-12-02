@@ -159,7 +159,7 @@ describe("BookableEditPrice - the Preisart", () => {
     const fixed = find(wrapper, "flow-price-fixed");
     expect(fixed.text()).toContain("Tagespauschale");
     expect(fixed.text()).toContain(
-      "Jeder angefangene Tag kostet den Preis einmal"
+      "Der Preis gilt einmal für die ganze Buchung"
     );
     expect(fixed.find("input").attributes("aria-checked")).toBe("true");
   });
@@ -227,7 +227,8 @@ describe("BookableEditPrice - the Preisart", () => {
     });
 
     expect(text(hourly.wrapper, "flow-price-explain")).toContain("50,00");
-    expect(text(daily.wrapper, "flow-price-explain")).toContain("60,00");
+    // A Tagespauschale holds once per booking.
+    expect(text(daily.wrapper, "flow-price-explain")).toContain("20,00");
     expect(text(started.wrapper, "flow-price-explain")).toContain("60,00");
   });
 });

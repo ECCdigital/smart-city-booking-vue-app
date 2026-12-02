@@ -260,7 +260,7 @@ export function applyFixedPrice(bookable, fixedPrice) {
  * Lands the price form on the bookable. Free keeps one category at 0 €;
  * simple keeps the first category's amount; tiers start from what is
  * stored. Leaving free takes the Preisart the availability suggests, with
- * its default `fixedPrice`.
+ * its default `fixedPrice` and without counting started hours.
  */
 export function applyPriceMode(bookable, mode) {
   if (mode === "free") {
@@ -272,6 +272,8 @@ export function applyPriceMode(bookable, mode) {
   }
   if (priceModeOf(bookable) === "free") {
     bookable.priceType = suggestedPriceType(bookable);
+    // Counting started hours starts off again, like the fixed price.
+    bookable.priceCountStartedHours = false;
     bookable.priceCategories.forEach((category) => {
       category.fixedPrice = defaultFixedPrice(bookable.priceType);
     });
@@ -288,15 +290,15 @@ export function applyPriceMode(bookable, mode) {
 
 /**
  * The sentence under a simple price: what an example booking costs, as the
- * backend reckons it (`_internalRegularPriceEur`). The booking is split into
- * calendar days; per day an hour price counts the hours, a day price the
- * share of 24 hours, and `fixedPrice` drops that factor, so each touched day
- * costs the price once; with `priceCountStartedHours` an hour price counts
- * every started hour in full. Item and m² ignore the duration; with
- * `fixedPrice` they ignore the booked quantity too. The key below
- * `bookable.price.explain` and the amounts (net, in euros) its
- * parameters need. The examples: 2.5 hours, Friday 14:00 to Sunday 12:00
- * (three touched days), 6 hours, 3 items.
+ * backend reckons it (`_internalRegularPriceEur`). An hour price counts the
+ * hours, a day price the share of 24 hours. Counting started units, every
+ * started hour (`priceCountStartedHours`) or, for a day price with
+ * `fixedPrice`, every started 24 hours from the booking's begin costs the
+ * full price. An hour price with `fixedPrice` (Tagespauschale) holds once
+ * per booking. Item and m² ignore the duration; with `fixedPrice` they
+ * ignore the booked quantity too. The key below `bookable.price.explain`
+ * and the amounts (net, in euros) its parameters need. The examples: 2.5
+ * hours, Friday 14:00 to Sunday 12:00 (46 hours), 6 hours, 3 items.
  */
 export function priceExplanation(bookable) {
   const category = bookable?.priceCategories?.[0];
@@ -307,9 +309,8 @@ export function priceExplanation(bookable) {
   const mode = bookingModeOf(bookable);
   switch (bookable.priceType) {
     case "per-hour":
-      // Tagespauschale: no time factor, once per touched calendar day.
-      if (fixed)
-        return { key: "per-hour-daily", amounts: { total: price * 3 } };
+      // Tagespauschale: no time factor, once per booking.
+      if (fixed) return { key: "per-hour-daily", amounts: { total: price } };
       return bookable.priceCountStartedHours
         ? { key: "per-hour-started", amounts: { total: price * 3 } }
         : { key: "per-hour", amounts: { total: price * 2.5 } };
@@ -320,7 +321,7 @@ export function priceExplanation(bookable) {
         return { key: "month", amounts: { low: price * 28, high: price * 31 } };
       }
       return fixed
-        ? { key: "per-day-full", amounts: { total: price * 3 } }
+        ? { key: "per-day-full", amounts: { total: price * 2 } }
         : { key: "per-day-exact", amounts: { total: (price * 6) / 24 } };
     case "per-square-meter":
       return fixed
