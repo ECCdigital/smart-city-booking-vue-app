@@ -2760,3 +2760,98 @@ describe("InstanceEditSingleSignOn „Realm prüfen“ result after an edit", ()
     expect(lockReason(wrapper)).toBeNull();
   });
 });
+
+describe("InstanceEditSingleSignOn „Realm prüfen“ result for kc_idp_hint", () => {
+  const REALM = "Realm anlegen";
+  const HINT_TITLE = "Identity Provider aus kc_idp_hint";
+
+  it("shows the row in „Realm anlegen“ as erfüllt when the realm forwards to the identity provider", async () => {
+    const wrapper = await checked(
+      [
+        REALM_OK,
+        {
+          id: 11,
+          status: "ok",
+          reason: "idp_hint_forwarded",
+          details: { hint: "Guben" },
+        },
+      ],
+      {
+        instance: instance({
+          applications: [keycloak({ kcIdpHint: "Guben" })],
+        }),
+      }
+    );
+
+    const step = stepTitled(wrapper, REALM);
+    expect(stepState(step)).toBe("erfüllt");
+    const rows = checkRows(await openStep(wrapper, REALM));
+    expect(rows.map((row) => row.title)).toEqual([
+      "Realm und Issuer",
+      HINT_TITLE,
+    ]);
+    const [, row] = rows;
+    expect(row.status).toBe("erfüllt");
+    expect(row.sentence).toBe(
+      "Der Realm leitet die stille Anmeldung mit dem Hint „Guben“ an den Identity Provider weiter."
+    );
+  });
+
+  it("warns, opens the step and names both causes when the realm answers login_required", async () => {
+    const wrapper = await checked(
+      [
+        REALM_OK,
+        {
+          id: 11,
+          status: "warn",
+          reason: "idp_hint_not_forwarded",
+          details: { hint: "Guben", error: "login_required" },
+        },
+      ],
+      {
+        instance: instance({
+          applications: [keycloak({ kcIdpHint: "Guben" })],
+        }),
+      }
+    );
+
+    const step = stepTitled(wrapper, REALM);
+    expect(stepState(step)).toBe("Warnung");
+    expect(isOpen(step)).toBe(true);
+    const [, row] = checkRows(step);
+    expect(row.title).toBe(HINT_TITLE);
+    expect(row.status).toBe("Warnung");
+    expect(row.sentence).toContain("„Guben“");
+    expect(row.sentence).toContain("login_required");
+    expect(row.sentence).toContain("keinen Identity Provider mit dem Alias");
+    expect(row.sentence).toContain("„Accepts prompt=none forward from client“");
+    expect(row.sentence).toContain("Anmeldung mit Klick");
+    expect(counts(wrapper)).toEqual(["1 Warnung", "1 erfüllt"]);
+  });
+
+  it("shows nicht prüfbar like every row with a probe when the realm cannot be reached", async () => {
+    const url = `${ISSUER}/protocol/openid-connect/auth`;
+    const wrapper = await checked(
+      [
+        REALM_OK,
+        {
+          id: 11,
+          status: "na",
+          reason: "unreachable",
+          details: { url, code: "ECONNREFUSED" },
+        },
+      ],
+      {
+        instance: instance({
+          applications: [keycloak({ kcIdpHint: "Guben" })],
+        }),
+      }
+    );
+
+    const step = stepTitled(wrapper, REALM);
+    expect(stepState(step)).toBe("nicht prüfbar");
+    const [, row] = checkRows(step);
+    expect(row.title).toBe(HINT_TITLE);
+    expect(row.sentence).toBe(`${url} ist nicht erreichbar (ECONNREFUSED).`);
+  });
+});

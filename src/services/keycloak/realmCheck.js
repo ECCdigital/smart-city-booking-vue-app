@@ -9,8 +9,9 @@ import { getApiErrorMessage } from "@/services/api/apiErrorMessage";
  * Contract of `POST /api/instances/keycloak/check`: the body names the mode
  * and per Adresse the Rücksprungadressen the Anleitung shows; the answer is
  * `{ checkedAt, rows: [{ id, status, reason, details?, parts? }] }` with the
- * rows 1 to 10. The backend never sends prose: every sentence is formulated
- * here from `reason` and `details`.
+ * rows 1 to 11 (row 11 only with a stored `kc_idp_hint`). The backend never
+ * sends prose: every sentence is formulated here from `reason` and
+ * `details`.
  */
 
 /** The values of a list of the Anleitung as plain strings. */
@@ -116,12 +117,21 @@ export function checkResult(guide, answer) {
   return { ...answer, rows: [...rows, ...unknown] };
 }
 
-/** The states of a result, worst first. */
-export const CHECK_STATUSES = Object.freeze(["fail", "na", "info", "ok"]);
+/**
+ * The states of a result, worst first. `warn`: set up wrong, but the
+ * sign-in still works (row 11, `kc_idp_hint`).
+ */
+export const CHECK_STATUSES = Object.freeze([
+  "fail",
+  "na",
+  "warn",
+  "info",
+  "ok",
+]);
 
 /** The rows of the answer per step of the checklist, in the order shown. */
 export const STEP_ROWS = Object.freeze({
-  realm: [1],
+  realm: [1, 11],
   webClient: [2, 3],
   addresses: [4, 5, 6, ADDRESSES_UNKNOWN],
   audience: [8],
@@ -280,6 +290,7 @@ const CHECK_LOOK = Object.freeze({
   ok: { icon: "mdi-check", color: "success" },
   fail: { icon: "mdi-close", color: "error" },
   na: { icon: "mdi-help", color: "grey" },
+  warn: { icon: "mdi-alert", color: "warning" },
   info: { icon: "mdi-information-variant", color: "info" },
 });
 
