@@ -55,6 +55,7 @@ Every release `v<major>.<minor>.<patch>` is tagged on its branch `version/<major
 
 ### Fixed
 
+-   Fixed time periods in the legacy checkout ([ECCdigital/tickets#1443](https://github.com/ECCdigital/tickets/issues/1443)): a chosen period keeps its begin and end; a bookable with a minimum duration set the end to begin plus that duration, and the booking was refused as an incomplete period. A period starting before 01:00 (02:00 in summer) keeps its day instead of landing on the day before
 -   The checkout asks for the upload fields "in the checkout" of the add-ons booked with an offer, mandatory or chosen, beside the offer's own: the backend asks for the fields of every offer of a booking, so a required field of an add-on refused every checkout without a field to hand it in. A refusal names the field of an add-on too
 -   „Instanz verwalten“ reloads the public instance as soon as the instance is saved, so the rest of the Admin UI sees a clearance of proofs even where the catalog's write fails after it
 -   Proof mails go out once: „Nachreichen anfordern“ in the section „Nachweise“ is held while its request runs, so a double click sends one mail. The hint „Nachweise anfordern“ at a release keeps „angefordert“ while the dialog renders the same bookings again (it showed the button anew, for instance after ticking „Nicht mehr fragen“), and a retry after a failure in a series mails only the bookings not mailed yet
