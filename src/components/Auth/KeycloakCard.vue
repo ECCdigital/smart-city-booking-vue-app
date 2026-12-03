@@ -31,7 +31,6 @@ export default {
         SIGNUP_BLACKLISTED: "signup-blacklisted",
         SIGNIN_SUCCESS: "signin-success",
         SIGNIN_ERROR: "signin-error",
-        KC_AUTH_SUCCESS: "kc-auth-success",
         KC_AUTH_ERROR: "kc-auth-error",
         NO_USER_FOUND: "no-user-found",
       },
@@ -93,28 +92,33 @@ export default {
           directRedirects(window.location.origin).login
         );
 
-        if (keycloakService.isAuthenticated) {
-          this.setState(this.possibleStates.KC_AUTH_SUCCESS);
-          this.userEmail = keycloakService.tokenParsed?.email || "";
-          this.userName =
-            keycloakService.tokenParsed?.given_name +
-              " " +
-              keycloakService.tokenParsed?.family_name || "";
-        } else {
+        if (!keycloakService.isAuthenticated) {
           this.setState(this.possibleStates.KC_AUTH_ERROR);
+          return;
         }
+        this.userEmail = keycloakService.tokenParsed?.email || "";
+        this.userName =
+          keycloakService.tokenParsed?.given_name +
+            " " +
+            keycloakService.tokenParsed?.family_name || "";
       } catch (error) {
         this.setState(this.possibleStates.KC_AUTH_ERROR);
+        return;
       } finally {
         this.loading = false;
       }
+      // An account signs in at once; without one the registration follows.
+      await this.signIn();
     },
     ssoTicket() {
       return this.$route.query.ticket || null;
     },
+    /**
+     * The BFF signs an account in itself and leads to the target; it leads
+     * back here only for the registration of a user without an account.
+     */
     async startBffSsoFlow() {
-      const flow = this.$route.query.flow;
-      if (flow === "confirm" || flow === "register") {
+      if (this.$route.query.flow === "register") {
         this.loading = true;
         try {
           const pending = await ApiAuthService.getPendingSsoUser(
@@ -122,11 +126,7 @@ export default {
           );
           this.userEmail = pending?.email || "";
           this.userName = pending?.name || "";
-          this.setState(
-            flow === "confirm"
-              ? this.possibleStates.KC_AUTH_SUCCESS
-              : this.possibleStates.NO_USER_FOUND
-          );
+          this.setState(this.possibleStates.NO_USER_FOUND);
         } catch {
           this.setState(this.possibleStates.KC_AUTH_ERROR);
         } finally {
@@ -146,20 +146,11 @@ export default {
       const base = (process.env.BASE_URL || "/").replace(/\/$/, "");
       return base ? `${base}/` : "/";
     },
-    async afterSignIn(user, permissions, redirectHint) {
+    async afterSignIn(user, permissions) {
       await this.updateUser({ user, permissions });
       await this.addToast(
         ToastService.createToast("login.success.default", "success")
       );
-
-      if (
-        redirectHint &&
-        redirectHint !== "/" &&
-        !redirectHint.includes("/login")
-      ) {
-        window.location.href = redirectHint;
-        return;
-      }
 
       const next = this.consumeNextUrl();
       if (isSafeInternalRedirect(next, this.$router)) {
@@ -168,16 +159,10 @@ export default {
         this.$router.push({ name: "dashboard" });
       }
     },
+    /** Direct transport only: the BFF signs in on its own. */
     async signIn() {
       try {
         this.loading = true;
-
-        if (this.isBffMode) {
-          const data = await ApiAuthService.ssoLogin(null, this.ssoTicket());
-          await this.afterSignIn(data.user, data.permissions, data.redirect);
-          return;
-        }
-
         const token = await keycloakService.getValidToken();
         const { user, permissions } = await ApiAuthService.ssoLogin(token);
         await this.afterSignIn(user, permissions);
@@ -271,15 +256,6 @@ export default {
         this.loading = false;
       }
     },
-    async changeUser() {
-      if (this.isBffMode) {
-        ApiAuthService.changeSsoUser(this.bffReturnTarget(), this.ssoTicket());
-        return;
-      }
-      await keycloakService.logout(
-        directRedirects(window.location.origin).switchUser
-      );
-    },
     back() {
       const next = this.consumeNextUrl();
       if (isSafeInternalRedirect(next, this.$router)) {
@@ -314,13 +290,6 @@ export default {
       <v-progress-circular indeterminate color="primary" size="40" width="3" />
       <span class="scb-form__note mt-3">Verbindung wird hergestellt…</span>
     </div>
-
-    <p
-      v-if="state === possibleStates.KC_AUTH_SUCCESS"
-      class="scb-form__note mb-0"
-    >
-      Authentifiziert als <strong>{{ userEmail }}</strong>
-    </p>
 
     <v-alert
       v-if="state === possibleStates.KC_AUTH_ERROR"
@@ -422,28 +391,6 @@ export default {
       Bitte versuchen Sie es erneut.
     </v-alert>
 
-    <template v-if="state === possibleStates.KC_AUTH_SUCCESS">
-      <v-btn
-        color="primary"
-        block
-        elevation="0"
-        class="scb-form__submit mt-4"
-        :loading="loading"
-        @click="signIn"
-      >
-        Anmelden
-      </v-btn>
-      <v-btn
-        block
-        outlined
-        elevation="0"
-        class="mt-3"
-        :loading="loading"
-        @click="changeUser"
-      >
-        Benutzer wechseln
-      </v-btn>
-    </template>
     <v-btn
       v-if="state === possibleStates.NO_USER_FOUND"
       color="primary"

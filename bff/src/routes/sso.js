@@ -36,7 +36,6 @@ const {
   getRequestOrigin,
   requireRequestOrigin,
   getSsoCallbackUri,
-  getSsoLoginUri,
   getRedirectUris,
   spaPath,
 } = require("../publicUrl");
@@ -246,16 +245,19 @@ router.get("/callback", async (req, res) => {
     const kcRefreshToken = tokenResponse.refresh_token;
     const userExists = await checkUserExists(kcAccessToken);
 
-    if (isSilentCheck) {
-      if (userExists) {
-        setKeycloakSessionCookies(res, {
-          accessToken: kcAccessToken,
-          refreshToken: kcRefreshToken,
-        });
-      }
+    // An account signs in at once, by hand as in the silent check; the
+    // shared cookie `access-token` signs the Storefront in as well.
+    if (userExists) {
+      setKeycloakSessionCookies(res, {
+        accessToken: kcAccessToken,
+        refreshToken: kcRefreshToken,
+      });
       return res.redirect(redirectPath);
     }
 
+    if (isSilentCheck) return res.redirect(redirectPath);
+
+    // No account: the registration with consent takes the token from here.
     const ticket = createPendingTicket();
     savePendingSession(ticket, {
       accessToken: kcAccessToken,
@@ -269,9 +271,8 @@ router.get("/callback", async (req, res) => {
       redirect: redirectPath,
     });
 
-    const flow = userExists ? "confirm" : "register";
     return res.redirect(
-      spaPath(`/login/sso?flow=${flow}&ticket=${encodeURIComponent(ticket)}`)
+      spaPath(`/login/sso?flow=register&ticket=${encodeURIComponent(ticket)}`)
     );
   } catch (err) {
     logAuthStep("sso.callback", "failed", { error: err });
@@ -303,49 +304,6 @@ router.get("/pending-user", (req, res) => {
       username: decoded?.preferred_username || "",
     },
   });
-});
-
-router.post("/confirm", async (req, res) => {
-  const pending = consumePending(req);
-  if (!pending?.accessToken) {
-    return res.status(400).json({
-      success: false,
-      message: "No pending SSO session. Please start the login again.",
-    });
-  }
-
-  try {
-    const { ok, data, status } = await backendFetch("/auth/sso/signin", {
-      method: "POST",
-      body: { token: pending.accessToken },
-    });
-
-    clearPendingSsoCookies(res);
-
-    if (!ok) {
-      return res.status(status || 500).json({
-        success: false,
-        message: data?.message || "SSO confirmation failed",
-      });
-    }
-
-    setKeycloakSessionCookies(res, {
-      accessToken: pending.accessToken,
-      refreshToken: pending.refreshToken,
-    });
-
-    return res.json({
-      success: true,
-      data: {
-        user: data.user,
-        permissions: data.permissions,
-        redirect: pending.redirect,
-      },
-    });
-  } catch (error) {
-    clearPendingSsoCookies(res);
-    return sendCaughtError(res, error, "SSO confirmation failed");
-  }
 });
 
 router.post("/register", async (req, res) => {
@@ -441,41 +399,6 @@ router.get("/addresses", requireSession, (req, res) => {
     allowlist: allowlistActive ? "active" : "empty",
     addresses: origins.map(getRedirectUris),
   });
-});
-
-router.get("/change-user", async (req, res) => {
-  try {
-    const config = await getKeycloakConfig();
-    const endpoints = getKeycloakEndpoints(config.serverUrl, config.realm);
-    const redirect = safeRedirect(req.query.redirect, spaPath("/"));
-    const pending = consumePending(req);
-
-    clearPendingSsoCookies(res);
-
-    if (pending?.refreshToken) {
-      try {
-        await revokeKeycloakSession({
-          endpoints,
-          clientId: config.publicClient,
-          refreshToken: pending.refreshToken,
-        });
-      } catch (err) {
-        logAuthStep("sso.change_user", "failed", { error: err });
-      }
-    }
-
-    const ssoLoginUrl = `${getSsoLoginUri(
-      requireRequestOrigin(req)
-    )}?redirect=${encodeURIComponent(redirect)}`;
-    const logoutUrl = new URL(endpoints.logout);
-    logoutUrl.searchParams.set("client_id", config.publicClient);
-    logoutUrl.searchParams.set("post_logout_redirect_uri", ssoLoginUrl);
-
-    return res.redirect(logoutUrl.toString());
-  } catch (error) {
-    logAuthStep("sso.change_user", "failed", { error });
-    return res.redirect(spaPath("/login?error=sso_failed"));
-  }
 });
 
 module.exports = router;

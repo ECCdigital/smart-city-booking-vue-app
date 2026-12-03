@@ -194,25 +194,4 @@ describe.each([
       postLogoutRedirectUri
     );
   });
-
-  it("lists the post_logout_redirect_uri of „Benutzer wechseln“ under its `*` entry", async () => {
-    const response = await fetch(
-      `${bff.url}/auth/sso/change-user?redirect=${encodeURIComponent(
-        "/admin/"
-      )}`,
-      { headers: behindEdge(origin), redirect: "manual" }
-    );
-
-    expect(response.status).toBe(302);
-    const postLogoutRedirectUri = queryOf(
-      response.headers.get("location"),
-      "post_logout_redirect_uri"
-    );
-    const matching = (await listed()).postLogoutRedirectUris.filter(
-      (entry) =>
-        entry.endsWith("*") &&
-        postLogoutRedirectUri.startsWith(entry.slice(0, -1))
-    );
-    expect(matching).toHaveLength(1);
-  });
 });

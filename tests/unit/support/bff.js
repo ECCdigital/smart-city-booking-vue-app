@@ -79,6 +79,14 @@ export const RESET_TOKEN = "hook-aus-der-mail";
  */
 export const BLACKLISTED_SSO_TOKEN = "blacklisted-sso-token";
 
+/**
+ * The Keycloak token of an account Biletado knows: the stub backend's
+ * `POST /auth/sso/signin` signs it in, every other token answers 404 (no
+ * account). The stub's Keycloak hands out the code of a callback as the
+ * access token, so a callback with this code signs in an account.
+ */
+export const SSO_ACCOUNT_TOKEN = "sso-token-of-an-account";
+
 /** Keycloak as the stub backend's public instance config names it. */
 export const KEYCLOAK = {
   realm: "biletado",
@@ -240,6 +248,25 @@ async function startBackendStub() {
     }
     return res.status(201).json({ message: "Registered" });
   });
+
+  // The SSO sign-in: an account only for `SSO_ACCOUNT_TOKEN`, 404 otherwise.
+  app.post("/auth/sso/signin", express.json(), (req, res) => {
+    if (req.body?.token !== SSO_ACCOUNT_TOKEN) {
+      return res.status(404).json({ message: "User not found" });
+    }
+    return res.json({ user: { id: "owner@example.de" }, permissions: {} });
+  });
+
+  // Keycloak's token endpoint: the code of the callback is the access token.
+  app.post(
+    `/keycloak/realms/${KEYCLOAK.realm}/protocol/openid-connect/token`,
+    express.urlencoded({ extended: false }),
+    (req, res) =>
+      res.json({
+        access_token: req.body.code,
+        refresh_token: `refresh-${req.body.code}`,
+      })
+  );
 
   app.post(
     `/keycloak/realms/${KEYCLOAK.realm}/protocol/openid-connect/logout`,
