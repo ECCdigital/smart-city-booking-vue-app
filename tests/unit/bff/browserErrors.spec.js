@@ -3,7 +3,7 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { startBff } from "@tests/unit/support/bff";
 
 const bffRequire = createRequire(
@@ -235,6 +235,43 @@ describe("browser.error — a bundle whose placeholders the container replaced",
         stack_resolved: true,
       }),
     ]);
+  });
+});
+
+describe("the stack translator — bundle lines read once", () => {
+  it("reads each bundle once, also for frames on lines the bundle does not have", () => {
+    const fs = bffRequire("fs");
+    const { createStackTranslator } = bffRequire("./src/stackTrace.js");
+    const dir = mkdtempSync(join(tmpdir(), "admin-image-"));
+    mapDir = dir;
+    const maps = join(dir, "sourcemaps");
+    const root = join(dir, "app");
+    mkdirSync(join(maps, "js"), { recursive: true });
+    mkdirSync(join(root, "js"), { recursive: true });
+    const file = "app.0f1e2d.js";
+    const map = new SourceMapGenerator({ file });
+    map.addMapping({
+      generated: { line: 1, column: 4 },
+      original: { line: 3, column: 0 },
+      source: "webpack://smart-city-booking-vue-app/./src/main.js",
+    });
+    writeFileSync(join(maps, "js", `${file}.map`), map.toString());
+    writeFileSync(join(maps, "js", file), "var boom=1;");
+    writeFileSync(join(root, "js", file), "var boom=1;");
+    const translate = createStackTranslator(maps, root);
+    const reads = vi.spyOn(fs, "readFileSync");
+
+    const frames = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+      .map((line) => `    at f (https://admin.example/js/${file}:${line}:5)`)
+      .join("\n");
+    translate(`Error: x\n${frames}`);
+    translate(`Error: x\n${frames}`);
+
+    const bundleReads = reads.mock.calls.filter(
+      ([path]) => String(path).endsWith(`js/${file}`)
+    );
+    reads.mockRestore();
+    expect(bundleReads).toHaveLength(2); // the built and the served bundle
   });
 });
 

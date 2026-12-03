@@ -88,7 +88,10 @@ function cutToBytes(text, bytes) {
 function createStackTranslator(mapDir, uiRoot) {
   // Only maps that exist are kept: a name nobody built is looked up again.
   const consumers = new Map();
-  // Per file and line, the breakpoints from served to built columns.
+  // Per bundle, its built and served lines, read once.
+  const bundles = new Map();
+  // Per file and line, the breakpoints from served to built columns. Only
+  // lines the bundle has get an entry, so the cache stays bounded.
   const alignments = new Map();
 
   function readLines(file) {
@@ -99,21 +102,28 @@ function createStackTranslator(mapDir, uiRoot) {
     }
   }
 
+  function bundleLines(file) {
+    if (!bundles.has(file)) {
+      bundles.set(file, {
+        built: readLines(path.join(mapDir, "js", file)),
+        served: uiRoot ? readLines(path.join(uiRoot, "js", file)) : null,
+      });
+    }
+    return bundles.get(file);
+  }
+
   /**
    * The built column (0-based) of a served one. Without the built bundle
-   * beside the map, or without the served one, nothing was replaced.
+   * beside the map, or without the served one, nothing was replaced. A line
+   * the bundle does not have has no column.
    */
   function builtColumn(file, line, column) {
+    const { built, served } = bundleLines(file);
+    if (!built || !served) return column;
+    if (line < 1 || line > built.length || line > served.length) return null;
     const key = `${file}:${line}`;
     if (!alignments.has(key)) {
-      const built = readLines(path.join(mapDir, "js", file));
-      const served = uiRoot ? readLines(path.join(uiRoot, "js", file)) : null;
-      alignments.set(
-        key,
-        built && served
-          ? alignLine(built[line - 1] ?? "", served[line - 1] ?? "")
-          : [{ served: 0, built: 0 }]
-      );
+      alignments.set(key, alignLine(built[line - 1], served[line - 1]));
     }
     const points = alignments.get(key);
     if (!points) return null;
