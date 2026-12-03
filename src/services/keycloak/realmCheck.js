@@ -32,8 +32,7 @@ function isPlaceholder(address) {
 /**
  * The body of `POST api/instances/keycloak/check`: one entry per Adresse of
  * the Anleitung (Admin UI, and the Storefront when there is a Portal-URL),
- * without the ones that are only placeholders. The entry for „Benutzer
- * wechseln“ keeps its `*`.
+ * without the ones that are only placeholders.
  *
  * @param {object} guide the Anleitung, from `buildRealmGuide`
  * @returns {{ mode: string, apps: Array<{ app, origin, redirectUris,

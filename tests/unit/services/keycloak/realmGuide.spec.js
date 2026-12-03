@@ -13,7 +13,7 @@ const ADMIN = {
     {
       origin: "https://booking.example.de",
       redirectUris: ["https://booking.example.de/admin/login/sso"],
-      postLogoutRedirectUris: ["https://booking.example.de/admin/login/sso*"],
+      postLogoutRedirectUris: ["https://booking.example.de/admin/"],
     },
   ],
 };
@@ -94,16 +94,23 @@ describe("buildRealmGuide", () => {
         app: "adminUi",
         origin: "https://booking.example.de",
         redirectUris: ["https://booking.example.de/admin/login/sso"],
-        postLogoutRedirectUris: ["https://booking.example.de/admin/login/sso*"],
+        postLogoutRedirectUris: ["https://booking.example.de/admin/"],
       },
       {
         app: "storefront",
         origin: "https://portal.example.de",
         redirectUris: ["https://portal.example.de/api/auth/sso/callback"],
-        postLogoutRedirectUris: [
-          "https://portal.example.de/api/auth/sso/login*",
-        ],
+        postLogoutRedirectUris: [],
       },
+    ]);
+  });
+
+  it("names no post logout redirect URI for the Storefront, which signs out without Keycloak's page", () => {
+    const [, storefront] = guide(keycloak()).addresses;
+
+    expect(storefront.fields.map((field) => field.id)).toEqual([
+      "redirectUris",
+      "webOrigins",
     ]);
   });
 

@@ -82,10 +82,7 @@ describe("GET /auth/sso/addresses", () => {
           redirectUris: [
             "https://booking.example.de/admin/api/auth/sso/callback",
           ],
-          postLogoutRedirectUris: [
-            "https://booking.example.de/admin/login",
-            "https://booking.example.de/admin/api/auth/sso/login*",
-          ],
+          postLogoutRedirectUris: ["https://booking.example.de/admin/login"],
         },
         {
           origin: "https://booking.system.example.com",
@@ -94,7 +91,6 @@ describe("GET /auth/sso/addresses", () => {
           ],
           postLogoutRedirectUris: [
             "https://booking.system.example.com/admin/login",
-            "https://booking.system.example.com/admin/api/auth/sso/login*",
           ],
         },
       ],
@@ -116,10 +112,7 @@ describe("GET /auth/sso/addresses", () => {
         {
           origin: "http://localhost:8080",
           redirectUris: ["http://localhost:8080/admin/api/auth/sso/callback"],
-          postLogoutRedirectUris: [
-            "http://localhost:8080/admin/login",
-            "http://localhost:8080/admin/api/auth/sso/login*",
-          ],
+          postLogoutRedirectUris: ["http://localhost:8080/admin/login"],
         },
       ],
     });
