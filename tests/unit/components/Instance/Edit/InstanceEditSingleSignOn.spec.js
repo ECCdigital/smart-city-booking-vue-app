@@ -173,6 +173,60 @@ describe("InstanceEditSingleSignOn clients", () => {
   );
 });
 
+describe("InstanceEditSingleSignOn kc_idp_hint", () => {
+  const LABEL = "kc_idp_hint (optional)";
+
+  function emittedKeycloak(wrapper) {
+    const { applications } = wrapper.emitted("update:instance").at(-1)[0];
+    return applications.find((a) => a.id === "keycloak");
+  }
+
+  it("shows the stored hint and says it is the alias of an identity provider, sent with the silent check only", async () => {
+    const wrapper = mountTab({
+      instance: instance({ applications: [keycloak({ kcIdpHint: "Guben" })] }),
+    });
+    await openConnection(wrapper);
+
+    const hint = field(wrapper, LABEL);
+    expect(hint.find("input").element.value).toBe("Guben");
+    expect(hint.text()).toContain("Alias eines Identity Providers im Realm");
+    expect(hint.text()).toContain("Guben");
+    expect(hint.text()).toContain("nur beim stillen Check");
+    expect(hint.text()).toContain("nicht beim Login mit Klick");
+    expect(hint.text()).toContain("im Admin UI im BFF-Modus");
+  });
+
+  it("hands the typed alias on without the blanks at its edges", async () => {
+    const wrapper = mountTab({
+      instance: instance({ applications: [keycloak(), cardAuth()] }),
+    });
+    await openConnection(wrapper);
+
+    await field(wrapper, LABEL).find("input").setValue("  Guben ");
+    await settle(wrapper);
+
+    expect(emittedKeycloak(wrapper).kcIdpHint).toBe("Guben");
+    expect(
+      wrapper
+        .emitted("update:instance")
+        .at(-1)[0]
+        .applications.find((a) => a.id === "card-1")
+    ).toEqual(cardAuth());
+  });
+
+  it("hands an emptied field on as no hint", async () => {
+    const wrapper = mountTab({
+      instance: instance({ applications: [keycloak({ kcIdpHint: "Guben" })] }),
+    });
+    await openConnection(wrapper);
+
+    await field(wrapper, LABEL).find("input").setValue("   ");
+    await settle(wrapper);
+
+    expect(emittedKeycloak(wrapper).kcIdpHint).toBe("");
+  });
+});
+
 function statusCard(wrapper) {
   return wrapper.find("[data-test='sso-status']");
 }

@@ -1265,9 +1265,13 @@
           "label": "API-Client",
           "hint": "Client-ID des confidential Clients, mit dem das Backend Tokens prüft."
         },
+        "idpHint": {
+          "label": "kc_idp_hint (optional)",
+          "hint": "Alias eines Identity Providers im Realm, z. B. „Guben“. Biletado sendet ihn nur beim stillen Check, nicht beim Login mit Klick, in der Storefront und im Admin UI im BFF-Modus. Leer: kein Hint."
+        },
         "connection": {
           "title": "Verbindung zu Keycloak",
-          "subtitle": "Keycloak-URL, Realm, Web-Client, API-Client, Client Secret, Rollenzuordnung"
+          "subtitle": "Keycloak-URL, Realm, Web-Client, API-Client, Client Secret, kc_idp_hint, Rollenzuordnung"
         },
         "status": {
           "title": "Single Sign-On mit Keycloak",

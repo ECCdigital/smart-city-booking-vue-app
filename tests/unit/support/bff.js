@@ -124,7 +124,7 @@ function close(server) {
   });
 }
 
-async function startBackendStub() {
+async function startBackendStub({ keycloak = {} } = {}) {
   const express = bffRequire("express");
   const app = express();
   let url = "";
@@ -172,6 +172,7 @@ async function startBackendStub() {
           active: true,
           serverUrl: `${url}/keycloak`,
           ...KEYCLOAK,
+          ...keycloak,
         },
       ],
     });
@@ -286,9 +287,12 @@ function loadBff(destination) {
  * `lines()` are the BFF's log lines so far, `backendRequests` what the stub
  * API saw of each request (`method`, `path`, `requestId`, and `closed` once
  * its connection is gone).
+ *
+ * `keycloak` adds to or overrides the fields of the Keycloak application in
+ * the stub's public instance, e.g. `{ kcIdpHint: "Guben" }`.
  */
-export async function startBff(env = {}) {
-  const backend = await startBackendStub();
+export async function startBff(env = {}, { keycloak } = {}) {
+  const backend = await startBackendStub({ keycloak });
   const merged = { ...NEUTRAL_ENV, API_BASE_URL: backend.url, ...env };
   for (const [key, value] of Object.entries(merged)) {
     vi.stubEnv(key, value);
