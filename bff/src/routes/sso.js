@@ -148,6 +148,8 @@ router.get("/login", async (req, res) => {
     authUrl.searchParams.set("state", state);
     authUrl.searchParams.set("code_challenge", codeChallenge);
     authUrl.searchParams.set("code_challenge_method", "S256");
+    // Never the instance's `kc_idp_hint`: the login by click shows the
+    // sign-in page of the own realm (see /silent-check).
 
     return res.redirect(authUrl.toString());
   } catch (error) {
@@ -186,6 +188,12 @@ router.get("/silent-check", async (req, res) => {
     authUrl.searchParams.set("code_challenge", codeChallenge);
     authUrl.searchParams.set("code_challenge_method", "S256");
     authUrl.searchParams.set("prompt", "none");
+    // Only the silent check sends the instance's hint: a session in the
+    // identity provider's realm then signs in without a click. The login by
+    // click never sends it, so it shows the sign-in page of the own realm.
+    if (config.kcIdpHint) {
+      authUrl.searchParams.set("kc_idp_hint", config.kcIdpHint);
+    }
 
     return res.redirect(authUrl.toString());
   } catch (error) {

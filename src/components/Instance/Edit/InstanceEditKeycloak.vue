@@ -76,6 +76,22 @@
     </v-row>
 
     <v-row>
+      <v-col class="col-12 col-md-8">
+        <v-text-field
+          background-color="accent"
+          filled
+          dense
+          :label="$t('instance.edit.sso.idpHint.label')"
+          :hint="$t('instance.edit.sso.idpHint.hint')"
+          persistent-hint
+          v-model="localKeycloak.kcIdpHint"
+          data-test="sso-idp-hint"
+          @input="emitUpdate"
+        />
+      </v-col>
+    </v-row>
+
+    <v-row>
       <v-col>
         <v-switch
           v-model="localKeycloak.roleMapping.active"
@@ -179,8 +195,11 @@ export default {
       const otherApps = (this.instance.applications || []).filter(
         (a) => a.id !== "keycloak"
       );
+      // The alias of the identity provider goes without the blanks at its
+      // edges; empty means no hint.
+      const kcIdpHint = (this.localKeycloak.kcIdpHint || "").trim();
       this.$emit("update:instance", {
-        applications: [{ ...this.localKeycloak }, ...otherApps],
+        applications: [{ ...this.localKeycloak, kcIdpHint }, ...otherApps],
       });
     },
     filterRoles(tenantId) {
