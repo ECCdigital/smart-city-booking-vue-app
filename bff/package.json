@@ -17,6 +17,6 @@
     "express": "^4.21.2",
     "http-proxy-middleware": "^3.0.3",
     "pino": "^9.14.0",
-    "source-map-js": "^1.2.1"
+    "source-map-js": "^1.2.2"
   }
 }
