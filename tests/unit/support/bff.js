@@ -362,3 +362,51 @@ export async function startBff(env = {}, { keycloak } = {}) {
     },
   };
 }
+
+/** Headers the edge proxy adds for a browser at `origin`. */
+export function behindEdge(origin = "http://localhost:8080") {
+  const { protocol, host } = new URL(origin);
+  return {
+    "X-Forwarded-Proto": protocol.replace(":", ""),
+    "X-Forwarded-Host": host,
+  };
+}
+
+/**
+ * A login through `bff` up to Keycloak's answer, behind the edge of
+ * `http://localhost:8080`: `start` (`login` by hand or `silent-check`) for
+ * `target` hands out the state, Keycloak leads back to the callback with
+ * `code`. Answers the callback's response, not followed.
+ */
+export async function ssoCallback(bff, { start = "login", target, code }) {
+  const login = await fetch(
+    `${bff.url}/auth/sso/${start}?redirect=${encodeURIComponent(target)}`,
+    { headers: behindEdge(), redirect: "manual" }
+  );
+  const state = new URL(login.headers.get("location")).searchParams.get(
+    "state"
+  );
+  return fetch(
+    `${bff.url}/auth/sso/callback?code=${encodeURIComponent(
+      code
+    )}&state=${encodeURIComponent(state)}`,
+    { headers: behindEdge(), redirect: "manual" }
+  );
+}
+
+/**
+ * The cookies a response sets with a value, by name; a cookie it clears is
+ * left out.
+ */
+export function cookiesSet(response) {
+  return Object.fromEntries(
+    response.headers
+      .getSetCookie()
+      .map((line) => {
+        const [pair] = line.split(";");
+        const at = pair.indexOf("=");
+        return [pair.slice(0, at), decodeURIComponent(pair.slice(at + 1))];
+      })
+      .filter(([, value]) => value !== "")
+  );
+}

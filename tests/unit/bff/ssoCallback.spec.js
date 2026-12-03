@@ -1,6 +1,11 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { SSO_ACCOUNT_TOKEN, startBff } from "@tests/unit/support/bff";
+import {
+  SSO_ACCOUNT_TOKEN,
+  cookiesSet,
+  ssoCallback,
+  startBff,
+} from "@tests/unit/support/bff";
 
 const ORIGIN = "http://localhost:8080";
 
@@ -21,45 +26,12 @@ afterEach(async () => {
   bff = null;
 });
 
-const edge = {
-  "X-Forwarded-Proto": "http",
-  "X-Forwarded-Host": "localhost:8080",
-};
-
-/**
- * The login by hand up to Keycloak's answer: `/auth/sso/login` hands out the
- * state, Keycloak leads back to the callback with `code`.
- */
-async function callbackByHand(code) {
-  const login = await fetch(
-    `${bff.url}/auth/sso/login?redirect=${encodeURIComponent(TARGET)}`,
-    { headers: edge, redirect: "manual" }
-  );
-  const state = new URL(login.headers.get("location")).searchParams.get(
-    "state"
-  );
-  return fetch(
-    `${bff.url}/auth/sso/callback?code=${encodeURIComponent(
-      code
-    )}&state=${encodeURIComponent(state)}`,
-    { headers: edge, redirect: "manual" }
-  );
-}
-
-/** The cookies a response sets, by name, with their values. */
-function cookiesSet(response) {
-  return Object.fromEntries(
-    response.headers.getSetCookie().map((line) => {
-      const [pair] = line.split(";");
-      const at = pair.indexOf("=");
-      return [pair.slice(0, at), decodeURIComponent(pair.slice(at + 1))];
-    })
-  );
-}
-
 describe("GET /auth/sso/callback — the login by hand", () => {
   it("signs an account in at once and leads to the target", async () => {
-    const response = await callbackByHand(SSO_ACCOUNT_TOKEN);
+    const response = await ssoCallback(bff, {
+      target: TARGET,
+      code: SSO_ACCOUNT_TOKEN,
+    });
 
     expect(response.status).toBe(302);
     expect(response.headers.get("location")).toBe(TARGET);
@@ -70,14 +42,20 @@ describe("GET /auth/sso/callback — the login by hand", () => {
   });
 
   it("keeps nothing pending for a confirmation of an account", async () => {
-    const response = await callbackByHand(SSO_ACCOUNT_TOKEN);
+    const response = await ssoCallback(bff, {
+      target: TARGET,
+      code: SSO_ACCOUNT_TOKEN,
+    });
 
     expect(response.headers.get("location")).not.toContain("ticket=");
     expect(cookiesSet(response)).not.toHaveProperty("kc-pending-token");
   });
 
   it("leads to the registration without an account, the token pending", async () => {
-    const response = await callbackByHand("token-without-account");
+    const response = await ssoCallback(bff, {
+      target: TARGET,
+      code: "token-without-account",
+    });
 
     expect(response.status).toBe(302);
     const location = new URL(response.headers.get("location"), ORIGIN);

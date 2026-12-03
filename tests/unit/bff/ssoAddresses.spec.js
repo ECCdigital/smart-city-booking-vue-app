@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   accessTokenAnswering,
+  behindEdge,
   startBff,
   VALID_ACCESS_TOKEN,
 } from "@tests/unit/support/bff";
@@ -19,15 +20,6 @@ afterEach(async () => {
   await bff?.close();
   bff = null;
 });
-
-/** Headers the edge proxy adds for a browser at `origin`. */
-function behindEdge(origin) {
-  const { protocol, host } = new URL(origin);
-  return {
-    "X-Forwarded-Proto": protocol.replace(":", ""),
-    "X-Forwarded-Host": host,
-  };
-}
 
 function getAddresses({ origin = "https://booking.example.de", cookie } = {}) {
   return fetch(`${bff.url}/auth/sso/addresses`, {
