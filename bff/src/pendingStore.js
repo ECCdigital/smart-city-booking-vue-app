@@ -1,5 +1,6 @@
 /**
- * In-memory pending SSO token store (post-callback, pre-confirm/register).
+ * In-memory pending SSO token store (post-callback, pre-register): only a
+ * token without an account waits here for the registration with consent.
  * Avoids relying on Set-Cookie on 302 responses through the vue-cli proxy.
  */
 

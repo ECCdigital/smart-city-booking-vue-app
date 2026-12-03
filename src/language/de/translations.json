@@ -45,6 +45,9 @@
       "resend": "Bestätigungs-E-Mail erneut senden",
       "sent": "Falls Ihr Nutzerkonto noch nicht bestätigt ist, haben wir Ihnen eine neue Bestätigungs-E-Mail gesendet.",
       "failed": "Die Bestätigungs-E-Mail konnte nicht angefordert werden. Bitte versuchen Sie es später erneut."
+    },
+    "sso": {
+      "email-not-verified": "Ihre E-Mail-Adresse ist beim Anmeldedienst noch nicht bestätigt. Bitte bestätigen Sie sie zuerst dort, etwa über den Link in der Bestätigungsmail, und melden Sie sich dann erneut an."
     }
   },
   "login": {
@@ -1265,9 +1268,13 @@
           "label": "API-Client",
           "hint": "Client-ID des confidential Clients, mit dem das Backend Tokens prüft."
         },
+        "idpHint": {
+          "label": "kc_idp_hint (optional)",
+          "hint": "Alias eines Identity Providers im Realm, z. B. „staff“. Biletado sendet ihn nur beim stillen Check, nicht beim Login mit Klick, in der Storefront und im Admin UI im BFF-Modus. Leer: kein Hint."
+        },
         "connection": {
           "title": "Verbindung zu Keycloak",
-          "subtitle": "Keycloak-URL, Realm, Web-Client, API-Client, Client Secret, Rollenzuordnung"
+          "subtitle": "Keycloak-URL, Realm, Web-Client, API-Client, Client Secret, kc_idp_hint, Rollenzuordnung"
         },
         "status": {
           "title": "Single Sign-On mit Keycloak",
@@ -1295,9 +1302,10 @@
           },
           "notes": {
             "version": "Für Keycloak 26.x ab {minimum}, empfohlen {recommended}.",
+            "idpHint": "Nur weil kc_idp_hint gesetzt ist: Der stille Check schickt den Browser zum Identity Provider mit dem Alias {hint}. Legen Sie ihn im Realm an und schalten Sie an ihm „Accepts prompt=none forward from client“ ein, sonst meldet er niemanden ohne Klick an.",
             "signInAgain": "Melden Sie sich danach neu an, damit Ihr Token den API-Client als Audience trägt.",
             "clientSecret": "Das Client Secret des API-Clients kommt unter „Verbindung zu Keycloak“ ins Feld „Client Secret“.",
-            "exactEntries": "Am Web-Client {webClient}, je Eintrag eine Zeile. Jede Rücksprungadresse gilt genau so; nur die für „Benutzer wechseln“ endet mit *. Web origins sind die genauen Adressen, ohne +.",
+            "exactEntries": "Am Web-Client {webClient}, je Eintrag eine Zeile. Jede Rücksprungadresse gilt genau so, ohne *. Web origins sind die genauen Adressen, ohne +.",
             "otherDomains": "Jede weitere Domain des Admin UI braucht dieselben Einträge, mit ihrer eigenen Adresse.",
             "storefrontWithoutPortalUrl": "Ohne Portal-URL keine Werte für die Storefront.",
             "storefrontReachable": "Die Storefront muss unter der Portal-URL erreichbar sein und sie als eigene Adresse kennen.",
@@ -1323,7 +1331,6 @@
             "adminUi": "Admin UI",
             "storefront": "Storefront"
           },
-          "switchUser": "„Benutzer wechseln“",
           "none": "keine",
           "copy": "{value} kopieren",
           "copied": "Kopiert",
@@ -1333,8 +1340,7 @@
             "webClient": "‹Client-ID des Web-Clients›",
             "apiClient": "‹Client-ID des API-Clients›",
             "bffRedirectUri": "‹Rücksprungadresse des BFF nach der Anmeldung›",
-            "bffPostLogoutRedirectUri": "‹Rücksprungadresse des BFF nach der Abmeldung›",
-            "bffSwitchUserRedirectUri": "‹Rücksprungadresse des BFF für „Benutzer wechseln“›"
+            "bffPostLogoutRedirectUri": "‹Rücksprungadresse des BFF nach der Abmeldung›"
           }
         },
         "text": {
@@ -1384,6 +1390,7 @@
             "ok": "erfüllt",
             "fail": "nicht erfüllt",
             "na": "nicht prüfbar",
+            "warn": "Warnung",
             "info": "Information"
           },
           "rows": {
@@ -1397,6 +1404,7 @@
             "8": "Audience im Token",
             "9": "Client-Rollen im Token",
             "10": "Portal-URL und Storefront",
+            "11": "Identity Provider aus kc_idp_hint",
             "addressesUnknown": "Rücksprungadressen des Admin UI"
           },
           "parts": {
@@ -1429,7 +1437,7 @@
             "redirect_uri_rejected": "Keycloak lehnt die Rücksprungadresse ab (HTTP {httpStatus}): Sie fehlt unter Valid redirect URIs oder weicht ab, etwa durch einen Schrägstrich am Ende.",
             "http_accepted": "Keycloak nimmt die Rücksprungadresse auch mit http:// an ({uri}): Ein Eintrag mit http:// oder * ist zu weit.",
             "post_logout_redirect_accepted": "Keycloak leitet nach der Abmeldung hierhin zurück.",
-            "post_logout_redirect_rejected": "Keycloak lehnt die Rücksprungadresse nach der Abmeldung ab (HTTP {httpStatus}): Sie fehlt unter Valid post logout redirect URIs, oder dem Eintrag für „Benutzer wechseln“ fehlt das * am Ende.",
+            "post_logout_redirect_rejected": "Keycloak lehnt die Rücksprungadresse nach der Abmeldung ab (HTTP {httpStatus}): Sie fehlt unter Valid post logout redirect URIs.",
             "origin_allowed": "Keycloak erlaubt Anfragen von dieser Adresse.",
             "origin_not_allowed": "Keycloak lehnt Anfragen von dieser Adresse ab (HTTP {httpStatus}): Sie fehlt unter Web origins.",
             "introspection_allowed": "Der API-Client darf mit seinem Client Secret Tokens prüfen.",
@@ -1451,7 +1459,9 @@
             "storefront_origin_mismatch": "Die Storefront meldet sich mit {actual} an, erwartet ist {expected}: Die Portal-URL oder die Storefront ist falsch eingestellt.",
             "storefront_path_mismatch": "Die Storefront meldet sich mit {actual} an, erwartet ist {expected}. Die Adresse stimmt, der Pfad nicht: ein Fehler in Biletado, nicht im Realm.",
             "storefront_not_redirecting": "Die Storefront leitet nicht zur Anmeldung an diesen Realm weiter (HTTP {httpStatus}), etwa weil sie Keycloak noch nicht kennt.",
-            "portal_url_missing": "Nicht prüfbar, die Portal-URL ist leer oder keine vollständige Adresse mit http:// oder https://."
+            "portal_url_missing": "Nicht prüfbar, die Portal-URL ist leer oder keine vollständige Adresse mit http:// oder https://.",
+            "idp_hint_forwarded": "Der Realm leitet die stille Anmeldung mit dem Hint „{hint}“ an den Identity Provider weiter.",
+            "idp_hint_not_forwarded": "Der Realm leitet die stille Anmeldung mit dem Hint „{hint}“ nicht an den Identity Provider weiter, er antwortet mit {error}. Entweder kennt der Realm keinen Identity Provider mit dem Alias „{hint}“, oder an diesem Identity Provider ist „Accepts prompt=none forward from client“ aus. Die Anmeldung mit Klick geht trotzdem, nur die stille Anmeldung über den Identity Provider nicht."
           },
           "rowReasons": {
             "3": {

@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   accessTokenAnswering,
+  behindEdge,
   startBff,
   VALID_ACCESS_TOKEN,
 } from "@tests/unit/support/bff";
@@ -19,15 +20,6 @@ afterEach(async () => {
   await bff?.close();
   bff = null;
 });
-
-/** Headers the edge proxy adds for a browser at `origin`. */
-function behindEdge(origin) {
-  const { protocol, host } = new URL(origin);
-  return {
-    "X-Forwarded-Proto": protocol.replace(":", ""),
-    "X-Forwarded-Host": host,
-  };
-}
 
 function getAddresses({ origin = "https://booking.example.de", cookie } = {}) {
   return fetch(`${bff.url}/auth/sso/addresses`, {
@@ -90,10 +82,7 @@ describe("GET /auth/sso/addresses", () => {
           redirectUris: [
             "https://booking.example.de/admin/api/auth/sso/callback",
           ],
-          postLogoutRedirectUris: [
-            "https://booking.example.de/admin/login",
-            "https://booking.example.de/admin/api/auth/sso/login*",
-          ],
+          postLogoutRedirectUris: ["https://booking.example.de/admin/login"],
         },
         {
           origin: "https://booking.system.example.com",
@@ -102,7 +91,6 @@ describe("GET /auth/sso/addresses", () => {
           ],
           postLogoutRedirectUris: [
             "https://booking.system.example.com/admin/login",
-            "https://booking.system.example.com/admin/api/auth/sso/login*",
           ],
         },
       ],
@@ -124,10 +112,7 @@ describe("GET /auth/sso/addresses", () => {
         {
           origin: "http://localhost:8080",
           redirectUris: ["http://localhost:8080/admin/api/auth/sso/callback"],
-          postLogoutRedirectUris: [
-            "http://localhost:8080/admin/login",
-            "http://localhost:8080/admin/api/auth/sso/login*",
-          ],
+          postLogoutRedirectUris: ["http://localhost:8080/admin/login"],
         },
       ],
     });
@@ -193,26 +178,5 @@ describe.each([
     expect((await listed()).postLogoutRedirectUris).toContain(
       postLogoutRedirectUri
     );
-  });
-
-  it("lists the post_logout_redirect_uri of „Benutzer wechseln“ under its `*` entry", async () => {
-    const response = await fetch(
-      `${bff.url}/auth/sso/change-user?redirect=${encodeURIComponent(
-        "/admin/"
-      )}`,
-      { headers: behindEdge(origin), redirect: "manual" }
-    );
-
-    expect(response.status).toBe(302);
-    const postLogoutRedirectUri = queryOf(
-      response.headers.get("location"),
-      "post_logout_redirect_uri"
-    );
-    const matching = (await listed()).postLogoutRedirectUris.filter(
-      (entry) =>
-        entry.endsWith("*") &&
-        postLogoutRedirectUri.startsWith(entry.slice(0, -1))
-    );
-    expect(matching).toHaveLength(1);
   });
 });
