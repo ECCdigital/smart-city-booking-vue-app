@@ -1302,6 +1302,7 @@
           },
           "notes": {
             "version": "Für Keycloak 26.x ab {minimum}, empfohlen {recommended}.",
+            "idpHint": "Nur weil kc_idp_hint gesetzt ist: Der stille Check schickt den Browser zum Identity Provider mit dem Alias {hint}. Legen Sie ihn im Realm an und schalten Sie an ihm „Accepts prompt=none forward from client“ ein, sonst meldet er niemanden ohne Klick an.",
             "signInAgain": "Melden Sie sich danach neu an, damit Ihr Token den API-Client als Audience trägt.",
             "clientSecret": "Das Client Secret des API-Clients kommt unter „Verbindung zu Keycloak“ ins Feld „Client Secret“.",
             "exactEntries": "Am Web-Client {webClient}, je Eintrag eine Zeile. Jede Rücksprungadresse gilt genau so, ohne *. Web origins sind die genauen Adressen, ohne +.",

@@ -173,14 +173,34 @@ function storefrontAddress(portalUrl) {
   });
 }
 
-function realmStep({ realm, issuer }) {
+/**
+ * With the instance's `kc_idp_hint` (ECCdigital/tickets#1480) the silent
+ * check names an identity provider: the realm needs one of that alias that
+ * forwards `prompt=none` (row 11 of „Realm prüfen“). Without a hint, none.
+ */
+function realmStep({ realm, issuer }, idpHint) {
   return {
     key: "realm",
     settings: [
       setting("realmName", "Realm name", realm, true),
       setting("issuer", "Issuer", issuer, true),
+      ...(idpHint
+        ? [
+            setting("idpAlias", "Alias", known(idpHint), true),
+            setting(
+              "idpPromptNoneForward",
+              "Accepts prompt=none forward from client",
+              known(ON)
+            ),
+          ]
+        : []),
     ],
-    notes: [{ id: "version", type: "info", params: { ...KEYCLOAK_VERSIONS } }],
+    notes: [
+      { id: "version", type: "info", params: { ...KEYCLOAK_VERSIONS } },
+      ...(idpHint
+        ? [{ id: "idpHint", type: "info", params: { hint: idpHint } }]
+        : []),
+    ],
   };
 }
 
@@ -376,7 +396,7 @@ export function buildRealmGuide({ keycloakApp, portalUrl, mode, admin }) {
   const roleMapping = app.roleMapping?.active ? app.roleMapping : null;
 
   const steps = [
-    realmStep(values),
+    realmStep(values, trimmed(app.kcIdpHint)),
     webClientStep(values),
     addressesStep(values, { admin, adminAddresses, storefront }),
     audienceStep(values),

@@ -122,3 +122,45 @@ describe("buildRealmGuide", () => {
     );
   });
 });
+
+/**
+ * `kc_idp_hint` of the instance (ECCdigital/tickets#1480, #1481): only with a
+ * stored hint does the realm need an identity provider of that alias that
+ * takes the silent check's `prompt=none` on.
+ */
+describe("buildRealmGuide with kc_idp_hint", () => {
+  function realmStep(app) {
+    return guide(app).steps.find((step) => step.key === "realm");
+  }
+
+  it("names the identity provider of the hint in the step „Realm anlegen“", () => {
+    const step = realmStep(keycloak({ kcIdpHint: " Guben " }));
+
+    expect(
+      step.settings.map((setting) => [setting.name, setting.value.text])
+    ).toEqual([
+      ["Realm name", "biletado"],
+      ["Issuer", "https://sso.example.de/realms/biletado"],
+      ["Alias", "Guben"],
+      ["Accepts prompt=none forward from client", "On"],
+    ]);
+    expect(step.notes).toContainEqual({
+      id: "idpHint",
+      type: "info",
+      params: { hint: "Guben" },
+    });
+  });
+
+  it.each([
+    ["without the field", {}],
+    ["with an empty field", { kcIdpHint: " " }],
+  ])("names no identity provider %s", (_label, overrides) => {
+    const step = realmStep(keycloak(overrides));
+
+    expect(step.settings.map((setting) => setting.name)).toEqual([
+      "Realm name",
+      "Issuer",
+    ]);
+    expect(step.notes.map((note) => note.id)).toEqual(["version"]);
+  });
+});

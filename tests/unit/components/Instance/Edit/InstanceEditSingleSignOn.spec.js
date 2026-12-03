@@ -397,6 +397,22 @@ describe("InstanceEditSingleSignOn step „Realm anlegen“", () => {
     expect(step.text()).toContain("Keycloak 26.x ab 26.7.3");
     expect(step.text()).toContain("empfohlen 26.8.x");
   });
+
+  it("names the identity provider of kc_idp_hint and its prompt=none forward, only with a hint", async () => {
+    const wrapper = mountTab({
+      instance: instance({ applications: [keycloak({ kcIdpHint: "Guben" })] }),
+    });
+
+    const step = await openStep(wrapper, "Realm anlegen");
+
+    expect(settings(step)).toEqual([
+      "Realm name biletado",
+      "Issuer https://sso.example.de/realms/biletado",
+      "Alias Guben",
+      "Accepts prompt=none forward from client On",
+    ]);
+    expect(step.text()).toContain("Identity Provider mit dem Alias Guben");
+  });
 });
 
 describe("InstanceEditSingleSignOn clients in the checklist", () => {
@@ -1014,6 +1030,25 @@ describe("InstanceEditSingleSignOn Anleitung als Text", () => {
       "5. API-Client anlegen",
       "6. Portal-URL prüfen",
     ]);
+  });
+
+  it("copies the identity provider of kc_idp_hint in the step „Realm anlegen“", async () => {
+    const wrapper = mountTabWithToasts({
+      instance: instance({ applications: [keycloak({ kcIdpHint: "Guben" })] }),
+    });
+
+    const text = await copiedGuide(wrapper);
+
+    expect(text).toContain(
+      [
+        "1. Realm anlegen",
+        "   Realm name: biletado",
+        "   Issuer: https://sso.example.de/realms/biletado",
+        "   Alias: Guben",
+        "   Accepts prompt=none forward from client: On",
+      ].join("\n")
+    );
+    expect(text).toContain("Identity Provider mit dem Alias Guben");
   });
 
   it("says in a toast that the Anleitung is in the clipboard", async () => {
