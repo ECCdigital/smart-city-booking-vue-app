@@ -6,7 +6,8 @@ const {
   revokeKeycloakSession,
   checkUserExists,
 } = require("../keycloak");
-const { backendFetch } = require("../backend");
+const { backendFetch, sendCaughtError } = require("../backend");
+const { logAuthStep } = require("../logger");
 const {
   generateCodeVerifier,
   generateCodeChallenge,
@@ -140,8 +141,6 @@ router.get("/login", async (req, res) => {
     });
     setPkceCookies(res, { codeVerifier, state, redirect, redirectUri });
 
-    console.log("SSO login start:", { redirectUri, state: state.slice(0, 8) });
-
     const authUrl = new URL(endpoints.authorization);
     authUrl.searchParams.set("client_id", config.publicClient);
     authUrl.searchParams.set("response_type", "code");
@@ -154,10 +153,9 @@ router.get("/login", async (req, res) => {
     return res.redirect(authUrl.toString());
   } catch (error) {
     if (error.statusCode === 400) {
-      console.warn("SSO login rejected:", error.message);
       return res.status(400).json({ success: false, message: error.message });
     }
-    console.error("SSO login error:", error);
+    logAuthStep("sso.login", "failed", { error });
     return res.redirect(spaPath("/login?error=sso_unavailable"));
   }
 });
@@ -193,7 +191,6 @@ router.get("/silent-check", async (req, res) => {
     return res.redirect(authUrl.toString());
   } catch (error) {
     if (error.statusCode === 400) {
-      console.warn("SSO silent-check rejected:", error.message);
       return res.status(400).json({ success: false, message: error.message });
     }
     return res.redirect(redirect);
@@ -201,7 +198,7 @@ router.get("/silent-check", async (req, res) => {
 });
 
 router.get("/callback", async (req, res) => {
-  const { code, state, error, error_description: errorDescription } = req.query;
+  const { code, state, error } = req.query;
   const pkce = resolvePkceSession(req, state);
   clearPkceCookies(res);
 
@@ -216,16 +213,12 @@ router.get("/callback", async (req, res) => {
     ) {
       return res.redirect(redirectPath);
     }
-    console.error("Keycloak auth error:", error, errorDescription);
+    logAuthStep("sso.callback", "rejected", { reason: error });
     return res.redirect(spaPath("/login?error=sso_failed"));
   }
 
   if (!state || !pkce) {
-    console.warn("SSO invalid_state:", {
-      hasState: !!state,
-      hasPkceSession: !!pkce,
-      cookieState: getPkceCookies(req).state ? "present" : "missing",
-    });
+    logAuthStep("sso.callback", "rejected", { reason: "invalid_state" });
     if (isSilentCheck) return res.redirect(redirectPath);
     return res.redirect(spaPath("/login?error=invalid_state"));
   }
@@ -281,7 +274,7 @@ router.get("/callback", async (req, res) => {
       spaPath(`/login/sso?flow=${flow}&ticket=${encodeURIComponent(ticket)}`)
     );
   } catch (err) {
-    console.error("SSO callback error:", err);
+    logAuthStep("sso.callback", "failed", { error: err });
     if (isSilentCheck) return res.redirect(redirectPath);
     return res.redirect(spaPath("/login?error=sso_failed"));
   }
@@ -351,11 +344,7 @@ router.post("/confirm", async (req, res) => {
     });
   } catch (error) {
     clearPendingSsoCookies(res);
-    console.error("SSO confirm error:", error);
-    return res.status(500).json({
-      success: false,
-      message: "SSO confirmation failed",
-    });
+    return sendCaughtError(res, error, "SSO confirmation failed");
   }
 });
 
@@ -417,11 +406,7 @@ router.post("/register", async (req, res) => {
       },
     });
   } catch (error) {
-    console.error("SSO register error:", error);
-    return res.status(500).json({
-      success: false,
-      message: "SSO registration failed",
-    });
+    return sendCaughtError(res, error, "SSO registration failed");
   }
 });
 
@@ -437,7 +422,7 @@ router.post("/logout", async (req, res) => {
         refreshToken,
       });
     } catch (err) {
-      console.error("Keycloak logout error:", err);
+      logAuthStep("sso.logout", "failed", { error: err });
     }
   }
 
@@ -475,7 +460,7 @@ router.get("/change-user", async (req, res) => {
           refreshToken: pending.refreshToken,
         });
       } catch (err) {
-        console.error("Keycloak change-user revoke error:", err);
+        logAuthStep("sso.change_user", "failed", { error: err });
       }
     }
 
@@ -488,7 +473,7 @@ router.get("/change-user", async (req, res) => {
 
     return res.redirect(logoutUrl.toString());
   } catch (error) {
-    console.error("SSO change-user error:", error);
+    logAuthStep("sso.change_user", "failed", { error });
     return res.redirect(spaPath("/login?error=sso_failed"));
   }
 });

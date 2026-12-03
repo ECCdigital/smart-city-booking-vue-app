@@ -5,6 +5,9 @@ const {
   BackendUnreachableError,
 } = require("./backend");
 
+/** Keycloak keeps the 10 s it had; the 30 s of the log standard are the API's. */
+const KEYCLOAK_TIMEOUT_MS = 10_000;
+
 let cachedConfig = null;
 let cacheTimestamp = 0;
 const CACHE_TTL = 60_000;
@@ -57,11 +60,15 @@ function invalidateKeycloakCache() {
 
 async function keycloakFormPost(url, params) {
   try {
-    return await fetchWithTimeout(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams(params).toString(),
-    });
+    return await fetchWithTimeout(
+      url,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams(params).toString(),
+      },
+      KEYCLOAK_TIMEOUT_MS
+    );
   } catch (error) {
     if (error instanceof BackendUnreachableError) {
       const timedOut = new Error(

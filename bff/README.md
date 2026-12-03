@@ -77,6 +77,18 @@ Then point the UI container at it with:
 | `PORT`                             | —                         | no                  | Default `3001`                                                                                                                         |
 | `NODE_ENV`                         | —                         | no                  | `production` → secure cookies when no override                                                                                         |
 | `CORS_ORIGINS`                     | —                         | no                  | Comma-separated origins for credentialed CORS (dev)                                                                                    |
+| `LOG_LEVEL`                        | —                         | no                  | `info` (default). `debug` only for a while during an incident, on one instance                                                         |
+| `SOURCE_MAP_DIR`                   | —                         | no                  | The Admin UI's hidden source maps for browser errors (default `bff/sourcemaps`, as the image puts them)                                |
+| `ADMIN_UI_ROOT`                    | —                         | no                  | nginx root with the served bundle, to correct stack columns for replaced placeholders (default `/app`)                                 |
+
+## Logs
+
+The BFF writes one JSON line per entry to stdout through pino (`src/logger.js`), after the log standard of [ECCdigital/tickets#1419](https://github.com/ECCdigital/tickets/issues/1419): `level`, `log_event`, `msg`, `version` and, within a request, `request_id`. No `console.*` (ESLint `no-console` on `bff/**`). The BFF logs no person.
+
+-   Every request gets a new UUID as `request_id`; an `x-request-id` from outside is ignored. The id goes to the API as `x-request-id`, through `backendFetch` (`src/backend.js`) and the proxy, and back in the answer's `x-request-id`.
+-   `http.request` (`src/requestLog.js`) only from status 400 on or above 2 s, with `http_method`, `http_route` (the route template; `/*` for the proxy), `http_status`, `duration_ms` and from 400 on `err_code`. An error of the API stays on info with the API's `code`; only an own error of the BFF from 500 on is level 50, as `internal_error` with its stack.
+-   `backendFetch` waits 30 s for the API. Unreachable: `502` and `api.call` `failed` with `backend_unreachable` on error; too slow: `504` with `backend_timeout`. The proxy waits 30 s for the API's response headers, 90 s for a PDF preview, then answers `504` with `backend_timeout`; an unreachable API through it is `502` with `backend_unreachable` too. The browser gets only `Bad gateway` or `Gateway timeout`, never the API's address.
+-   Failed SSO, refresh and sign-out steps are on debug only.
 
 ## Security (cookie mode)
 

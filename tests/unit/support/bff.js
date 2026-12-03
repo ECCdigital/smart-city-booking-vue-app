@@ -10,10 +10,15 @@
  * The BFF is CommonJS and reads its config from `process.env` when it is
  * first required, so every start stubs the env and loads `bff/src` afresh.
  * Express and cookie-parser come from `bff/node_modules` (`npm run bff:install`).
+ *
+ * Every line the BFF logs goes to the spec instead of stdout: `lines()` hands
+ * them over as objects, and both it and `close()` hold each against the
+ * field schema of the log standard (`checkLines`).
  */
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { vi } from "vitest";
+import { checkLines } from "./logLines";
 
 const bffSrc = fileURLToPath(new URL("../../../bff/src/", import.meta.url));
 const bffRequire = createRequire(bffSrc);
@@ -34,6 +39,36 @@ export function accessTokenAnswering(status) {
  * for the session of `VALID_ACCESS_TOKEN`.
  */
 export const CURRENT_PASSWORD = "bisheriges-passwort";
+
+/**
+ * An access token on which the stub backend's `GET /auth/me` never answers,
+ * for the BFF's timeout.
+ */
+export const HANGING_ACCESS_TOKEN = "hangs";
+
+/** A booking the stub backend does not know: its API answers 404 with a code. */
+export const MISSING_BOOKING_PATH = "/api/tenant-a/bookings/unbekannt";
+
+/** The `code` the stub backend answers for `MISSING_BOOKING_PATH`. */
+export const MISSING_BOOKING_CODE = "booking_not_found";
+
+/** A path the stub backend answers with 200 after `SLOW_API_MS`. */
+export const SLOW_PATH = "/api/tenant-a/report";
+
+/** How long the stub backend takes for `SLOW_PATH`. */
+export const SLOW_API_MS = 2500;
+
+/** A path through the proxy the stub backend never answers. */
+export const HANGING_PATH = "/api/tenant-a/hangs";
+
+/**
+ * The PDF preview of a tenant: the stub backend never answers it, the BFF
+ * waits longer for it than for anything else.
+ */
+export const HANGING_PDF_PREVIEW_PATH = "/api/tenants/tenant-a/pdf-preview";
+
+/** An address where no backend listens: the API is unreachable. */
+export const UNREACHABLE_API = "http://127.0.0.1:1";
 
 /** The token of the mail's link the stub backend's `POST /auth/reset-password` takes. */
 export const RESET_TOKEN = "hook-aus-der-mail";
@@ -66,6 +101,9 @@ const NEUTRAL_ENV = {
   COOKIE_SECURE: "false",
   VUE_APP_IS_PRODUCTION: "",
   CORS_ORIGINS: "",
+  LOG_LEVEL: "",
+  SOURCE_MAP_DIR: "",
+  ADMIN_UI_ROOT: "",
 };
 
 function listen(app) {
@@ -90,6 +128,41 @@ async function startBackendStub() {
   const express = bffRequire("express");
   const app = express();
   let url = "";
+  // What the API saw of each request, for a spec to read off.
+  const requests = [];
+
+  app.use((req, res, next) => {
+    const request = {
+      method: req.method,
+      path: req.path,
+      requestId: req.get("x-request-id"),
+      closed: false,
+    };
+    requests.push(request);
+    res.on("close", () => {
+      request.closed = true;
+    });
+    next();
+  });
+
+  app.all([HANGING_PATH, HANGING_PDF_PREVIEW_PATH], () => {});
+
+  app.get(MISSING_BOOKING_PATH, (_req, res) => {
+    res.status(404).json({
+      error: "NotFoundError",
+      code: MISSING_BOOKING_CODE,
+      statusCode: 404,
+      params: {},
+    });
+  });
+
+  app.get(SLOW_PATH, (_req, res) => {
+    setTimeout(() => res.json({ rows: [] }), SLOW_API_MS);
+  });
+
+  app.get("/api/tenant-a/bookings", (_req, res) => {
+    res.json([]);
+  });
 
   app.get("/api/instances/public", (_req, res) => {
     res.json({
@@ -105,6 +178,9 @@ async function startBackendStub() {
   });
 
   app.get("/auth/me", (req, res) => {
+    if (req.get("authorization") === `Bearer ${HANGING_ACCESS_TOKEN}`) {
+      return undefined;
+    }
     const answering = /^Bearer answers-(\d{3})$/.exec(
       req.get("authorization") || ""
     );
@@ -116,6 +192,10 @@ async function startBackendStub() {
     }
     return res.json({ id: "owner@example.de" });
   });
+
+  // A sign-in the stub answers with an empty 200: the BFF finds no
+  // tokens in it and fails on its own.
+  app.post("/auth/signin", (_req, res) => res.status(200).end());
 
   // The password change of the signed-in account (backend 4.3.1): a
   // session and the current password, or nothing changes.
@@ -168,22 +248,44 @@ async function startBackendStub() {
 
   const server = await listen(app);
   url = urlOf(server);
-  return { server, url };
+  return { server, url, requests };
 }
 
-function loadBff() {
+/** A destination for pino that keeps each line, parsed, in `lines`. */
+function lineCapture() {
+  const lines = [];
+  return {
+    lines,
+    write(chunk) {
+      for (const text of String(chunk).split("\n")) {
+        if (text.trim()) lines.push(JSON.parse(text));
+      }
+    },
+  };
+}
+
+/**
+ * `bff/src` afresh, its logger writing to `destination`: set before the app
+ * is required, so lines logged while it loads land there too.
+ */
+function loadBff(destination) {
   for (const key of Object.keys(bffRequire.cache)) {
     if (key.startsWith(bffSrc)) {
       delete bffRequire.cache[key];
     }
   }
+  bffRequire("./logger.js").useDestination(destination);
   return bffRequire("./app.js");
 }
 
 /**
  * Start the stub backend and a fresh BFF configured with `env` (merged over
  * neutral defaults; `API_BASE_URL` points at the stub). Call `close()` when
- * done; it also restores the env.
+ * done; it also restores the env and checks the lines logged.
+ *
+ * `lines()` are the BFF's log lines so far, `backendRequests` what the stub
+ * API saw of each request (`method`, `path`, `requestId`, and `closed` once
+ * its connection is gone).
  */
 export async function startBff(env = {}) {
   const backend = await startBackendStub();
@@ -192,14 +294,18 @@ export async function startBff(env = {}) {
     vi.stubEnv(key, value);
   }
 
-  const { createApp } = loadBff();
+  const capture = lineCapture();
+  const { createApp } = loadBff(capture);
   const server = await listen(createApp());
 
   return {
     url: urlOf(server),
+    backendRequests: backend.requests,
+    lines: () => checkLines([...capture.lines]),
     async close() {
       await Promise.all([close(server), close(backend.server)]);
       vi.unstubAllEnvs();
+      checkLines(capture.lines);
     },
   };
 }
