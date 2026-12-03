@@ -267,8 +267,8 @@ describe("the stack translator — bundle lines read once", () => {
     translate(`Error: x\n${frames}`);
     translate(`Error: x\n${frames}`);
 
-    const bundleReads = reads.mock.calls.filter(
-      ([path]) => String(path).endsWith(`js/${file}`)
+    const bundleReads = reads.mock.calls.filter(([path]) =>
+      String(path).endsWith(`js/${file}`)
     );
     reads.mockRestore();
     expect(bundleReads).toHaveLength(2); // the built and the served bundle
