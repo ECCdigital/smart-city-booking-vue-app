@@ -1,4 +1,13 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import Vue from "vue";
 import VueTheMask from "vue-the-mask";
 import CheckoutTimeSelector from "@/views/BundleCheckout/CheckoutTimeSelector.vue";
@@ -108,5 +117,148 @@ describe("CheckoutTimeSelector - typed dates", () => {
     expect(messages(wrapper, "Enddatum")).toBe(
       "Enddatum muss nach dem Startdatum liegen"
     );
+  });
+});
+
+function timePeriodItem(minBookingDuration) {
+  return {
+    bookableId: "e-roller",
+    amount: 1,
+    valid: true,
+    bookable: {
+      id: "e-roller",
+      tenantId: "t1",
+      title: "E-Roller",
+      isTimePeriodRelated: true,
+      minBookingDuration,
+      maxBookingDuration: null,
+    },
+  };
+}
+
+function mountTimePeriodSelector(minBookingDuration = 1) {
+  return mountComponent(CheckoutTimeSelector, {
+    propsData: { leadItem: timePeriodItem(minBookingDuration) },
+    stubs: {
+      CheckoutCalendar: true,
+      TimezoneWarning: true,
+      CheckoutTimePeriodPicker: true,
+    },
+  });
+}
+
+/** Picks a period the way `CheckoutTimePeriodPicker` hands it over. */
+async function pickPeriod(wrapper, begin, end) {
+  wrapper
+    .findComponent({ name: "CheckoutTimePeriodPicker" })
+    .vm.$emit("input", { timeBegin: begin.getTime(), timeEnd: end.getTime() });
+  await flushPromises();
+}
+
+function lastSelected(wrapper) {
+  const selected = wrapper.emitted("booking-time-selected") || [];
+  return selected[selected.length - 1][0];
+}
+
+/**
+ * A fixed time period is taken as it is, begin and end: the minimum duration
+ * of a free choice moved the end to begin plus that duration, and the backend
+ * refused the incomplete period. The day is the local one, not the UTC one.
+ */
+describe("CheckoutTimeSelector - fixed time periods", () => {
+  const originalTz = process.env.TZ;
+
+  beforeAll(() => {
+    // East of UTC, where a period before 01:00 (02:00 in summer) is the
+    // day before in UTC.
+    process.env.TZ = "Europe/Berlin";
+  });
+
+  afterAll(() => {
+    process.env.TZ = originalTz;
+  });
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 5, 1, 12, 0, 0));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("keeps begin and end of the period despite a minimum duration", async () => {
+    const wrapper = mountTimePeriodSelector(1);
+    const begin = new Date(2026, 11, 13, 16, 0);
+    const end = new Date(2026, 11, 13, 22, 0);
+
+    await pickPeriod(wrapper, begin, end);
+
+    expect(lastSelected(wrapper)).toEqual({
+      begin: begin.getTime(),
+      end: end.getTime(),
+    });
+  });
+
+  it.each([
+    [2, 8],
+    [8, 16],
+    [16, 22],
+  ])("takes the period %i:00 to %i:00 whole", async (from, to) => {
+    const wrapper = mountTimePeriodSelector(1);
+    const begin = new Date(2026, 11, 13, from, 0);
+    const end = new Date(2026, 11, 13, to, 0);
+
+    await pickPeriod(wrapper, begin, end);
+
+    expect(lastSelected(wrapper)).toEqual({
+      begin: begin.getTime(),
+      end: end.getTime(),
+    });
+  });
+
+  it.each([
+    ["winter", new Date(2026, 11, 13, 0, 0), new Date(2026, 11, 13, 2, 0)],
+    ["summer", new Date(2026, 6, 13, 1, 0), new Date(2026, 6, 13, 3, 0)],
+  ])(
+    "keeps the day of a period early in the morning (%s)",
+    async (_, begin, end) => {
+      const wrapper = mountTimePeriodSelector(0);
+
+      await pickPeriod(wrapper, begin, end);
+
+      expect(lastSelected(wrapper)).toEqual({
+        begin: begin.getTime(),
+        end: end.getTime(),
+      });
+    }
+  );
+});
+
+describe("CheckoutTimeSelector - free choice with a minimum duration", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("moves the end to begin plus the minimum duration", async () => {
+    const item = leadItem();
+    item.bookable.minBookingDuration = 2;
+    const wrapper = mountComponent(CheckoutTimeSelector, {
+      propsData: { leadItem: item },
+      stubs: { CheckoutCalendar: true, TimezoneWarning: true },
+    });
+
+    await type(wrapper, "Startdatum", "21.10.2026");
+    await type(wrapper, "Startzeit", "10:00");
+
+    expect(lastSelected(wrapper)).toEqual({
+      begin: new Date(2026, 9, 21, 10, 0).getTime(),
+      end: new Date(2026, 9, 21, 12, 0).getTime(),
+    });
   });
 });
