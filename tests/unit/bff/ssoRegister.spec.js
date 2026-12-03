@@ -1,6 +1,10 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it } from "vitest";
-import { BLACKLISTED_SSO_TOKEN, startBff } from "@tests/unit/support/bff";
+import {
+  BLACKLISTED_SSO_TOKEN,
+  UNREACHABLE_API,
+  startBff,
+} from "@tests/unit/support/bff";
 
 let bff;
 
@@ -34,4 +38,28 @@ describe("POST /auth/sso/register — an address on the blacklist", () => {
       params: { mailAddress: "betrieb@example.test" },
     });
   });
+});
+
+describe("POST /auth/sso/confirm and /register — the API cannot be reached", () => {
+  it.each([["/auth/sso/confirm"], ["/auth/sso/register"]])(
+    "%s answers 502, not 500",
+    async (path) => {
+      bff = await startBff({ API_BASE_URL: UNREACHABLE_API });
+
+      const response = await fetch(`${bff.url}${path}`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Cookie: "kc-pending-token=a-pending-sso-token",
+        },
+        body: JSON.stringify({}),
+      });
+
+      expect(response.status).toBe(502);
+      expect(await response.json()).toEqual({
+        success: false,
+        message: "Bad gateway",
+      });
+    }
+  );
 });

@@ -6,8 +6,8 @@ const {
   revokeKeycloakSession,
   checkUserExists,
 } = require("../keycloak");
-const { backendFetch } = require("../backend");
-const { logAuthStep, recordOwnError } = require("../logger");
+const { backendFetch, sendCaughtError } = require("../backend");
+const { logAuthStep } = require("../logger");
 const {
   generateCodeVerifier,
   generateCodeChallenge,
@@ -344,11 +344,7 @@ router.post("/confirm", async (req, res) => {
     });
   } catch (error) {
     clearPendingSsoCookies(res);
-    recordOwnError(error);
-    return res.status(500).json({
-      success: false,
-      message: "SSO confirmation failed",
-    });
+    return sendCaughtError(res, error, "SSO confirmation failed");
   }
 });
 
@@ -410,11 +406,7 @@ router.post("/register", async (req, res) => {
       },
     });
   } catch (error) {
-    recordOwnError(error);
-    return res.status(500).json({
-      success: false,
-      message: "SSO registration failed",
-    });
+    return sendCaughtError(res, error, "SSO registration failed");
   }
 });
 

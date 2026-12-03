@@ -87,7 +87,7 @@ The BFF writes one JSON line per entry to stdout through pino (`src/logger.js`),
 
 -   Every request gets a new UUID as `request_id`; an `x-request-id` from outside is ignored. The id goes to the API as `x-request-id`, through `backendFetch` (`src/backend.js`) and the proxy, and back in the answer's `x-request-id`.
 -   `http.request` (`src/requestLog.js`) only from status 400 on or above 2 s, with `http_method`, `http_route` (the route template; `/*` for the proxy), `http_status`, `duration_ms` and from 400 on `err_code`. An error of the API stays on info with the API's `code`; only an own error of the BFF from 500 on is level 50, as `internal_error` with its stack.
--   `backendFetch` waits 30 s for the API. Unreachable: `502` and `api.call` `failed` with `backend_unreachable` on error; too slow: `504` with `backend_timeout`. The proxy has no timeout of its own (a PDF preview may take 90 s), an unreachable API through it is `502` with `backend_unreachable` too.
+-   `backendFetch` waits 30 s for the API. Unreachable: `502` and `api.call` `failed` with `backend_unreachable` on error; too slow: `504` with `backend_timeout`. The proxy waits 30 s for the API's response headers, 90 s for a PDF preview, then answers `504` with `backend_timeout`; an unreachable API through it is `502` with `backend_unreachable` too. The browser gets only `Bad gateway` or `Gateway timeout`, never the API's address.
 -   Failed SSO, refresh and sign-out steps are on debug only.
 
 ## Security (cookie mode)

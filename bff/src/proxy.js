@@ -155,7 +155,7 @@ function createApiProxy() {
         if (!res.headersSent) {
           res.status(error.status).json({
             success: false,
-            message: error.message,
+            message: error.publicMessage,
           });
         }
       },

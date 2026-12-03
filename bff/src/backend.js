@@ -18,6 +18,8 @@ class BackendUnreachableError extends Error {
     this.cause = cause;
     this.status = 502;
     this.code = "backend_unreachable";
+    // What the browser gets; the message names the API's address.
+    this.publicMessage = "Bad gateway";
   }
 }
 
@@ -28,6 +30,7 @@ class BackendTimeoutError extends BackendUnreachableError {
     this.name = "BackendTimeoutError";
     this.status = 504;
     this.code = "backend_timeout";
+    this.publicMessage = "Gateway timeout";
   }
 }
 
@@ -138,7 +141,7 @@ function sendCaughtError(res, error, fallbackMessage) {
   if (error instanceof BackendUnreachableError) {
     return res.status(error.status).json({
       success: false,
-      message: error.message,
+      message: error.publicMessage,
     });
   }
   recordOwnError(error);

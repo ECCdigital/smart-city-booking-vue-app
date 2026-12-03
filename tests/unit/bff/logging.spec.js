@@ -238,6 +238,11 @@ describe("api.call — on error only when the API is unreachable or too slow", (
       const response = await get(path, { token: VALID_ACCESS_TOKEN });
 
       expect(response.status).toBe(502);
+      // A fixed message: the API's address stays out of the browser.
+      expect(await response.json()).toEqual({
+        success: false,
+        message: "Bad gateway",
+      });
       const requestId = response.headers.get("x-request-id");
       const lines = bff.lines();
       expect(lines).toEqual([
@@ -305,6 +310,10 @@ describe("the timeout to the API — 30 s", () => {
       const response = await pending;
 
       expect(response.status).toBe(504);
+      expect(await response.clone().json()).toEqual({
+        success: false,
+        message: "Gateway timeout",
+      });
       expect(bff.lines()).toEqual([
         expect.objectContaining({
           level: 50,
