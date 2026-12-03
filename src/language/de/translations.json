@@ -1388,6 +1388,7 @@
             "ok": "erfüllt",
             "fail": "nicht erfüllt",
             "na": "nicht prüfbar",
+            "warn": "Warnung",
             "info": "Information"
           },
           "rows": {
@@ -1401,6 +1402,7 @@
             "8": "Audience im Token",
             "9": "Client-Rollen im Token",
             "10": "Portal-URL und Storefront",
+            "11": "Identity Provider aus kc_idp_hint",
             "addressesUnknown": "Rücksprungadressen des Admin UI"
           },
           "parts": {
@@ -1455,7 +1457,9 @@
             "storefront_origin_mismatch": "Die Storefront meldet sich mit {actual} an, erwartet ist {expected}: Die Portal-URL oder die Storefront ist falsch eingestellt.",
             "storefront_path_mismatch": "Die Storefront meldet sich mit {actual} an, erwartet ist {expected}. Die Adresse stimmt, der Pfad nicht: ein Fehler in Biletado, nicht im Realm.",
             "storefront_not_redirecting": "Die Storefront leitet nicht zur Anmeldung an diesen Realm weiter (HTTP {httpStatus}), etwa weil sie Keycloak noch nicht kennt.",
-            "portal_url_missing": "Nicht prüfbar, die Portal-URL ist leer oder keine vollständige Adresse mit http:// oder https://."
+            "portal_url_missing": "Nicht prüfbar, die Portal-URL ist leer oder keine vollständige Adresse mit http:// oder https://.",
+            "idp_hint_forwarded": "Der Realm leitet die stille Anmeldung mit dem Hint „{hint}“ an den Identity Provider weiter.",
+            "idp_hint_not_forwarded": "Der Realm leitet die stille Anmeldung mit dem Hint „{hint}“ nicht an den Identity Provider weiter, er antwortet mit {error}. Entweder kennt der Realm keinen Identity Provider mit dem Alias „{hint}“, oder an diesem Identity Provider ist „Accepts prompt=none forward from client“ aus. Die Anmeldung mit Klick geht trotzdem, nur die stille Anmeldung über den Identity Provider nicht."
           },
           "rowReasons": {
             "3": {
