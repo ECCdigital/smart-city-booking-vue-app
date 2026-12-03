@@ -43,6 +43,9 @@ const { requireSession } = require("../session");
 
 const router = express.Router();
 
+/** The backend's code for an e-mail the identity provider did not confirm. */
+const EMAIL_NOT_VERIFIED = "EMAIL_NOT_VERIFIED";
+
 /** Same-origin relative path only (blocks open redirects / protocol-relative URLs). */
 function safeRedirect(value, fallback = spaPath("/")) {
   const v = String(value || "");
@@ -283,9 +286,20 @@ router.get("/callback", async (req, res) => {
       spaPath(`/login/sso?flow=register&ticket=${encodeURIComponent(ticket)}`)
     );
   } catch (err) {
-    logAuthStep("sso.callback", "failed", { error: err });
+    // An account has the token's e-mail, which the identity provider did
+    // not confirm: the login asks to confirm it first (tickets#1479).
+    const unverified = err.code === EMAIL_NOT_VERIFIED;
+    if (unverified) {
+      logAuthStep("sso.callback", "rejected", { reason: "email_not_verified" });
+    } else {
+      logAuthStep("sso.callback", "failed", { error: err });
+    }
     if (isSilentCheck) return res.redirect(redirectPath);
-    return res.redirect(spaPath("/login?error=sso_failed"));
+    return res.redirect(
+      spaPath(
+        `/login?error=${unverified ? "email_not_verified" : "sso_failed"}`
+      )
+    );
   }
 });
 
@@ -342,6 +356,9 @@ router.post("/register", async (req, res) => {
         message: signup.data?.message || "SSO registration failed",
         ...(signup.data?.error ? { error: signup.data.error } : {}),
         ...(signup.data?.params ? { params: signup.data.params } : {}),
+        // E.g. `EMAIL_NOT_VERIFIED`: the login then asks to confirm the
+        // e-mail first, and no account is created.
+        ...(signup.data?.code ? { code: signup.data.code } : {}),
       });
     }
 

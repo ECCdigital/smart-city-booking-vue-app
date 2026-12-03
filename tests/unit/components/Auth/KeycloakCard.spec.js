@@ -333,3 +333,48 @@ describe("KeycloakCard — an address on the blacklist", () => {
     expect(wrapper.text()).not.toContain("Registrierung fehlgeschlagen");
   });
 });
+
+/**
+ * ECCdigital/tickets#1479: an account has the e-mail, which the identity
+ * provider did not confirm. The backend refuses the signup with 403
+ * `EMAIL_NOT_VERIFIED` and creates no account; the card leads to the login,
+ * which asks to confirm the e-mail first.
+ */
+describe("KeycloakCard — an e-mail the identity provider did not confirm", () => {
+  function emailNotVerified() {
+    const error = new Error("Request failed with status code 403");
+    error.response = {
+      status: 403,
+      data: { success: false, code: "EMAIL_NOT_VERIFIED" },
+    };
+    return error;
+  }
+
+  const TO_THE_NOTICE = {
+    name: "login",
+    query: { error: "email_not_verified" },
+  };
+
+  beforeEach(() => {
+    api.ssoRegister.mockReset();
+  });
+
+  it("leads the registration over the BFF to the login with the notice", async () => {
+    api.ssoRegister.mockRejectedValue(emailNotVerified());
+    const wrapper = mountCard();
+
+    await click(wrapper, "Registrieren");
+
+    expect(push).toHaveBeenCalledWith(TO_THE_NOTICE);
+    expect(wrapper.text()).not.toContain("Registrierung fehlgeschlagen");
+  });
+
+  it("leads the sign-in on the direct transport to the login with the notice", async () => {
+    api.ssoLogin.mockRejectedValueOnce(emailNotVerified());
+
+    const wrapper = await signedInDirectly();
+
+    expect(push).toHaveBeenCalledWith(TO_THE_NOTICE);
+    expect(hasButton(wrapper, "Registrieren")).toBe(false);
+  });
+});

@@ -45,6 +45,9 @@
       "resend": "Bestätigungs-E-Mail erneut senden",
       "sent": "Falls Ihr Nutzerkonto noch nicht bestätigt ist, haben wir Ihnen eine neue Bestätigungs-E-Mail gesendet.",
       "failed": "Die Bestätigungs-E-Mail konnte nicht angefordert werden. Bitte versuchen Sie es später erneut."
+    },
+    "sso": {
+      "email-not-verified": "Ihre E-Mail-Adresse ist beim Anmeldedienst noch nicht bestätigt. Bitte bestätigen Sie sie zuerst dort, etwa über den Link in der Bestätigungsmail, und melden Sie sich dann erneut an."
     }
   },
   "login": {

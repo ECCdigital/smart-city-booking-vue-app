@@ -167,6 +167,7 @@ export default {
         const { user, permissions } = await ApiAuthService.ssoLogin(token);
         await this.afterSignIn(user, permissions);
       } catch (error) {
+        if (this.leftForEmailNotVerified(error)) return;
         if (error.response?.status === 404) {
           this.setState(this.possibleStates.NO_USER_FOUND);
         } else {
@@ -178,6 +179,19 @@ export default {
       } finally {
         this.loading = false;
       }
+    },
+    /**
+     * An account has the e-mail, which the identity provider did not
+     * confirm (tickets#1479): no account is created, the login asks to
+     * confirm it first. Whether the card left for it.
+     */
+    leftForEmailNotVerified(error) {
+      if (error.response?.data?.code !== "EMAIL_NOT_VERIFIED") return false;
+      this.$router.push({
+        name: "login",
+        query: { error: "email_not_verified" },
+      });
+      return true;
     },
     buildLegalAcceptance() {
       const acceptance = {};
@@ -242,6 +256,7 @@ export default {
           setTimeout(() => this.signIn(), 2000);
         }
       } catch (error) {
+        if (this.leftForEmailNotVerified(error)) return;
         const blacklisted = addressBlacklistedRefusal(error.response?.data);
         if (blacklisted !== null) {
           this.blacklistedMailAddress = blacklisted;
