@@ -1,5 +1,16 @@
 <template>
   <AuthPage title="Anmelden" icon="mdi-login-variant">
+    <v-alert
+      v-if="emailNotVerified"
+      type="error"
+      text
+      dense
+      class="mb-4"
+      data-test="email-not-verified"
+    >
+      {{ $t("auth.sso.email-not-verified") }}
+    </v-alert>
+
     <div
       v-if="checkingSharedSession"
       class="d-flex flex-column align-center py-8"
@@ -46,6 +57,10 @@ export default {
       instance: "instance/instance",
       nextUrl: "authStore/nextUrl",
     }),
+    /** The BFF led a sign-in through SSO here: the e-mail is not confirmed (tickets#1479). */
+    emailNotVerified() {
+      return this.$route.query.error === "email_not_verified";
+    },
     ssoActive() {
       return (this.instance?.applications || []).some(
         (app) => app.id === "keycloak" && app.active

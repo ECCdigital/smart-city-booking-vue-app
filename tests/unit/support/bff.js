@@ -87,6 +87,21 @@ export const BLACKLISTED_SSO_TOKEN = "blacklisted-sso-token";
  */
 export const SSO_ACCOUNT_TOKEN = "sso-token-of-an-account";
 
+/**
+ * The Keycloak token of a person whose e-mail belongs to an account, but the
+ * identity provider did not confirm it: the stub backend's
+ * `POST /auth/sso/signin` and `POST /auth/sso/signup` refuse it with 403
+ * `EMAIL_NOT_VERIFIED`, as the backend does (ECCdigital/tickets#1478).
+ */
+export const UNVERIFIED_SSO_TOKEN = "sso-token-email-not-verified";
+
+/** The backend's refusal of `UNVERIFIED_SSO_TOKEN`. */
+const EMAIL_NOT_VERIFIED = {
+  success: false,
+  message: "Email address not verified by the identity provider",
+  code: "EMAIL_NOT_VERIFIED",
+};
+
 /** Keycloak as the stub backend's public instance config names it. */
 export const KEYCLOAK = {
   realm: "biletado",
@@ -247,11 +262,18 @@ async function startBackendStub({ keycloak = {} } = {}) {
         params: { mailAddress: "betrieb@example.test" },
       });
     }
+    if (req.body?.token === UNVERIFIED_SSO_TOKEN) {
+      return res.status(403).json(EMAIL_NOT_VERIFIED);
+    }
     return res.status(201).json({ message: "Registered" });
   });
 
-  // The SSO sign-in: an account only for `SSO_ACCOUNT_TOKEN`, 404 otherwise.
+  // The SSO sign-in: an account only for `SSO_ACCOUNT_TOKEN`, a refusal of
+  // `UNVERIFIED_SSO_TOKEN`, 404 otherwise.
   app.post("/auth/sso/signin", express.json(), (req, res) => {
+    if (req.body?.token === UNVERIFIED_SSO_TOKEN) {
+      return res.status(403).json(EMAIL_NOT_VERIFIED);
+    }
     if (req.body?.token !== SSO_ACCOUNT_TOKEN) {
       return res.status(404).json({ message: "User not found" });
     }

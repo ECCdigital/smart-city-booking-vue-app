@@ -138,7 +138,7 @@ async function revokeKeycloakSession({ endpoints, clientId, refreshToken }) {
 }
 
 async function checkUserExists(kcAccessToken) {
-  const { ok, status } = await backendFetch("/auth/sso/signin", {
+  const { ok, status, data } = await backendFetch("/auth/sso/signin", {
     method: "POST",
     body: { token: kcAccessToken },
   });
@@ -146,6 +146,8 @@ async function checkUserExists(kcAccessToken) {
   if (status === 404) return false;
   const error = new Error("SSO user check failed");
   error.status = status;
+  // The backend's fixed code of the refusal, e.g. `EMAIL_NOT_VERIFIED`.
+  if (data?.code) error.code = data.code;
   throw error;
 }
 
