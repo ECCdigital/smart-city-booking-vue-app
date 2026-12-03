@@ -13,7 +13,7 @@ const ADMIN = {
     {
       origin: "https://booking.example.de",
       redirectUris: ["https://booking.example.de/admin/login/sso"],
-      postLogoutRedirectUris: ["https://booking.example.de/admin/login/sso*"],
+      postLogoutRedirectUris: ["https://booking.example.de/admin/"],
     },
   ],
 };
@@ -94,16 +94,23 @@ describe("buildRealmGuide", () => {
         app: "adminUi",
         origin: "https://booking.example.de",
         redirectUris: ["https://booking.example.de/admin/login/sso"],
-        postLogoutRedirectUris: ["https://booking.example.de/admin/login/sso*"],
+        postLogoutRedirectUris: ["https://booking.example.de/admin/"],
       },
       {
         app: "storefront",
         origin: "https://portal.example.de",
         redirectUris: ["https://portal.example.de/api/auth/sso/callback"],
-        postLogoutRedirectUris: [
-          "https://portal.example.de/api/auth/sso/login*",
-        ],
+        postLogoutRedirectUris: [],
       },
+    ]);
+  });
+
+  it("names no post logout redirect URI for the Storefront, which signs out without Keycloak's page", () => {
+    const [, storefront] = guide(keycloak()).addresses;
+
+    expect(storefront.fields.map((field) => field.id)).toEqual([
+      "redirectUris",
+      "webOrigins",
     ]);
   });
 
@@ -113,5 +120,47 @@ describe("buildRealmGuide", () => {
     expect(model.values.issuer.text).toBe(
       "https://sso.example.de/realms/biletado"
     );
+  });
+});
+
+/**
+ * `kc_idp_hint` of the instance (ECCdigital/tickets#1480, #1481): only with a
+ * stored hint does the realm need an identity provider of that alias that
+ * takes the silent check's `prompt=none` on.
+ */
+describe("buildRealmGuide with kc_idp_hint", () => {
+  function realmStep(app) {
+    return guide(app).steps.find((step) => step.key === "realm");
+  }
+
+  it("names the identity provider of the hint in the step „Realm anlegen“", () => {
+    const step = realmStep(keycloak({ kcIdpHint: " staff " }));
+
+    expect(
+      step.settings.map((setting) => [setting.name, setting.value.text])
+    ).toEqual([
+      ["Realm name", "biletado"],
+      ["Issuer", "https://sso.example.de/realms/biletado"],
+      ["Alias", "staff"],
+      ["Accepts prompt=none forward from client", "On"],
+    ]);
+    expect(step.notes).toContainEqual({
+      id: "idpHint",
+      type: "info",
+      params: { hint: "staff" },
+    });
+  });
+
+  it.each([
+    ["without the field", {}],
+    ["with an empty field", { kcIdpHint: " " }],
+  ])("names no identity provider %s", (_label, overrides) => {
+    const step = realmStep(keycloak(overrides));
+
+    expect(step.settings.map((setting) => setting.name)).toEqual([
+      "Realm name",
+      "Issuer",
+    ]);
+    expect(step.notes.map((note) => note.id)).toEqual(["version"]);
   });
 });

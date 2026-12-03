@@ -124,6 +124,10 @@ export default {
   border-left-color: var(--v-error-base);
 }
 
+.realm-check__row--warn {
+  border-left-color: var(--v-warning-base);
+}
+
 .realm-check__row--info {
   border-left-color: var(--v-info-base);
 }

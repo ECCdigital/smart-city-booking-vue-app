@@ -113,12 +113,6 @@
                   class="realm-guide-step__entry"
                 >
                   <RealmGuideValue :value="value" />
-                  <span
-                    v-if="value.switchUser"
-                    class="realm-guide-step__entry-note"
-                  >
-                    {{ $t("instance.edit.sso.guide.switchUser") }}
-                  </span>
                 </div>
               </dd>
             </div>
@@ -304,11 +298,6 @@ export default {
 
 .realm-guide-step__entry + .realm-guide-step__entry {
   margin-top: 2px;
-}
-
-.realm-guide-step__entry-note {
-  font-size: var(--scb-font-size-xs);
-  color: var(--scb-text-muted);
 }
 
 .realm-guide-step__note {
