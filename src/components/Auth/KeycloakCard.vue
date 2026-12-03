@@ -9,6 +9,10 @@ import { legalDocumentHref } from "@/utils/instanceLegalDocuments";
 import { isSafeInternalRedirect } from "@/utils/safeRedirect";
 import { addressBlacklistedRefusal } from "@/utils/checkoutErrors";
 import CheckoutAddressBlacklistedAlert from "@/components/Checkout/CheckoutAddressBlacklistedAlert.vue";
+import {
+  EMAIL_NOT_VERIFIED,
+  LOGIN_ERROR_EMAIL_NOT_VERIFIED,
+} from "@/utils/ssoRefusals";
 
 export default {
   name: "KeycloakCard",
@@ -167,7 +171,7 @@ export default {
         const { user, permissions } = await ApiAuthService.ssoLogin(token);
         await this.afterSignIn(user, permissions);
       } catch (error) {
-        if (this.leftForEmailNotVerified(error)) return;
+        if (this.redirectIfEmailNotVerified(error)) return;
         if (error.response?.status === 404) {
           this.setState(this.possibleStates.NO_USER_FOUND);
         } else {
@@ -183,14 +187,14 @@ export default {
     /**
      * An account has the e-mail, which the identity provider did not
      * confirm (tickets#1479): no account is created, the login asks to
-     * confirm it first. Whether the card left for it.
+     * confirm it first and keeps the return target. Whether the card left
+     * for it.
      */
-    leftForEmailNotVerified(error) {
-      if (error.response?.data?.code !== "EMAIL_NOT_VERIFIED") return false;
-      this.$router.push({
-        name: "login",
-        query: { error: "email_not_verified" },
-      });
+    redirectIfEmailNotVerified(error) {
+      if (error.response?.data?.code !== EMAIL_NOT_VERIFIED) return false;
+      const query = { error: LOGIN_ERROR_EMAIL_NOT_VERIFIED };
+      if (this.nextUrl) query.next = this.nextUrl;
+      this.$router.push({ name: "login", query });
       return true;
     },
     buildLegalAcceptance() {
@@ -256,7 +260,7 @@ export default {
           setTimeout(() => this.signIn(), 2000);
         }
       } catch (error) {
-        if (this.leftForEmailNotVerified(error)) return;
+        if (this.redirectIfEmailNotVerified(error)) return;
         const blacklisted = addressBlacklistedRefusal(error.response?.data);
         if (blacklisted !== null) {
           this.blacklistedMailAddress = blacklisted;

@@ -80,15 +80,9 @@ function mountCard(unmatched = [], query = REGISTER_STEP) {
   });
 }
 
+/** The buttons with the label: `exists()` tells whether there is one. */
 function buttonLabelled(wrapper, label) {
-  return wrapper
-    .findAll("button")
-    .filter((b) => b.text() === label)
-    .at(0);
-}
-
-function hasButton(wrapper, label) {
-  return wrapper.findAll("button").filter((b) => b.text() === label).length > 0;
+  return wrapper.findAll("button").filter((b) => b.text() === label);
 }
 
 async function click(wrapper, label) {
@@ -148,9 +142,9 @@ describe("KeycloakCard — no confirmation of an account over the BFF", () => {
     await flushPromises();
 
     expect(wrapper.text()).toContain("Willkommen, A B.");
-    expect(hasButton(wrapper, "Registrieren")).toBe(true);
-    expect(hasButton(wrapper, "Anmelden")).toBe(false);
-    expect(hasButton(wrapper, "Benutzer wechseln")).toBe(false);
+    expect(buttonLabelled(wrapper, "Registrieren").exists()).toBe(true);
+    expect(buttonLabelled(wrapper, "Anmelden").exists()).toBe(false);
+    expect(buttonLabelled(wrapper, "Benutzer wechseln").exists()).toBe(false);
   });
 
   it("starts the login anew on a confirmation step from before", async () => {
@@ -159,8 +153,8 @@ describe("KeycloakCard — no confirmation of an account over the BFF", () => {
 
     expect(api.startSsoLogin).toHaveBeenCalledTimes(1);
     expect(api.ssoLogin).not.toHaveBeenCalled();
-    expect(hasButton(wrapper, "Anmelden")).toBe(false);
-    expect(hasButton(wrapper, "Benutzer wechseln")).toBe(false);
+    expect(buttonLabelled(wrapper, "Anmelden").exists()).toBe(false);
+    expect(buttonLabelled(wrapper, "Benutzer wechseln").exists()).toBe(false);
   });
 });
 
@@ -177,8 +171,8 @@ describe("KeycloakCard — an account on the direct transport", () => {
     const wrapper = await signedInDirectly();
 
     expect(api.ssoLogin).toHaveBeenCalledWith("kc-token");
-    expect(hasButton(wrapper, "Anmelden")).toBe(false);
-    expect(hasButton(wrapper, "Benutzer wechseln")).toBe(false);
+    expect(buttonLabelled(wrapper, "Anmelden").exists()).toBe(false);
+    expect(buttonLabelled(wrapper, "Benutzer wechseln").exists()).toBe(false);
   });
 
   it("offers the registration with consent without an account", async () => {
@@ -188,7 +182,7 @@ describe("KeycloakCard — an account on the direct transport", () => {
 
     const wrapper = await signedInDirectly();
 
-    expect(hasButton(wrapper, "Registrieren")).toBe(true);
+    expect(buttonLabelled(wrapper, "Registrieren").exists()).toBe(true);
     expect(push).not.toHaveBeenCalled();
   });
 });
@@ -375,6 +369,18 @@ describe("KeycloakCard — an e-mail the identity provider did not confirm", () 
     const wrapper = await signedInDirectly();
 
     expect(push).toHaveBeenCalledWith(TO_THE_NOTICE);
-    expect(hasButton(wrapper, "Registrieren")).toBe(false);
+    expect(buttonLabelled(wrapper, "Registrieren").exists()).toBe(false);
+  });
+
+  it("keeps the return target on the way to the login", async () => {
+    nextUrl = "/bookings/abc?tenant=t";
+    api.ssoLogin.mockRejectedValueOnce(emailNotVerified());
+
+    await signedInDirectly();
+
+    expect(push).toHaveBeenCalledWith({
+      name: "login",
+      query: { error: "email_not_verified", next: "/bookings/abc?tenant=t" },
+    });
   });
 });

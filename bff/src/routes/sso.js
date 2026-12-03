@@ -38,6 +38,7 @@ const {
   getSsoCallbackUri,
   getRedirectUris,
   spaPath,
+  routerPath,
 } = require("../publicUrl");
 const { requireSession } = require("../session");
 
@@ -295,11 +296,13 @@ router.get("/callback", async (req, res) => {
       logAuthStep("sso.callback", "failed", { error: err });
     }
     if (isSilentCheck) return res.redirect(redirectPath);
-    return res.redirect(
-      spaPath(
-        `/login?error=${unverified ? "email_not_verified" : "sso_failed"}`
-      )
-    );
+    // The login keeps the return target in `next`, so a retry leads back.
+    const query = new URLSearchParams({
+      error: unverified ? "email_not_verified" : "sso_failed",
+    });
+    const next = routerPath(redirectPath);
+    if (next && next !== "/") query.set("next", next);
+    return res.redirect(spaPath(`/login?${query}`));
   }
 });
 

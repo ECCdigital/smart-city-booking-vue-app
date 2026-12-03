@@ -156,6 +156,19 @@ function spaPath(pathname = "/") {
   return `${base}${path}`;
 }
 
+/**
+ * An in-app path as the SPA's router names it, without the SPA base (e.g.
+ * `/admin/bookings?x=1` → `/bookings?x=1`); `null` for a path outside the
+ * base.
+ */
+function routerPath(path) {
+  const base = spaBasePath.replace(/\/$/, "");
+  if (!base) return path;
+  const rest = path.slice(base.length);
+  if (!path.startsWith(base) || (rest && !/^[/?#]/.test(rest))) return null;
+  return rest.startsWith("/") ? rest : `/${rest}`;
+}
+
 module.exports = {
   deriveOrigin,
   isOwnOrigin,
@@ -168,4 +181,5 @@ module.exports = {
   getPostLogoutRedirectUri,
   getRedirectUris,
   spaPath,
+  routerPath,
 };

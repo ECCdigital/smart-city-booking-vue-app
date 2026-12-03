@@ -38,6 +38,7 @@ import LoginCard from "@/components/Auth/LoginCard.vue";
 import ApiAuthService from "@/services/api/ApiAuthService";
 import { isBffAuthMode } from "@/services/auth/authMode";
 import { isSafeInternalRedirect } from "@/utils/safeRedirect";
+import { LOGIN_ERROR_EMAIL_NOT_VERIFIED } from "@/utils/ssoRefusals";
 
 export default {
   components: {
@@ -57,9 +58,12 @@ export default {
       instance: "instance/instance",
       nextUrl: "authStore/nextUrl",
     }),
-    /** The BFF led a sign-in through SSO here: the e-mail is not confirmed (tickets#1479). */
+    /**
+     * A sign-in through SSO led here, by the BFF or by the card of the
+     * direct mode: the e-mail is not confirmed (tickets#1479).
+     */
     emailNotVerified() {
-      return this.$route.query.error === "email_not_verified";
+      return this.$route.query.error === LOGIN_ERROR_EMAIL_NOT_VERIFIED;
     },
     ssoActive() {
       return (this.instance?.applications || []).some(
