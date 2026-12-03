@@ -22,13 +22,11 @@ BFF listens at the process root. Reverse proxy should expose it as `/admin/api` 
 | `POST` | `/auth/refresh`          | Refresh access cookie (local JWT or Keycloak)                    |
 | `GET`  | `/auth/me`               | Current user (auto-refresh on 401)                               |
 | `GET`  | `/auth/sso/login`        | Start OIDC+PKCE login                                            |
-| `GET`  | `/auth/sso/callback`     | OIDC callback                                                    |
+| `GET`  | `/auth/sso/callback`     | OIDC callback: an account → session cookies, else registration   |
 | `GET`  | `/auth/sso/silent-check` | Silent SSO (`prompt=none`)                                       |
 | `GET`  | `/auth/sso/pending-user` | Pending SSO profile (JWT decode)                                 |
-| `POST` | `/auth/sso/confirm`      | Confirm pending SSO → session cookies                            |
 | `POST` | `/auth/sso/register`     | Register + login from pending SSO                                |
 | `POST` | `/auth/sso/logout`       | Keycloak logout + clear cookies                                  |
-| `GET`  | `/auth/sso/change-user`  | IdP logout then restart SSO                                      |
 | `GET`  | `/auth/sso/addresses`    | Rücksprungadressen per allowlisted Adresse (needs a session)     |
 | `*`    | `/*`                     | Proxy to `API_BASE_URL` with `Authorization: Bearer` from cookie |
 

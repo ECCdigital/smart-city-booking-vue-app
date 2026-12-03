@@ -10,7 +10,6 @@ const api = vi.hoisted(() => ({
   getPendingSsoUser: vi.fn(async () => ({ email: "a@b.de", name: "A B" })),
   ssoLogin: vi.fn(async () => ({ user: {}, permissions: {} })),
   startSsoLogin: vi.fn(),
-  changeSsoUser: vi.fn(),
   ssoRegister: vi.fn(),
 }));
 const mode = vi.hoisted(() => ({ bff: true }));
@@ -24,8 +23,8 @@ const keycloak = vi.hoisted(() => ({
   tokenParsed: { email: "a@b.de", given_name: "A", family_name: "B" },
 }));
 
-/** The BFF has led back from the identity provider; the user is known. */
-const CONFIRM_STEP = { flow: "confirm", ticket: "ticket-1" };
+/** The BFF has led back from the identity provider; the user has no account. */
+const REGISTER_STEP = { flow: "register", ticket: "ticket-1" };
 
 /** The admin UI is served under a base path, as in production. */
 const BASE = "/admin";
@@ -41,10 +40,10 @@ let nextUrl;
 let setNextUrl;
 
 /**
- * Mounts the card on the BFF confirm step (the IdP has answered, the user is
- * known). The router knows every path except the ones listed.
+ * Mounts the card on the BFF registration step (the IdP has answered, the
+ * user has no account). The router knows every path except the ones listed.
  */
-function mountCard(unmatched = [], query = CONFIRM_STEP) {
+function mountCard(unmatched = [], query = REGISTER_STEP) {
   const store = new Vuex.Store({
     modules: {
       instance: {
@@ -88,6 +87,10 @@ function buttonLabelled(wrapper, label) {
     .at(0);
 }
 
+function hasButton(wrapper, label) {
+  return wrapper.findAll("button").filter((b) => b.text() === label).length > 0;
+}
+
 async function click(wrapper, label) {
   await flushPromises();
   await buttonLabelled(wrapper, label).trigger("click");
@@ -102,7 +105,6 @@ beforeEach(() => {
   mode.bff = true;
   api.startSsoLogin.mockClear();
   api.ssoLogin.mockClear();
-  api.changeSsoUser.mockClear();
   keycloak.login.mockClear();
   keycloak.logout.mockClear();
 });
@@ -140,79 +142,90 @@ describe("KeycloakCard — the return target on the way to the identity provider
   });
 });
 
-describe("KeycloakCard — where sign-in leads when the BFF hands the target back", () => {
-  it("stays in the admin UI", async () => {
-    const location = { href: "" };
-    vi.stubGlobal("location", location);
-    nextUrl = "/dashboard";
-    mountCard([], {});
-    await flushPromises();
-    const [handedToBff] = api.startSsoLogin.mock.calls[0];
-    api.ssoLogin.mockResolvedValueOnce({
-      user: {},
-      permissions: {},
-      redirect: handedToBff,
-    });
+describe("KeycloakCard — no confirmation of an account over the BFF", () => {
+  it("shows the registration with consent without an account", async () => {
     const wrapper = mountCard();
+    await flushPromises();
 
-    await click(wrapper, "Anmelden");
+    expect(wrapper.text()).toContain("Willkommen, A B.");
+    expect(hasButton(wrapper, "Registrieren")).toBe(true);
+    expect(hasButton(wrapper, "Anmelden")).toBe(false);
+    expect(hasButton(wrapper, "Benutzer wechseln")).toBe(false);
+  });
 
-    expect(location.href).toBe("/admin/dashboard");
+  it("starts the login anew on a confirmation step from before", async () => {
+    const wrapper = mountCard([], { flow: "confirm", ticket: "ticket-1" });
+    await flushPromises();
+
+    expect(api.startSsoLogin).toHaveBeenCalledTimes(1);
+    expect(api.ssoLogin).not.toHaveBeenCalled();
+    expect(hasButton(wrapper, "Anmelden")).toBe(false);
+    expect(hasButton(wrapper, "Benutzer wechseln")).toBe(false);
   });
 });
 
-describe("KeycloakCard — the return target when the user is switched", () => {
-  it("hands the BFF the page that asked for the login", async () => {
-    nextUrl = "/bookings";
-    const wrapper = mountCard();
+/** keycloak-js has answered; the card signs the account in by itself. */
+async function signedInDirectly(unmatched = []) {
+  mode.bff = false;
+  const wrapper = mountCard(unmatched, {});
+  await flushPromises();
+  return wrapper;
+}
 
-    await click(wrapper, "Benutzer wechseln");
+describe("KeycloakCard — an account on the direct transport", () => {
+  it("signs in without a confirmation", async () => {
+    const wrapper = await signedInDirectly();
 
-    expect(api.changeSsoUser).toHaveBeenCalledWith(
-      "/admin/bookings",
-      "ticket-1"
-    );
+    expect(api.ssoLogin).toHaveBeenCalledWith("kc-token");
+    expect(hasButton(wrapper, "Anmelden")).toBe(false);
+    expect(hasButton(wrapper, "Benutzer wechseln")).toBe(false);
   });
 
-  it("hands the BFF the start page when nothing asked for the login", async () => {
-    const wrapper = mountCard();
+  it("offers the registration with consent without an account", async () => {
+    const notFound = new Error("Request failed with status code 404");
+    notFound.response = { status: 404 };
+    api.ssoLogin.mockRejectedValueOnce(notFound);
 
-    await click(wrapper, "Benutzer wechseln");
+    const wrapper = await signedInDirectly();
 
-    expect(api.changeSsoUser).toHaveBeenCalledWith("/admin/", "ticket-1");
-  });
-
-  it("hands the BFF no off-site target", async () => {
-    nextUrl = "https://evil.example/";
-    const wrapper = mountCard();
-
-    await click(wrapper, "Benutzer wechseln");
-
-    expect(api.changeSsoUser).toHaveBeenCalledWith("/admin/", "ticket-1");
+    expect(hasButton(wrapper, "Registrieren")).toBe(true);
+    expect(push).not.toHaveBeenCalled();
   });
 });
 
 describe("KeycloakCard — where sign-in leads on the direct transport", () => {
-  it("returns to the page that asked for the login", async () => {
-    mode.bff = false;
-    nextUrl = "/onboarding";
-    const wrapper = mountCard([], {});
+  it("returns to the page that asked for the login, query included", async () => {
+    nextUrl = "/bookings/abc?tenant=t";
 
-    await click(wrapper, "Anmelden");
+    await signedInDirectly();
 
-    expect(api.ssoLogin).toHaveBeenCalledWith("kc-token");
-    expect(push).toHaveBeenCalledWith("/onboarding");
+    expect(push).toHaveBeenCalledWith("/bookings/abc?tenant=t");
     expect(setNextUrl).toHaveBeenLastCalledWith(null);
   });
 
-  it("refuses an off-site target and opens the dashboard instead", async () => {
-    mode.bff = false;
-    nextUrl = "https://evil.example/";
-    const wrapper = mountCard([], {});
-
-    await click(wrapper, "Anmelden");
+  it("opens the dashboard when nothing asked for the login", async () => {
+    await signedInDirectly();
 
     expect(push).toHaveBeenCalledWith({ name: "dashboard" });
+  });
+
+  it("refuses an off-site target and opens the dashboard instead", async () => {
+    nextUrl = "https://evil.example/";
+
+    await signedInDirectly();
+
+    expect(push).toHaveBeenCalledWith({ name: "dashboard" });
+    expect(push).not.toHaveBeenCalledWith("https://evil.example/");
+    expect(setNextUrl).toHaveBeenLastCalledWith(null);
+  });
+
+  it("refuses a path the router does not know", async () => {
+    nextUrl = "/nowhere";
+
+    await signedInDirectly(["/nowhere"]);
+
+    expect(push).toHaveBeenCalledWith({ name: "dashboard" });
+    expect(push).not.toHaveBeenCalledWith("/nowhere");
   });
 });
 
@@ -231,60 +244,6 @@ describe("KeycloakCard — the Rücksprungadressen on the direct transport", () 
     expect(keycloak.login).toHaveBeenCalledWith(
       "https://booking.example.de/admin/login/sso"
     );
-  });
-
-  it("switches the user over the SSO sign-in page, never the current address", async () => {
-    mode.bff = false;
-    openedAt("https://booking.example.de/admin/login/sso?code=c&state=s");
-    const wrapper = mountCard([], {});
-
-    await click(wrapper, "Benutzer wechseln");
-
-    expect(keycloak.logout).toHaveBeenCalledTimes(1);
-    expect(keycloak.logout).toHaveBeenCalledWith(
-      "https://booking.example.de/admin/login/sso"
-    );
-  });
-});
-
-describe("KeycloakCard — where sign-in leads", () => {
-  it("returns to the page that asked for the login, query included", async () => {
-    nextUrl = "/bookings/abc?tenant=t";
-    const wrapper = mountCard();
-
-    await click(wrapper, "Anmelden");
-
-    expect(push).toHaveBeenCalledWith("/bookings/abc?tenant=t");
-    expect(setNextUrl).toHaveBeenLastCalledWith(null);
-  });
-
-  it("opens the dashboard when nothing asked for the login", async () => {
-    const wrapper = mountCard();
-
-    await click(wrapper, "Anmelden");
-
-    expect(push).toHaveBeenCalledWith({ name: "dashboard" });
-  });
-
-  it("refuses an off-site target and opens the dashboard instead", async () => {
-    nextUrl = "https://evil.example/";
-    const wrapper = mountCard();
-
-    await click(wrapper, "Anmelden");
-
-    expect(push).toHaveBeenCalledWith({ name: "dashboard" });
-    expect(push).not.toHaveBeenCalledWith("https://evil.example/");
-    expect(setNextUrl).toHaveBeenLastCalledWith(null);
-  });
-
-  it("refuses a path the router does not know", async () => {
-    nextUrl = "/nowhere";
-    const wrapper = mountCard(["/nowhere"]);
-
-    await click(wrapper, "Anmelden");
-
-    expect(push).toHaveBeenCalledWith({ name: "dashboard" });
-    expect(push).not.toHaveBeenCalledWith("/nowhere");
   });
 });
 
@@ -326,8 +285,6 @@ describe("KeycloakCard — where the back button leads", () => {
  * offers no second signup.
  */
 describe("KeycloakCard — an address on the blacklist", () => {
-  const REGISTER_STEP = { flow: "register", ticket: "ticket-1" };
-
   async function signUp(query) {
     const wrapper = mountCard([], query);
     await click(wrapper, "Registrieren");
@@ -366,8 +323,7 @@ describe("KeycloakCard — an address on the blacklist", () => {
     notFound.response = { status: 404 };
     api.ssoLogin.mockRejectedValueOnce(notFound);
     api.ssoRegister.mockRejectedValue(addressBlacklistedError(""));
-    const wrapper = mountCard([], {});
-    await click(wrapper, "Anmelden");
+    const wrapper = await signedInDirectly();
 
     await click(wrapper, "Registrieren");
 
