@@ -160,7 +160,8 @@ export default {
   display: contents;
 }
 
-.listing-switches__switch,
+/* `.v-input` outweighs Vuetify's `flex: 0 1 auto` on selection controls. */
+.listing-switches__switch.v-input,
 .listing-switches__catalog {
   flex: 1 1 220px;
   max-width: 360px;

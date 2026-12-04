@@ -26,15 +26,16 @@
           </div>
         </template>
       </v-switch>
-    </div>
-    <!-- Where it is listed: one row beneath „Buchbar“, wrapping when narrow. -->
-    <div class="publication__switches" data-test="publication-listing">
-      <OfferListingSwitches
-        :is-public="bookable.isPublic === true"
-        :is-listed-in-catalog="bookable.isListedInCatalog === true"
-        :tenant-id="bookable.tenantId || null"
-        @patch="patch"
-      />
+      <!-- The two listing switches stay together: all three in one row where
+           there is room, else „Buchbar“ above them, else one per row. -->
+      <div class="publication__listing" data-test="publication-listing">
+        <OfferListingSwitches
+          :is-public="bookable.isPublic === true"
+          :is-listed-in-catalog="bookable.isListedInCatalog === true"
+          :tenant-id="bookable.tenantId || null"
+          @patch="patch"
+        />
+      </div>
     </div>
 
     <p class="publication__effect" data-test="publication-effect">
@@ -140,11 +141,21 @@ export default {
   gap: 0 var(--scb-space-6);
 }
 
-.publication__switch {
+/* `.v-input` outweighs Vuetify's `flex: 0 1 auto` on selection controls. */
+.publication__switch.v-input {
   flex: 1 1 220px;
   max-width: 360px;
   margin-top: var(--scb-space-1);
   padding-top: 0;
+}
+
+/* Room for both of its switches (2 × 220px and the gap) before it shares
+   a row with „Buchbar“; narrower, its own switches wrap. */
+.publication__listing {
+  display: flex;
+  flex: 2 1 calc(440px + var(--scb-space-6));
+  flex-wrap: wrap;
+  gap: 0 var(--scb-space-6);
 }
 
 /* The line that follows from the switches: the one sentence to read. */
