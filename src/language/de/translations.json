@@ -501,6 +501,18 @@
       "type-fixed": "Wird beim Anlegen festgelegt.",
       "event": "Veranstaltung",
       "event-hint": "Verknüpft das Ticket mit einer Veranstaltung des Mandanten, dem das Ticket gehört.",
+      "event-listing": {
+        "title": "Wo ist die Veranstaltung sichtbar?",
+        "ticket": "Sichtbarkeit dieses Tickets:",
+        "websites-label": "Webseiten",
+        "catalog-label": "Katalog",
+        "shown": "angezeigt",
+        "not-shown": "nicht angezeigt",
+        "both": "Die Veranstaltung wird auf Webseiten und im Katalog angezeigt.",
+        "websites": "Die Veranstaltung wird nur auf Webseiten angezeigt, nicht im Katalog.",
+        "catalog": "Die Veranstaltung wird nur im Katalog angezeigt, nicht auf Webseiten.",
+        "none": "Die Veranstaltung wird weder auf Webseiten noch im Katalog angezeigt."
+      },
       "tags": "Interne Tags",
       "tags-hint": "Zum Filtern und Gruppieren in der Verwaltung. Buchende sehen sie nicht."
     },
