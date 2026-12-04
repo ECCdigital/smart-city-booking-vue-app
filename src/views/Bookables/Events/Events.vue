@@ -23,7 +23,8 @@
           :sort-options="[
             { text: 'Titel', value: 'information.name' },
             { text: 'Datum', value: 'information.startDate' },
-            { text: 'Öffentlich', value: 'isPublic' },
+            { text: 'Auf Webseiten', value: 'isPublic' },
+            { text: 'Im Katalog', value: 'isListedInCatalog' },
             { text: 'Kostenfrei', value: 'attendees.free' },
             { text: 'Max. Teilnehmer', value: 'attendees.maxAttendees' },
           ]"
@@ -194,6 +195,7 @@ import { slice } from "lodash";
 import Search from "@/components/commons/Search.vue";
 import ToolbarAction from "@/components/commons/ToolbarAction.vue";
 import { eventFilters } from "@/utils/eventFilters";
+import { wantsPublication } from "@/utils/bookablePublication";
 
 export default {
   components: {
@@ -247,7 +249,7 @@ export default {
       return this.searchResults;
     },
     publicEventsCount() {
-      return this.api.events.filter((event) => event.isPublic).length;
+      return this.api.events.filter(wantsPublication).length;
     },
     totalEventsCount() {
       return this.api.events.length;

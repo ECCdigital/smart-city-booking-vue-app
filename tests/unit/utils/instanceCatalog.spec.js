@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  catalogAbsenceReason,
   catalogForSave,
   isTenantInCatalog,
   withTenantInCatalog,
@@ -82,5 +83,66 @@ describe("withTenantInCatalog", () => {
 
     expect(next.excludedTenantIds).toEqual(["t-1"]);
     expect(catalog).not.toHaveProperty("excludedTenantIds");
+  });
+});
+
+/**
+ * Why „Im Katalog anzeigen“ is greyed: the
+ * catalog not active, the tenant excluded, its participation off. Whatever
+ * is unknown stands in nobody's way.
+ */
+describe("catalogAbsenceReason", () => {
+  const taking = { catalogParticipation: { visible: true } };
+  const catalog = { excludedTenantIds: ["t-2"] };
+
+  it("finds nothing in the way of a tenant the active catalog takes", () => {
+    expect(
+      catalogAbsenceReason({ mode: "offers", catalog, tenant: taking }, "t-1")
+    ).toBe(null);
+  });
+
+  it.each([
+    [{ mode: "personal", catalog, tenant: taking }, "inactive"],
+    [{ mode: "offers", catalog: null, tenant: taking }, "inactive"],
+    [{ mode: "offers", catalog, tenant: taking }, null],
+    [
+      {
+        mode: "offers",
+        catalog: { excludedTenantIds: ["t-1"] },
+        tenant: taking,
+      },
+      "excluded",
+    ],
+    [
+      {
+        mode: "offers",
+        catalog,
+        tenant: { catalogParticipation: { visible: false } },
+      },
+      "participation",
+    ],
+  ])("reads %o as %s", (facts, reason) => {
+    expect(catalogAbsenceReason(facts, "t-1")).toBe(reason);
+  });
+
+  it("names the inactive catalog before an exclusion or the participation", () => {
+    expect(
+      catalogAbsenceReason(
+        {
+          mode: "personal",
+          catalog: { excludedTenantIds: ["t-1"] },
+          tenant: { catalogParticipation: { visible: false } },
+        },
+        "t-1"
+      )
+    ).toBe("inactive");
+  });
+
+  it("lets the unknown stand in nobody's way", () => {
+    expect(catalogAbsenceReason({}, "t-1")).toBe(null);
+    // The public projection of a tenant carries no participation.
+    expect(
+      catalogAbsenceReason({ mode: "offers", catalog, tenant: { id: "t-1" } })
+    ).toBe(null);
   });
 });

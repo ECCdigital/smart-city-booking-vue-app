@@ -3,14 +3,15 @@
     <router-view></router-view>
     <template #sidebar>
       <multi-stepper :structure="stepperMenu" :updateEvent="!!form.id" />
-      <v-switch
-        :disabled="!allowPublic"
-        class="mt-10"
-        dense
-        label="Veranstaltung ist sichtbar"
-        hide-details
-        v-model="isPublic"
-      ></v-switch>
+      <div class="event-listing mt-10" data-test="event-listing">
+        <OfferListingSwitches
+          :is-public="form.isPublic === true"
+          :is-listed-in-catalog="form.isListedInCatalog === true"
+          :tenant-id="form.tenantId || tenantId || null"
+          :disabled="!allowPublic"
+          @patch="patchListing"
+        />
+      </div>
       <div class="event-review">
         <p
           v-if="publicationWishHint"
@@ -26,7 +27,7 @@
           :offer-type="offerType"
           :offer-id="form.id"
           :review="review"
-          :is-public="isPublic === true"
+          :is-public="wantsPublication"
           :supervision-level="supervisionLevel"
           @update:review="setReview"
         />
@@ -70,6 +71,7 @@ import { mapActions, mapGetters } from "vuex";
 import ApiEventService from "@/services/api/ApiEventService";
 import ApiReviewService from "@/services/api/ApiReviewService";
 import ToastService from "@/services/ToastService";
+import OfferListingSwitches from "@/components/Publication/OfferListingSwitches.vue";
 import OfferReviewPanel from "@/components/Supervision/OfferReviewPanel.vue";
 import { publicationWishHintKey } from "@/utils/offerReview";
 import { OFFER_TYPES } from "@/utils/supervision";
@@ -97,6 +99,7 @@ export default {
   components: {
     FormLayout,
     MultiStepper,
+    OfferListingSwitches,
     OfferReviewPanel,
   },
 
@@ -139,6 +142,7 @@ export default {
       tenantId: "tenants/currentTenantId",
       supervisionLevel: "tenants/currentSupervisionLevel",
       locationRefusal: "events/locationRefusal",
+      wantsPublication: "events/wantsPublication",
     }),
     publicationWishHint() {
       return publicationWishHintKey(this.supervisionLevel);
@@ -148,14 +152,6 @@ export default {
     },
     name() {
       return this.data;
-    },
-    isPublic: {
-      get() {
-        return this.$store.state.events.form.isPublic;
-      },
-      set(value) {
-        this.updateValue({ field: "isPublic", value: value });
-      },
     },
     isSimpleEvent() {
       return this.$route.name === "simple-event-creator";
@@ -182,6 +178,12 @@ export default {
       locationSaved: "events/locationSaved",
       addToast: "toasts/add",
     }),
+    /** A listing switch changed: `{ isPublic }` or `{ isListedInCatalog }`. */
+    patchListing(change) {
+      Object.entries(change).forEach(([field, value]) =>
+        this.updateValue({ field, value })
+      );
+    },
     goBack() {
       // this.$router.go(-1);
       this.$router.push({ name: "events" });
@@ -255,7 +257,7 @@ export default {
     async allowSetPublic() {
       const eventCountCheck = await ApiEventService.publicEventCountCheck();
       this.allowPublic =
-        (eventCountCheck || this.isPublic) && !this.isSimpleEvent;
+        (eventCountCheck || this.wantsPublication) && !this.isSimpleEvent;
     },
   },
 
@@ -269,6 +271,7 @@ export default {
 <style scoped>
 /* The sidebar column sizes to its content; the review texts and the reasons
    a save is locked must not widen it. */
+.event-listing,
 .event-review,
 .event-hint,
 .event-save-refusal {

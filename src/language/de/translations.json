@@ -1061,8 +1061,22 @@
         "hint": "Buchende können es im Checkout buchen."
       },
       "public": {
-        "label": "Öffentlich anzeigen",
-        "hint": "Erscheint im Katalog und auf eingebundenen Webseiten."
+        "label": "Auf Webseiten anzeigen",
+        "hint": "Erscheint auf eingebundenen Webseiten und in Feeds."
+      },
+      "catalog": {
+        "label": "Im Katalog anzeigen",
+        "hint": "Erscheint im Katalog.",
+        "unavailable": {
+          "inactive": "Nicht verfügbar: Der Katalog ist nicht aktiv. Die Einstellung bleibt gespeichert.",
+          "excluded": "Nicht verfügbar: Ihr Mandant ist vom Katalog ausgeschlossen. Die Einstellung bleibt gespeichert.",
+          "participation": "Nicht verfügbar: Ihr Mandant nimmt nicht am Katalog teil. Die Einstellung bleibt gespeichert."
+        }
+      },
+      "listing": {
+        "hidden": "Nicht öffentlich sichtbar",
+        "not-on-websites": "Nicht auf Webseiten",
+        "not-in-catalog": "Nicht im Katalog"
       },
       "submits-on-save": "Beim Speichern wird das Angebot zur Prüfung eingereicht.",
       "effect": {
@@ -1076,7 +1090,7 @@
           "listed-not-bookable": "Nach der Freigabe durch den Betreiber wird das Buchungsobjekt öffentlich angezeigt, ist aber nicht buchbar. Bis dahin wird es nicht angezeigt."
         },
         "pending": "Ihr Mandant wartet auf die Freigabe durch den Betreiber: Bis dahin wird das Buchungsobjekt nicht öffentlich angezeigt und ist nicht buchbar.",
-        "unsubmitted": "Ohne Freigabe durch den Betreiber ist das Buchungsobjekt nicht per Direktlink buchbar. Zur Prüfung eingereicht wird es beim Speichern nur mit „Öffentlich anzeigen“.",
+        "unsubmitted": "Ohne Freigabe durch den Betreiber ist das Buchungsobjekt nicht per Direktlink buchbar. Zur Prüfung eingereicht wird es beim Speichern nur mit „Auf Webseiten anzeigen“ oder „Im Katalog anzeigen“.",
         "rejected": "Der Betreiber hat das Angebot abgelehnt: Das Buchungsobjekt wird nicht öffentlich angezeigt und ist nicht buchbar.",
         "declined": "Der Mandant ist abgewiesen: Das Buchungsobjekt wird nicht öffentlich angezeigt und ist nicht buchbar."
       }

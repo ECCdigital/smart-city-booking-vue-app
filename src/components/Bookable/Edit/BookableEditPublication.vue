@@ -26,27 +26,15 @@
           </div>
         </template>
       </v-switch>
-      <v-switch
-        :input-value="bookable.isPublic === true"
-        :label="$t('bookable.publication.public.label')"
-        hide-details
-        color="primary"
-        class="publication__switch"
-        data-test="publication-public"
-        data-field="isPublic"
-        @change="patch({ isPublic: $event === true })"
-      >
-        <template v-slot:label>
-          <div>
-            <div class="font-weight-medium">
-              {{ $t("bookable.publication.public.label") }}
-            </div>
-            <div class="text-caption text--secondary">
-              {{ $t("bookable.publication.public.hint") }}
-            </div>
-          </div>
-        </template>
-      </v-switch>
+    </div>
+    <!-- Where it is listed: one row beneath „Buchbar“, wrapping when narrow. -->
+    <div class="publication__switches" data-test="publication-listing">
+      <OfferListingSwitches
+        :is-public="bookable.isPublic === true"
+        :is-listed-in-catalog="bookable.isListedInCatalog === true"
+        :tenant-id="bookable.tenantId || null"
+        @patch="patch"
+      />
     </div>
 
     <p class="publication__effect" data-test="publication-effect">
@@ -77,7 +65,7 @@
       :offer-type="offerType"
       :offer-id="bookable.id"
       :review="bookable.review"
-      :is-public="bookable.isPublic === true"
+      :is-public="wantsPublication"
       :supervision-level="level"
       :show-effect="false"
       :show-unsaved="!submits"
@@ -87,6 +75,7 @@
 </template>
 
 <script>
+import OfferListingSwitches from "@/components/Publication/OfferListingSwitches.vue";
 import OfferReviewPanel from "@/components/Supervision/OfferReviewPanel.vue";
 import bookableEditing from "@/mixins/bookableEditing";
 import { publicationWishHintKey } from "@/utils/offerReview";
@@ -98,9 +87,11 @@ import { OFFER_TYPES } from "@/utils/supervision";
 
 /**
  * „Veröffentlichung“ (ECCdigital/tickets#362): who can find the bookable
- * and who can book it. Two independent switches, „Buchbar“ and „Im Katalog
- * listen“, so every combination - „nur per Direktlink buchbar“ too - can be
- * set; beneath them always one line of what follows (`publicationEffectKey`).
+ * and who can book it. Independent switches, „Buchbar“ and the listing
+ * switches „Auf Webseiten anzeigen“ and „Im Katalog anzeigen“
+ * (`OfferListingSwitches`), so every combination - „nur per Direktlink
+ * buchbar“ too - can be set; beneath them always one line of what follows
+ * (`publicationEffectKey`).
  * Under supervision the Prüfstatus, the hint on the Veröffentlichungswunsch
  * and, while saving submits the offer, that it will.
  *
@@ -111,7 +102,7 @@ import { OFFER_TYPES } from "@/utils/supervision";
  */
 export default {
   name: "BookableEditPublication",
-  components: { OfferReviewPanel },
+  components: { OfferListingSwitches, OfferReviewPanel },
   mixins: [bookableEditing],
   props: {
     /** The tenant's Aufsichtsstufe; unknown reads as free. */

@@ -745,6 +745,7 @@ export default {
           // Nothing is published unasked: both switches start off (#362).
           isBookable: false,
           isPublic: false,
+          isListedInCatalog: false,
         });
       }
       await this.accessPoints.load(

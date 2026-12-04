@@ -11,6 +11,7 @@ import Vuex from "vuex";
 import lodash from "lodash";
 import { mountComponent } from "@tests/unit/support/mount";
 import { flushPromises } from "@tests/unit/support/api";
+import { switchByLabel, toggleSwitch } from "@tests/unit/support/vuetify";
 
 vi.mock("@/services/api/ApiEventService", () => ({
   default: {
@@ -22,6 +23,21 @@ vi.mock("@/services/api/ApiEventService", () => ({
 
 vi.mock("@/services/api/ApiReviewService", () => ({
   default: { submit: vi.fn(), decide: vi.fn(), getReview: vi.fn() },
+}));
+
+vi.mock("@/services/api/ApiCatalogService", () => ({
+  default: {
+    getPortalMode: vi.fn(() => Promise.resolve({ data: { mode: "offers" } })),
+    getPublicCatalog: vi.fn(() => Promise.resolve({ data: {} })),
+  },
+}));
+
+vi.mock("@/services/api/ApiTenantService", () => ({
+  default: {
+    getTenant: vi.fn(() =>
+      Promise.resolve({ data: { catalogParticipation: { visible: false } } })
+    ),
+  },
 }));
 
 vi.mock("@/services/permissions/TenantPermissionService", () => ({
@@ -128,6 +144,39 @@ beforeEach(() => {
 });
 
 describe("EventCreate", () => {
+  // The event lists on websites and in the catalog
+  // apart, like a bookable.
+  it("lists the event on websites and in the catalog apart", async () => {
+    const { wrapper, store } = await mountEditor({
+      event: storedEvent({ isPublic: true, isListedInCatalog: false }),
+    });
+
+    expect(switchByLabel(wrapper, "Auf Webseiten anzeigen").vm.isActive).toBe(
+      true
+    );
+    expect(switchByLabel(wrapper, "Im Katalog anzeigen").vm.isActive).toBe(
+      false
+    );
+
+    await toggleSwitch(wrapper, "Auf Webseiten anzeigen");
+
+    expect(store.state.events.form.isPublic).toBe(false);
+    expect(store.state.events.form.isListedInCatalog).toBe(false);
+  });
+
+  it("greys the catalog switch of a tenant without catalog, with the reason", async () => {
+    const { wrapper } = await mountEditor();
+
+    expect(
+      switchByLabel(wrapper, "Im Katalog anzeigen")
+        .find("input")
+        .attributes("disabled")
+    ).toBe("disabled");
+    expect(find(wrapper, "publication-catalog-unavailable").text()).toContain(
+      "Ihr Mandant nimmt nicht am Katalog teil."
+    );
+  });
+
   it("docks the review of the event next to the publication wish", async () => {
     const { wrapper } = await mountEditor({
       event: storedEvent({ isPublic: true, review: { status: "pending" } }),

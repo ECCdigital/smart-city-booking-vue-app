@@ -6,7 +6,10 @@
       'fill-height',
       'd-flex',
       'flex-column',
-      { 'bookable-card--unavailable': !item.isBookable || !item.isPublic },
+      {
+        'bookable-card--unavailable':
+          !item.isBookable || !wantsPublication(item),
+      },
     ]"
     @click="navigateToEdit"
   >
@@ -80,25 +83,8 @@
         class="bookable-image"
         :height="200"
       >
-        <div
-          v-if="!item.isBookable || !item.isPublic"
-          class="status-badges pa-3"
-        >
-          <v-tooltip bottom>
-            <template v-slot:activator="{ on }">
-              <v-chip
-                v-if="!item.isPublic"
-                small
-                color="warning"
-                class="mr-2 elevation-2"
-                v-on="on"
-              >
-                <v-icon small left>mdi-eye-off</v-icon>
-                Nicht gelistet
-              </v-chip>
-            </template>
-            <span>Nicht öffentlich sichtbar</span>
-          </v-tooltip>
+        <div v-if="!item.isBookable || listingBadge" class="status-badges pa-3">
+          <OfferListingChip :offer="item" class="mr-2" />
 
           <v-tooltip bottom>
             <template v-slot:activator="{ on }">
@@ -121,25 +107,8 @@
       <div v-else class="placeholder-container">
         <PlaceholderPattern variant="poly" :theme="isDark ? 'dark' : 'light'" />
 
-        <div
-          v-if="!item.isBookable || !item.isPublic"
-          class="status-badges pa-3"
-        >
-          <v-tooltip bottom>
-            <template v-slot:activator="{ on }">
-              <v-chip
-                v-if="!item.isPublic"
-                small
-                color="warning"
-                class="mr-2 elevation-2"
-                v-on="on"
-              >
-                <v-icon small left>mdi-eye-off</v-icon>
-                Nicht gelistet
-              </v-chip>
-            </template>
-            <span>Nicht öffentlich sichtbar</span>
-          </v-tooltip>
+        <div v-if="!item.isBookable || listingBadge" class="status-badges pa-3">
+          <OfferListingChip :offer="item" class="mr-2" />
 
           <v-tooltip bottom>
             <template v-slot:activator="{ on }">
@@ -375,9 +344,16 @@ import MediaReferenceImage from "@/components/Media/MediaReferenceImage.vue";
 import externalPrices from "@/mixins/externalPrices";
 import { handlesCapability } from "@/utils/bookableExternalProviders";
 import ReviewStatusChip from "@/components/Supervision/ReviewStatusChip.vue";
+import OfferListingChip from "@/components/Publication/OfferListingChip.vue";
+import { listingBadgeKey, wantsPublication } from "@/utils/bookablePublication";
 
 export default {
-  components: { MediaReferenceImage, PlaceholderPattern, ReviewStatusChip },
+  components: {
+    MediaReferenceImage,
+    OfferListingChip,
+    PlaceholderPattern,
+    ReviewStatusChip,
+  },
   mixins: [externalPrices],
   props: {
     editRoute: String,
@@ -394,6 +370,9 @@ export default {
     };
   },
   computed: {
+    listingBadge() {
+      return listingBadgeKey(this.item);
+    },
     ...mapGetters({
       tenantId: "tenants/currentTenantId",
       instance: "instance/instance",
@@ -451,6 +430,7 @@ export default {
     },
   },
   methods: {
+    wantsPublication,
     ...mapActions({
       addToast: "toasts/add",
     }),
@@ -552,7 +532,8 @@ export default {
     async setAllowDuplicate() {
       const bookableCountCheck =
         await ApiBookablesService.publicBookableCountCheck();
-      this.isDuplicateAllowed = bookableCountCheck || !this.item.isPublic;
+      this.isDuplicateAllowed =
+        bookableCountCheck || !wantsPublication(this.item);
     },
   },
   mounted() {

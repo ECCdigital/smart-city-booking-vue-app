@@ -83,7 +83,7 @@
         </v-alert>
         <MediaReferenceList
           :value="images"
-          :public-only="!!bookable.isPublic"
+          :public-only="wantsPublication"
           :public-only-reason="$t('bookable.identity.images-public-only')"
           @input="patch({ images: $event })"
         />

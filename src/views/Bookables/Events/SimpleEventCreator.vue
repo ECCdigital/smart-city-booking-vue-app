@@ -79,15 +79,11 @@ export default {
   },
   computed: {
     ...mapGetters({
+      publicOnly: "events/wantsPublication",
       tenantId: "tenants/currentTenantId",
       storedLocation: "events/storedLocation",
       locationRefusal: "events/locationRefusal",
     }),
-    // A publicly listed event carries public media only — the reference guard
-    // of the backend refuses the save otherwise (§4.3).
-    isPublic() {
-      return Boolean(this.$store.state.events.form.isPublic);
-    },
     eventName: {
       get() {
         return this.$store.state.events.form.information.name;
@@ -364,7 +360,7 @@ export default {
           <MediaReferenceField
             v-model="teaserImage"
             label="Titelbild der Veranstaltung"
-            :public-only="isPublic"
+            :public-only="publicOnly"
             public-only-reason="Diese Veranstaltung ist öffentlich sichtbar — interne Medien können hier nicht gespeichert werden."
             empty-label="Kein Titelbild ausgewählt"
           />
