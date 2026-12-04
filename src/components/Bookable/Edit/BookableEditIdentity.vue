@@ -183,7 +183,9 @@
               class="bookable-basics__ticket-listing text-body-2"
               data-test="flow-ticket-listing"
             >
-              <span>{{ $t("bookable.identity.event-listing.ticket") }}</span>
+              <span class="bookable-basics__ticket-label">
+                {{ $t("bookable.identity.event-listing.ticket") }}
+              </span>
               <span
                 v-for="channel in ticketChannels"
                 :key="channel.field"
@@ -433,7 +435,10 @@ export default {
   flex-wrap: wrap;
   align-items: center;
   gap: 0 var(--scb-space-4);
-  margin-top: var(--scb-space-2);
+  margin-top: var(--scb-space-4);
+}
+.bookable-basics__ticket-label {
+  font-weight: var(--scb-font-weight-semibold);
 }
 .bookable-basics__ticket-channel {
   display: inline-flex;
