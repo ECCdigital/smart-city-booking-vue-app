@@ -63,6 +63,16 @@ export default {
   getTenantActivePaymentApps(tenantId) {
     return ApiClient.get(`api/tenants/${tenantId}/payment-apps`);
   },
+  /**
+   * The catalogue of domain events a webhook of the tenant may subscribe to:
+   * `{ types: [{ type, related }], patterns: ["*", "booking.*"] }`.
+   */
+  async getDomainEventTypes(tenantId) {
+    const response = await ApiClient.get(
+      `api/tenants/${encodeURIComponent(tenantId)}/domain-event-types`
+    );
+    return response.data;
+  },
   getTenant(tenantId, withCredentials = true) {
     return ApiClient.get(`api/tenants/${tenantId}`, {
       withCredentials: withCredentials,

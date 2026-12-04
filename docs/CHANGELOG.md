@@ -15,6 +15,7 @@ Needs backend 4.7 for the amount of mandatory Zusatzobjekte.
 -   „Neuen Link anfordern“ ([ECCdigital/tickets#1711](https://github.com/ECCdigital/tickets/issues/1711)): offered where a cancellation link does not count. The new one goes by mail to the address of the booking
 -   Amount of a mandatory Zusatzobjekt ([ECCdigital/tickets#250](https://github.com/ECCdigital/tickets/issues/250)): a „verpflichtend“ entry under „Zusatzobjekte“ has the setting „Menge“, „synchron mit diesem Buchungsobjekt“ (the default, also for existing entries) or „frei wählbar“. It is stored as `freeAmount` of the entry
 -   Amounts in the checkout of a series ([ECCdigital/tickets#1725](https://github.com/ECCdigital/tickets/issues/1725)): „Anzahl je Termin“ beside the steps lists every item with its amount, for all dates alike, with the locks, hints and limits of the single checkout. An amount typed in there becomes a whole number up to the limit
+-   Webhooks of a tenant (AD-11): the tab „Webhooks“ of the tenant settings adds, changes and removes them with address, secret and events. Needs the backend with [ECCdigital/smart-city-booking-backend#487](https://github.com/ECCdigital/smart-city-booking-backend/pull/487)
 
 ### Changed
 
@@ -31,6 +32,7 @@ Needs backend 4.7 for the amount of mandatory Zusatzobjekte.
 -   After an expired session the login leads to the page the user was going to ([ECCdigital/tickets#296](https://github.com/ECCdigital/tickets/issues/296)): where the expiry shows while changing pages, `next` named the page being left, in auth mode `bff` and `direct`
 -   The checkout of a series ([ECCdigital/tickets#1725](https://github.com/ECCdigital/tickets/issues/1725)): a date removed during a price check no longer leaves another one with its old price, and the page no longer turns blank where the payment step goes, as with a coupon of 100 %
 -   The login says „Sitzung abgelaufen“ when the Admin UI starts with an expired session, e.g. after a browser restart (ECCdigital/tickets#334). In auth mode `bff` and in `direct` with local login the redirect to the login lost the toast, and the app root never showed it
+-   Saving the tenant settings keeps the applications the page does not know (AD-11), such as a webhook stored through the API. Before, every save dropped them
 
 ## [4.6.1] — rc.0, 2026-12-15
 
