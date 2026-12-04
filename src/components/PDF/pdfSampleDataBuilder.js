@@ -2,6 +2,7 @@ import { SAMPLE_DATA } from "@/components/Mail/templateVariables.js";
 import {
   resolveBookingTableMeta,
   buildCompactMetaHtml,
+  HIDDEN_PDF_BOOKING_TABLE_META,
 } from "@/components/PDF/pdfBookingTableMeta.js";
 import {
   PDF_BOOKING_LAYOUTS,
@@ -41,6 +42,23 @@ function enrichBookings(bookings = []) {
 }
 
 /**
+ * The single receipt's `bookingItemsTable`: the same table as
+ * `bookingEntries`, rendered with every switch of `pdfBookingTableMeta` off,
+ * so it carries neither booking number, period nor payment.
+ */
+function renderBookingItemsTable(Handlebars, tablePayload) {
+  const tableMeta = resolveBookingTableMeta(
+    null,
+    HIDDEN_PDF_BOOKING_TABLE_META
+  );
+  return renderPartial(Handlebars, {
+    ...tablePayload,
+    tableMeta,
+    compactMetaHtml: buildCompactMetaHtml(tablePayload.booking, tableMeta),
+  });
+}
+
+/**
  * Builds preview sample data for the PDF template editor, rendering
  * bookingEntries / mainContent with the same partials as the backend.
  */
@@ -75,17 +93,24 @@ export function buildPdfPreviewSampleData(
     compactMetaHtml: buildCompactMetaHtml(booking, tableMeta),
   };
 
+  // layout and tableMeta for templates that call the table partials
+  // themselves (`{{> pdfAggregatedReceiptTable … tableMeta=tableMeta}}`),
+  // as the backend hands them to its documents.
   const result = {
     ...base,
+    layout: resolvedLayout,
+    tableMeta,
     booking,
     bookings,
   };
 
   if (templateType === "receipt") {
-    result.bookingEntries = renderPartial(Handlebars, {
-      ...tablePayload,
-      tableClass: "booking-detail",
-    });
+    const receiptTable = { ...tablePayload, tableClass: "booking-detail" };
+    result.bookingEntries = renderPartial(Handlebars, receiptTable);
+    result.bookingItemsTable = renderBookingItemsTable(
+      Handlebars,
+      receiptTable
+    );
   } else if (templateType === "cancellation" && base.settlement) {
     result.mainContent = renderPartial(
       Handlebars,
