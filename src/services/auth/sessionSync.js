@@ -44,6 +44,8 @@ export function stripBasePath(pathname = "") {
  * are absent (cold /auth/me 401 during bootstrap).
  */
 const PUBLIC_AUTH_PATH_PATTERNS = [
+  // PROTOTYPE (ECCdigital/tickets#1514): throwaway, never merge.
+  /^\/prototype(?:\/|$)/,
   /^\/login(?:\/|$)/,
   /^\/register(?:\/|$)/,
   /^\/welcome(?:\/|$)/,

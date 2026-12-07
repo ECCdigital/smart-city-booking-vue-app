@@ -43,6 +43,14 @@ function lazyLoad(view) {
 }
 
 const routes = [
+  // PROTOTYPE (ECCdigital/tickets#1514): throwaway, never merge.
+  {
+    path: "/prototype/sortierprioritaet",
+    name: "prototype-sort-priority",
+    component: () =>
+      import("@/views/Prototype/SortPriority/SortPriorityPrototype.vue"),
+    meta: { title: "Prototyp Sortierpriorität", requiresAuth: false },
+  },
   {
     path: "/",
     name: "home",
