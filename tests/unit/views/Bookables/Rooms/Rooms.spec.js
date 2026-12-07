@@ -33,7 +33,14 @@ vi.mock("@/layouts/Admin.vue", () => ({
 vi.mock("@/components/commons/Search.vue", () => ({
   default: {
     name: "Search",
-    props: ["items", "value"],
+    props: [
+      "items",
+      "value",
+      "keys",
+      "sortOptions",
+      "defaultSortBy",
+      "defaultSortDir",
+    ],
     render(h) {
       return h("div", { class: "search-stub" });
     },
@@ -120,5 +127,62 @@ describe("Rooms", () => {
     await wrapper.vm.$nextTick();
 
     expect(wrapper.text()).not.toContain(FORBIDDEN_NOTICE);
+  });
+});
+
+/**
+ * The list opens as an embedding without `ids` orders it
+ * (ECCdigital/tickets#1430): Priorität preselected, higher first, and the
+ * items handed to the search newest first, so a tie keeps that order.
+ */
+describe("Rooms - sorted by priority", () => {
+  const search = (wrapper) => wrapper.findComponent({ name: "Search" });
+
+  async function mountWith(rooms) {
+    ApiBookablesService.getBookables.mockResolvedValue({ data: rooms });
+    ApiBookablesService.publicBookableCountCheck.mockResolvedValue(true);
+    ApiTagsService.getTags.mockResolvedValue({ data: [] });
+    return mountRooms();
+  }
+
+  it("preselects Priorität, higher first, beside the other fields", async () => {
+    const wrapper = await mountWith([]);
+
+    expect(search(wrapper).props("defaultSortBy")).toBe("sortPriority");
+    expect(search(wrapper).props("defaultSortDir")).toBe("desc");
+    expect(
+      search(wrapper)
+        .props("sortOptions")
+        .map((o) => o.text)
+    ).toEqual(["Priorität", "Titel", "Erstellt", "Öffentlich", "Buchbar"]);
+  });
+
+  it("hands the rooms to the search newest first", async () => {
+    const wrapper = await mountWith([
+      { id: "old", type: "room", timeCreated: 1000 },
+      { id: "new", type: "room", timeCreated: 3000 },
+      { id: "event", type: "event-location", timeCreated: 4000 },
+      { id: "mid", type: "room", timeCreated: 2000 },
+    ]);
+
+    expect(
+      search(wrapper)
+        .props("items")
+        .map((room) => room.id)
+    ).toEqual(["new", "mid", "old"]);
+  });
+
+  // An array built in the template is a new one on every render and set off
+  // the search's deep watcher each time - an endless loop in the prototype.
+  it("keeps keys and sort options the same arrays across renders", async () => {
+    const wrapper = await mountWith([]);
+    const keys = search(wrapper).props("keys");
+    const sortOptions = search(wrapper).props("sortOptions");
+
+    wrapper.vm.api.tags = ["Neu"];
+    await wrapper.vm.$nextTick();
+
+    expect(search(wrapper).props("keys")).toBe(keys);
+    expect(search(wrapper).props("sortOptions")).toBe(sortOptions);
   });
 });

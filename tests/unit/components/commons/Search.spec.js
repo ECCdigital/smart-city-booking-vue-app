@@ -90,6 +90,69 @@ describe("Search — sorting in the row beneath the band", () => {
   });
 });
 
+/**
+ * The bookable lists open sorted by Priorität, higher first
+ * (ECCdigital/tickets#1430): the page preselects the field and hands the
+ * items newest first, so a tie keeps that order. A bookable without a
+ * value counts as the option's fallback, 50.
+ */
+describe("Search — a sorting the page preselects", () => {
+  const PRIORITY_OPTIONS = [
+    { text: "Priorität", value: "sortPriority", fallback: 50 },
+    { text: "Titel", value: "title" },
+  ];
+
+  function mountPreselected(items) {
+    return mountSearch({
+      items,
+      sortOptions: PRIORITY_OPTIONS,
+      defaultSortBy: "sortPriority",
+      defaultSortDir: "desc",
+    });
+  }
+
+  it("lists by priority, higher first, a tie in the order handed in", () => {
+    const wrapper = mountPreselected([
+      { title: "30", sortPriority: 30 },
+      { title: "70", sortPriority: 70 },
+      { title: "50a", sortPriority: 50 },
+      { title: "50b", sortPriority: 50 },
+    ]);
+
+    expect(listed(wrapper)).toEqual(["70", "50a", "50b", "30"]);
+  });
+
+  it("counts an item without a priority as 50", () => {
+    const wrapper = mountPreselected([
+      { title: "49", sortPriority: 49 },
+      { title: "none" },
+      { title: "51", sortPriority: 51 },
+    ]);
+
+    expect(listed(wrapper)).toEqual(["51", "none", "49"]);
+  });
+
+  it("marks the preselected field with its direction", () => {
+    const wrapper = mountPreselected([{ title: "A", sortPriority: 50 }]);
+
+    const active = wrapper.find(".scb-toolbar-row__field--active");
+    expect(active.text()).toBe("Priorität");
+    expect(active.find(".mdi-arrow-down").exists()).toBe(true);
+  });
+
+  it("sorts by another field once it is picked", async () => {
+    const wrapper = mountPreselected([
+      { title: "Beta", sortPriority: 70 },
+      { title: "Gamma", sortPriority: 30 },
+      { title: "Alpha", sortPriority: 50 },
+    ]);
+
+    await clickField(wrapper, "Titel");
+
+    expect(listed(wrapper)).toEqual(["Gamma", "Beta", "Alpha"]);
+  });
+});
+
 /** A further action as a page hands it to the search: the iCal export. */
 const EXPORT = {
   render(h) {
