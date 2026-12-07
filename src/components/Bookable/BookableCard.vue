@@ -692,8 +692,8 @@ export default {
 
 .sort-priority-badge {
   position: absolute;
-  bottom: 12px;
-  left: 12px;
+  bottom: var(--scb-space-3);
+  left: var(--scb-space-3);
   z-index: 1;
 }
 

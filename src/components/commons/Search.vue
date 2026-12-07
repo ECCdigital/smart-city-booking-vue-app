@@ -12,8 +12,10 @@
     <template v-if="sortable || $slots.actions" #actions>
       <ToolbarRow
         :sort-options="sortable ? sortOptions : null"
-        :sort-by.sync="sortBy"
-        :sort-dir.sync="sortDir"
+        :sort-by="sortBy"
+        :sort-dir="sortDir"
+        @update:sortBy="pickSortField"
+        @update:sortDir="turnSort"
       >
         <!-- The page's further actions, right of the sorting. -->
         <template v-if="$slots.actions" #actions>
@@ -52,7 +54,7 @@ export default {
     sortable: { type: Boolean, default: false },
     /**
      * The fields to sort by, `[{ text, value, fallback }]`; `fallback` is
-     * the value of an item without the field (the sort priority's 50).
+     * the value of an item without the field, which else sorts as empty.
      */
     sortOptions: {
       type: Array,
@@ -64,7 +66,9 @@ export default {
     },
     /**
      * The field the list opens sorted by, and its direction; none, the
-     * items' own order. The cross goes back to that order.
+     * items' own order. The cross goes back to that order. The direction
+     * is the page's, not the user's: until the user turns a field, picking
+     * another one sorts ascending.
      */
     defaultSortBy: { type: String, default: null },
     defaultSortDir: { type: String, default: "asc" },
@@ -80,6 +84,7 @@ export default {
       searchResults: [],
       sortBy: this.defaultSortBy,
       sortDir: this.defaultSortDir,
+      sortDirTurned: false,
     };
   },
   computed: {
@@ -121,6 +126,18 @@ export default {
     sortDir: "performSearch",
   },
   methods: {
+    // Another field keeps the direction the user set; a preselected one
+    // only stands until then.
+    pickSortField(value) {
+      if (value && this.defaultSortBy && !this.sortDirTurned) {
+        this.sortDir = "asc";
+      }
+      this.sortBy = value;
+    },
+    turnSort(dir) {
+      this.sortDirTurned = true;
+      this.sortDir = dir;
+    },
     changeFilter(key, selection) {
       if (key === "tags") {
         this.selectedFilters = selection;

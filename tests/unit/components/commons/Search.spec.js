@@ -100,6 +100,7 @@ describe("Search — a sorting the page preselects", () => {
   const PRIORITY_OPTIONS = [
     { text: "Priorität", value: "sortPriority", fallback: 50 },
     { text: "Titel", value: "title" },
+    { text: "Erstellt", value: "timeCreated" },
   ];
 
   function mountPreselected(items) {
@@ -140,7 +141,7 @@ describe("Search — a sorting the page preselects", () => {
     expect(active.find(".mdi-arrow-down").exists()).toBe(true);
   });
 
-  it("sorts by another field once it is picked", async () => {
+  it("sorts ascending by another field once it is picked", async () => {
     const wrapper = mountPreselected([
       { title: "Beta", sortPriority: 70 },
       { title: "Gamma", sortPriority: 30 },
@@ -149,7 +150,34 @@ describe("Search — a sorting the page preselects", () => {
 
     await clickField(wrapper, "Titel");
 
-    expect(listed(wrapper)).toEqual(["Gamma", "Beta", "Alpha"]);
+    expect(listed(wrapper)).toEqual(["Alpha", "Beta", "Gamma"]);
+  });
+
+  it("starts ascending by another field after the cross, too", async () => {
+    const wrapper = mountPreselected([
+      { title: "Beta", sortPriority: 70 },
+      { title: "Gamma", sortPriority: 30 },
+      { title: "Alpha", sortPriority: 50 },
+    ]);
+    await wrapper.find("[data-test='sort-reset']").trigger("click");
+
+    await clickField(wrapper, "Titel");
+
+    expect(listed(wrapper)).toEqual(["Alpha", "Beta", "Gamma"]);
+  });
+
+  it("keeps a direction the user turned when another field is picked", async () => {
+    const wrapper = mountPreselected([
+      { title: "Beta", sortPriority: 70, timeCreated: 2 },
+      { title: "Gamma", sortPriority: 30, timeCreated: 1 },
+      { title: "Alpha", sortPriority: 50, timeCreated: 3 },
+    ]);
+    await clickField(wrapper, "Titel");
+    await clickField(wrapper, "Titel");
+
+    await clickField(wrapper, "Erstellt");
+
+    expect(listed(wrapper)).toEqual(["Alpha", "Beta", "Gamma"]);
   });
 });
 

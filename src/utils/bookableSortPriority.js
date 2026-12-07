@@ -3,7 +3,7 @@
  * the Admin UI use it (ECCdigital/tickets#1430). A bookable without the
  * field counts as the default.
  */
-export const DEFAULT_SORT_PRIORITY = 50;
+import { DEFAULT_SORT_PRIORITY } from "@/entities/bookable";
 
 /**
  * The badge of a card: none at the default or without a value, else the
