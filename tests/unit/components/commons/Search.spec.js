@@ -94,11 +94,12 @@ describe("Search — sorting in the row beneath the band", () => {
  * The bookable lists open sorted by Priorität, higher first
  * (ECCdigital/tickets#1430): the page preselects the field and hands the
  * items newest first, so a tie keeps that order. A bookable without a
- * value counts as the option's fallback, 50.
+ * value counts as the option's fallback, 50. The option is `reverse`:
+ * importance rises towards the top, so ascending lists the highest first.
  */
 describe("Search — a sorting the page preselects", () => {
   const PRIORITY_OPTIONS = [
-    { text: "Priorität", value: "sortPriority", fallback: 50 },
+    { text: "Priorität", value: "sortPriority", fallback: 50, reverse: true },
     { text: "Titel", value: "title" },
     { text: "Erstellt", value: "timeCreated" },
   ];
@@ -108,7 +109,7 @@ describe("Search — a sorting the page preselects", () => {
       items,
       sortOptions: PRIORITY_OPTIONS,
       defaultSortBy: "sortPriority",
-      defaultSortDir: "desc",
+      defaultSortDir: "asc",
     });
   }
 
@@ -138,7 +139,24 @@ describe("Search — a sorting the page preselects", () => {
 
     const active = wrapper.find(".scb-toolbar-row__field--active");
     expect(active.text()).toBe("Priorität");
-    expect(active.find(".mdi-arrow-down").exists()).toBe(true);
+    expect(active.find(".mdi-arrow-up").exists()).toBe(true);
+    expect(active.attributes("aria-label")).toBe("Priorität, aufsteigend");
+  });
+
+  it("lists the lowest priority first once the field is turned", async () => {
+    const wrapper = mountPreselected([
+      { title: "70", sortPriority: 70 },
+      { title: "50a", sortPriority: 50 },
+      { title: "30", sortPriority: 30 },
+      { title: "50b", sortPriority: 50 },
+    ]);
+
+    await clickField(wrapper, "Priorität");
+
+    expect(listed(wrapper)).toEqual(["30", "50a", "50b", "70"]);
+    expect(
+      wrapper.find(".scb-toolbar-row__field--active .mdi-arrow-down").exists()
+    ).toBe(true);
   });
 
   it("sorts ascending by another field once it is picked", async () => {

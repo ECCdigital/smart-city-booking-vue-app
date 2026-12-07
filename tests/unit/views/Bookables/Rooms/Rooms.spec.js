@@ -132,7 +132,7 @@ describe("Rooms", () => {
 
 /**
  * The list opens as an embedding without `ids` orders it
- * (ECCdigital/tickets#1430): Priorität preselected, higher first, and the
+ * (ECCdigital/tickets#1430): Priorität preselected, highest first, and the
  * items handed to the search newest first, so a tie keeps that order.
  */
 describe("Rooms - sorted by priority", () => {
@@ -145,16 +145,23 @@ describe("Rooms - sorted by priority", () => {
     return mountRooms();
   }
 
-  it("preselects Priorität, higher first, beside the other fields", async () => {
+  it("preselects Priorität ascending, highest first, beside the other fields", async () => {
     const wrapper = await mountWith([]);
 
     expect(search(wrapper).props("defaultSortBy")).toBe("sortPriority");
-    expect(search(wrapper).props("defaultSortDir")).toBe("desc");
+    expect(search(wrapper).props("defaultSortDir")).toBe("asc");
     expect(
       search(wrapper)
         .props("sortOptions")
         .map((o) => o.text)
     ).toEqual(["Priorität", "Titel", "Erstellt", "Öffentlich", "Buchbar"]);
+    // Only Priorität reads its direction the other way round.
+    expect(
+      search(wrapper)
+        .props("sortOptions")
+        .filter((o) => o.reverse)
+        .map((o) => o.text)
+    ).toEqual(["Priorität"]);
   });
 
   it("hands the rooms to the search newest first", async () => {

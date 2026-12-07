@@ -28,7 +28,7 @@
           :sortable="true"
           :sort-options="sortOptions"
           default-sort-by="sortPriority"
-          default-sort-dir="desc"
+          default-sort-dir="asc"
         ></Search>
       </v-col>
     </v-row>

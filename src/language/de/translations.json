@@ -1062,6 +1062,11 @@
       "bookingNotes": {
         "title": "Buchungshinweise",
         "hint": "Kurze Hinweise im Checkout und in der Bestätigungsmail."
+      },
+      "sortPriority": {
+        "title": "Sortierpriorität",
+        "hint": "Wo das Objekt in den Listen und in Einbettungen steht.",
+        "summary": "{value} (Standard: 50)"
       }
     },
     "publication": {

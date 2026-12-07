@@ -53,8 +53,11 @@ export default {
     fieldFilters: { type: Array, default: () => [] },
     sortable: { type: Boolean, default: false },
     /**
-     * The fields to sort by, `[{ text, value, fallback }]`; `fallback` is
-     * the value of an item without the field, which else sorts as empty.
+     * The fields to sort by, `[{ text, value, fallback, reverse }]`;
+     * `fallback` is the value of an item without the field, which else
+     * sorts as empty. `reverse` reads the direction the other way round,
+     * for a field whose rank rises towards the top: ascending lists the
+     * highest first.
      */
     sortOptions: {
       type: Array,
@@ -195,8 +198,10 @@ export default {
         });
 
       if (this.sortable && this.sortBy) {
-        const { fallback } =
+        const { fallback, reverse } =
           this.sortOptions.find((option) => option.value === this.sortBy) || {};
+        const turned = this.sortDir === "asc" ? "desc" : "asc";
+        const dir = reverse ? turned : this.sortDir;
         const sortValue = (item) =>
           this.getNestedValue(item, this.sortBy) ?? fallback;
         // Array#sort is stable: a tie keeps the order the page handed in.
@@ -205,15 +210,15 @@ export default {
           const valB = sortValue(b);
 
           if (typeof valA === "string" && typeof valB === "string") {
-            return this.sortDir === "asc"
+            return dir === "asc"
               ? valA.localeCompare(valB)
               : valB.localeCompare(valA);
           }
           if (typeof valA === "number" && typeof valB === "number") {
-            return this.sortDir === "asc" ? valA - valB : valB - valA;
+            return dir === "asc" ? valA - valB : valB - valA;
           }
           if (typeof valA === "boolean" && typeof valB === "boolean") {
-            return this.sortDir === "asc"
+            return dir === "asc"
               ? valA === valB
                 ? 0
                 : valA
@@ -238,11 +243,11 @@ export default {
               ? new Date(valB)
               : null;
           if (dateA && dateB) {
-            return this.sortDir === "asc" ? dateA - dateB : dateB - dateA;
+            return dir === "asc" ? dateA - dateB : dateB - dateA;
           }
           const strA = valA !== undefined && valA !== null ? String(valA) : "";
           const strB = valB !== undefined && valB !== null ? String(valB) : "";
-          return this.sortDir === "asc"
+          return dir === "asc"
             ? strA.localeCompare(strB)
             : strB.localeCompare(strA);
         });

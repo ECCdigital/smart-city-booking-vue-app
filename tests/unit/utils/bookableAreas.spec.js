@@ -32,6 +32,7 @@ describe("BOOKABLE_AREAS", () => {
       "uploadFields",
       "requiredFields",
       "bookingNotes",
+      "sortPriority",
     ]);
   });
 });
@@ -56,6 +57,7 @@ const USED = {
   },
   requiredFields: { requiredFields: ["address", "zipCode", "city", "phone"] },
   bookingNotes: { bookingNotes: "<p>Schlüssel beim Hausmeister</p>" },
+  sortPriority: { sortPriority: 70 },
 };
 
 describe("areaUsed", () => {
@@ -87,6 +89,12 @@ describe("areaUsed", () => {
 
   it("reads Buchungshinweise of an emptied editor as unused", () => {
     expect(areaUsed("bookingNotes", fresh({ bookingNotes: "<p></p>" }))).toBe(
+      false
+    );
+  });
+
+  it("reads a Sortierpriorität stored before the field came as unused", () => {
+    expect(areaUsed("sortPriority", fresh({ sortPriority: undefined }))).toBe(
       false
     );
   });
@@ -212,6 +220,16 @@ describe("areaSummary", () => {
     ).toEqual([plural("requiredFields.summary", 0)]);
   });
 
+  it("names the value of the Sortierpriorität", () => {
+    expect(areaSummary("sortPriority", fresh({ sortPriority: 0 }))).toEqual([
+      {
+        type: "word",
+        key: "bookable.areas.sortPriority.summary",
+        params: { value: 0 },
+      },
+    ]);
+  });
+
   it("reads the start of the Buchungshinweise as plain text", () => {
     const bookable = fresh({
       bookingNotes:
@@ -232,6 +250,13 @@ describe("areaShown", () => {
   it("asks the expert rule for an expert area", () => {
     expect(areaShown("hierarchy", onlyHierarchy)).toBe(true);
     expect(areaShown("checkoutBookables", onlyHierarchy)).toBe(false);
+  });
+
+  it("shows the Sortierpriorität by the expert rule", () => {
+    expect(
+      areaShown("sortPriority", (option) => option === "sortPriority")
+    ).toBe(true);
+    expect(areaShown("sortPriority", () => false)).toBe(false);
   });
 
   it.each(["groupBooking", "attachments", "customFields", "bookingNotes"])(
@@ -256,12 +281,12 @@ describe("shownAreas", () => {
   it("lists the areas that show, in the order of the tabs", () => {
     const keys = (shown) => shownAreas(shown).map((area) => area.key);
 
-    expect(keys(() => true)).toHaveLength(9);
+    expect(keys(() => true)).toHaveLength(10);
     expect(
       shownAreas(() => true, { customerUploadsEnabled: true }).map(
         (area) => area.key
       )
-    ).toHaveLength(10);
+    ).toHaveLength(11);
     expect(keys((option) => option === "cancellation")).toEqual([
       "groupBooking",
       "cancellation",
@@ -292,6 +317,15 @@ describe("areaAt", () => {
     expect(areaAt({ tabKey: "customFields", sectionId: null })).toBe(
       "customFields"
     );
+  });
+
+  it("tells the Sortierpriorität from the Pflichtfelder in Sonstiges", () => {
+    expect(
+      areaAt({ tabKey: "additional", sectionId: "additional-sort-priority" })
+    ).toBe("sortPriority");
+    expect(
+      areaAt({ tabKey: "additional", sectionId: "additional-required-fields" })
+    ).toBe("requiredFields");
   });
 
   it("places the settings of ParkraumService in Schließsysteme", () => {

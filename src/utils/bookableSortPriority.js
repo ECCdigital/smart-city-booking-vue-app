@@ -23,7 +23,9 @@ export function sortPriorityBadge(sortPriority) {
 
 /**
  * The sort option „Priorität“ of a bookable list; an item without the field
- * sorts as the default.
+ * sorts as the default. Importance rises towards the top, so the option
+ * reads its direction the other way round: ascending lists the highest
+ * first.
  *
  * @param {string} text - the option's label
  */
@@ -32,6 +34,7 @@ export function sortPriorityOption(text) {
     text,
     value: "sortPriority",
     fallback: DEFAULT_SORT_PRIORITY,
+    reverse: true,
   };
 }
 

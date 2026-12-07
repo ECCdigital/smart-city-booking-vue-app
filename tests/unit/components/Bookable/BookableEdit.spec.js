@@ -1562,7 +1562,7 @@ describe("BookableEdit - the overview", () => {
   });
 });
 
-// ECCdigital/tickets#1521: the Sortierpriorität, maintained in Grunddaten.
+// ECCdigital/tickets#1521: the Sortierpriorität, a card of „Sonstiges“.
 describe("BookableEdit - Sortierpriorität", () => {
   const sent = () =>
     ApiBookablesService.createOrUpdateBookable.mock.calls.at(-1)[0];
@@ -1591,7 +1591,7 @@ describe("BookableEdit - Sortierpriorität", () => {
   it("shows a moved slider as an unsaved change and saves it", async () => {
     const KEY_PAGE_UP = 33;
     const wrapper = await mountEdit(
-      { id: "b1", tab: "general" },
+      { id: "b1", tab: "additional" },
       stored({ sortPriority: 50 })
     );
     expect(unsaved(wrapper)).toBe(false);

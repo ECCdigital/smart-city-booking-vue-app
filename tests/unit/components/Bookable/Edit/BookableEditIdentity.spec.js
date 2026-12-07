@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { lastPatch, mountEditing } from "@tests/unit/support/bookableEditing";
+import { mountEditing } from "@tests/unit/support/bookableEditing";
 import { flushPromises } from "@tests/unit/support/api";
 import { chooseOption } from "@tests/unit/support/vuetify";
 import Bookable from "@/entities/bookable";
@@ -81,12 +81,7 @@ describe("BookableEditIdentity - the Grunddaten in two groups", () => {
       expect(catalog.text()).toContain(label);
     }
     expect(admin.text()).toContain("Nur für die Verwaltung");
-    for (const label of [
-      "Typ",
-      "Veranstaltung",
-      "Interne Tags",
-      "Sortierpriorität",
-    ]) {
+    for (const label of ["Typ", "Veranstaltung", "Interne Tags"]) {
       expect(admin.text()).toContain(label);
     }
   });
@@ -103,9 +98,6 @@ describe("BookableEditIdentity - the Grunddaten in two groups", () => {
       "Wird beim Anlegen festgelegt.",
       "Verknüpft das Ticket mit einer Veranstaltung",
       "Zum Filtern und Gruppieren in der Verwaltung.",
-      "0 bis 100, höher steht weiter vorn: in den Listen hier und in " +
-        "Einbettungen ohne feste Reihenfolge. Standard ist 50. Bei gleichem " +
-        "Wert steht das neueste zuerst.",
     ]) {
       expect(wrapper.text()).toContain(hint);
     }
@@ -311,123 +303,17 @@ describe("BookableEditIdentity - Merkmale and Interne Tags", () => {
 });
 
 describe("BookableEditIdentity - Sortierpriorität", () => {
-  // „End“ and „Home“ put a slider at its ends, „Page Up“ moves it by 10:
-  // jsdom lays out no track for the mouse, the keyboard works.
-  const KEY_PAGE_UP = 33;
-  const slide = async (wrapper, keyCode, times = 1) => {
-    for (let i = 0; i < times; i++) {
-      await find(wrapper, "sort-priority")
-        .find(".v-slider__thumb-container")
-        .trigger("keydown", { keyCode });
-    }
-    await wrapper.vm.$nextTick();
-  };
-  const numberInput = (wrapper) =>
-    find(wrapper, "sort-priority-input").find("input");
-
   beforeEach(() => {
     ApiEventService.getEvents.mockResolvedValue({ data: [] });
     ApiTagsService.getTags.mockResolvedValue({ data: [] });
     ApiTagsService.getFlags.mockResolvedValue({ data: [] });
   });
 
-  it.each([
-    [
-      "leaves out the default 50 without expert mode",
-      { sortPriority: 50 },
-      false,
-    ],
-    ["shows a stored 70 without expert mode", { sortPriority: 70 }, true],
-    [
-      "keeps a 60 as edited without expert mode",
-      { sortPriority: 60, saved: { sortPriority: 50 } },
-      true,
-    ],
-    [
-      "shows the default 50 in expert mode",
-      { sortPriority: 50, expertMode: true },
-      true,
-    ],
-  ])("%s", (_, { expertMode = false, ...overrides }, shown) => {
-    const { wrapper } = mountBasics({ expertMode, ...overrides });
+  // It is a card of the tab „Sonstiges“ (BookableEditSortPriority.spec.js).
+  it("leaves the Sortierpriorität to the tab „Sonstiges“", () => {
+    const { wrapper } = mountBasics({ sortPriority: 70, expertMode: true });
 
-    expect(find(wrapper, "sort-priority").exists()).toBe(shown);
-  });
-
-  it("runs the slider from „unten“ to „oben“ and the number from 0 to 100", () => {
-    const { wrapper } = mountBasics({ sortPriority: 70 });
-
-    const field = find(wrapper, "sort-priority");
-    expect(field.text()).toContain("unten");
-    expect(field.text()).toContain("oben");
-    expect(numberInput(wrapper).element.value).toBe("70");
-    expect(numberInput(wrapper).attributes()).toMatchObject({
-      min: "0",
-      max: "100",
-    });
-  });
-
-  it("hands on only the Sortierpriorität when the slider moves", async () => {
-    const { wrapper, patches, bookable, stored } = mountBasics({
-      sortPriority: 50,
-    });
-
-    await slide(wrapper, KEY_PAGE_UP, 3);
-
-    expect(patches.length).toBeGreaterThan(0);
-    for (const patch of patches) {
-      expect(Object.keys(patch)).toEqual(["sortPriority"]);
-    }
-    expect(lastPatch(patches)).toEqual({ sortPriority: 80 });
-    expect(numberInput(wrapper).element.value).toBe("80");
-    expect(bookable).toEqual(stored);
-  });
-
-  it("hands on a typed number", async () => {
-    const { wrapper, patches } = mountBasics({ sortPriority: 50 });
-
-    await numberInput(wrapper).setValue("75");
-
-    expect(lastPatch(patches)).toEqual({ sortPriority: 75 });
-  });
-
-  it("keeps a typed number within 0 to 100", async () => {
-    const { wrapper, patches } = mountBasics({ sortPriority: 50 });
-
-    await numberInput(wrapper).setValue("150");
-    expect(lastPatch(patches)).toEqual({ sortPriority: 100 });
-
-    await numberInput(wrapper).setValue("-5");
-    expect(lastPatch(patches)).toEqual({ sortPriority: 0 });
-  });
-
-  it("hands on nothing while the number is emptied", async () => {
-    const { wrapper, patches } = mountBasics({ sortPriority: 70 });
-
-    await numberInput(wrapper).setValue("");
-
-    expect(patches).toEqual([]);
-  });
-
-  it("goes back to 50 with „Standard“", async () => {
-    const { wrapper, patches } = mountBasics({ sortPriority: 80 });
-
-    const reset = find(wrapper, "sort-priority-default");
-    expect(reset.text()).toBe("Standard");
-    await reset.trigger("click");
-
-    expect(patches).toEqual([{ sortPriority: 50 }]);
-    expect(numberInput(wrapper).element.value).toBe("50");
-  });
-
-  it("shows no message of its own and no place in the list", async () => {
-    const { wrapper } = mountBasics({ sortPriority: 50 });
-
-    await numberInput(wrapper).setValue("150");
-
-    const field = find(wrapper, "sort-priority");
-    expect(field.find(".v-messages__message").exists()).toBe(false);
-    expect(field.text()).not.toContain("Platz");
+    expect(find(wrapper, "sort-priority").exists()).toBe(false);
   });
 });
 
