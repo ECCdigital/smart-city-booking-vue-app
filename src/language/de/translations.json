@@ -507,6 +507,13 @@
       "tags": "Interne Tags",
       "tags-hint": "Zum Filtern und Gruppieren in der Verwaltung. Buchende sehen sie nicht."
     },
+    "sortPriority": {
+      "label": "Sortierpriorität",
+      "low": "unten",
+      "high": "oben",
+      "default": "Standard",
+      "hint": "0 bis 100, höher steht weiter vorn: in den Listen hier und in Einbettungen ohne feste Reihenfolge. Standard ist 50. Bei gleichem Wert steht das neueste zuerst."
+    },
     "availability": {
       "external-title": "Verfügbarkeit kommt von einem externen Anbieter",
       "external-text": "Ein externer Anbieter führt die Verfügbarkeit dieses Buchungsobjekts. Um sie hier selbst zu pflegen, schalten Sie die externe Steuerung aus.",
@@ -1059,6 +1066,11 @@
       "bookingNotes": {
         "title": "Buchungshinweise",
         "hint": "Kurze Hinweise im Checkout und in der Bestätigungsmail."
+      },
+      "sortPriority": {
+        "title": "Sortierpriorität",
+        "hint": "Wo das Objekt in den Listen und in Einbettungen steht.",
+        "summary": "{value} (Standard: 50)"
       }
     },
     "publication": {
@@ -1108,7 +1120,10 @@
     "list": {
       "forbidden": "Sie haben keinen Zugriff auf Buchungsobjekte.",
       "search": "Titel oder ID",
-      "search-location": "Titel, ID oder Ort"
+      "search-location": "Titel, ID oder Ort",
+      "sort-priority": "Priorität",
+      "sort-priority-up": "Priorität {value}, steht vor dem Standard 50",
+      "sort-priority-down": "Priorität {value}, steht hinter dem Standard 50"
     },
     "select": {
       "forbidden": "Keine Auswahl möglich – Sie haben keinen Zugriff auf Buchungsobjekte."

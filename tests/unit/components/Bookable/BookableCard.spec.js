@@ -254,3 +254,45 @@ describe("BookableCard - text in dark mode", () => {
     expect(wrapper.findAll(".grey--text")).toHaveLength(0);
   });
 });
+
+/**
+ * The card names a sort priority off the default 50 on its image: up with
+ * the value above it, down below it (ECCdigital/tickets#1514, variant A).
+ */
+describe("BookableCard - the sort priority", () => {
+  const badge = (wrapper) => wrapper.find("[data-test='sort-priority-badge']");
+
+  it("shows ↑ 80 on the image for a priority of 80", async () => {
+    const wrapper = await mountCard({
+      externalProviders: [],
+      sortPriority: 80,
+    });
+
+    expect(badge(wrapper).text()).toBe("80");
+    expect(badge(wrapper).find(".mdi-arrow-up-bold").exists()).toBe(true);
+    expect(
+      wrapper
+        .find(".bookable-card-header [data-test='sort-priority-badge']")
+        .exists()
+    ).toBe(true);
+  });
+
+  it("shows ↓ 20 for a priority of 20", async () => {
+    const wrapper = await mountCard({
+      externalProviders: [],
+      sortPriority: 20,
+    });
+
+    expect(badge(wrapper).text()).toBe("20");
+    expect(badge(wrapper).find(".mdi-arrow-down-bold").exists()).toBe(true);
+  });
+
+  it("shows none at the default 50", async () => {
+    const wrapper = await mountCard({
+      externalProviders: [],
+      sortPriority: 50,
+    });
+
+    expect(badge(wrapper).exists()).toBe(false);
+  });
+});

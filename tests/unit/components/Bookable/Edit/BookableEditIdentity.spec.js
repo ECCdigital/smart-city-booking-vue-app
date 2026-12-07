@@ -302,6 +302,21 @@ describe("BookableEditIdentity - Merkmale and Interne Tags", () => {
   });
 });
 
+describe("BookableEditIdentity - Sortierpriorität", () => {
+  beforeEach(() => {
+    ApiEventService.getEvents.mockResolvedValue({ data: [] });
+    ApiTagsService.getTags.mockResolvedValue({ data: [] });
+    ApiTagsService.getFlags.mockResolvedValue({ data: [] });
+  });
+
+  // It is a card of the tab „Sonstiges“ (BookableEditSortPriority.spec.js).
+  it("leaves the Sortierpriorität to the tab „Sonstiges“", () => {
+    const { wrapper } = mountBasics({ sortPriority: 70, expertMode: true });
+
+    expect(find(wrapper, "sort-priority").exists()).toBe(false);
+  });
+});
+
 describe("BookableEditIdentity - Bilder", () => {
   beforeEach(() => {
     ApiEventService.getEvents.mockResolvedValue({ data: [] });
