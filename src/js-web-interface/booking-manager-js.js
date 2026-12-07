@@ -168,12 +168,28 @@ class BookingManager {
   }
 
   /**
+   * Build the URL of the bookable list for a placeholder element from its
+   * `data-type`, `data-ids` and `data-sort` attributes. `sort` is only added
+   * when `data-sort` is set; without it the backend's default order applies.
+   * @param {Element} element The placeholder element.
+   * @returns {string} The fetch URL.
+   * @private
+   */
+  _bookableListUrl(element) {
+    const type = element.getAttribute("data-type") || "";
+    const fixedBookableIds = element.getAttribute("data-ids") || "";
+    const sort = element.getAttribute("data-sort");
+    const sortParam = sort ? `&sort=${sort}` : "";
+    return `${this.url}/html/${this.tenant}/bookables?type=${type}&ids=${fixedBookableIds}${sortParam}`;
+  }
+
+  /**
    * Asynchronously fetches the list of bookables and updates the corresponding elements on the page.
    *
    * This method selects all elements with the class ".bm-bookable-list" and for each element, it fetches the corresponding bookable data from the server.
    * The fetched data is then used to update the innerHTML of the element.
    *
-   * The fetch URL is constructed using the base URL, tenant identifier, and optional type and ids attributes of the element.
+   * The fetch URL is constructed using the base URL, tenant identifier, and optional type, ids and sort attributes of the element.
    * If the fetch operation is successful, the innerHTML of the element is updated with the response text.
    * If the fetch operation fails, a warning message is logged to the console.
    *
@@ -187,9 +203,7 @@ class BookingManager {
       const elements = document.querySelectorAll(".bm-bookable-list");
 
       const fetchDataForElement = async (element) => {
-        const type = element.getAttribute("data-type") || "";
-        const fixedBookableIds = element.getAttribute("data-ids") || "";
-        const fetchUrl = `${this.url}/html/${this.tenant}/bookables?type=${type}&ids=${fixedBookableIds}`;
+        const fetchUrl = this._bookableListUrl(element);
 
         try {
           const response = await fetch(fetchUrl);
@@ -216,7 +230,7 @@ class BookingManager {
    * This method selects the element with the id "bm-bookable-list" and fetches the corresponding bookable data from the server.
    * The fetched data is then used to update the innerHTML of the element.
    *
-   * The fetch URL is constructed using the base URL, tenant identifier, and optional type and ids attributes of the element.
+   * The fetch URL is constructed using the base URL, tenant identifier, and optional type, ids and sort attributes of the element.
    * If the fetch operation is successful, the innerHTML of the element is updated with the response text.
    * If the fetch operation fails, a warning message is logged to the console.
    *
@@ -228,14 +242,9 @@ class BookingManager {
     if (document.getElementById("bm-bookable-list")) {
       console.log("Binding data to elements with id bm-bookable-list");
 
-      const type =
-        document.getElementById("bm-bookable-list").getAttribute("data-type") ||
-        "";
-      const fixedBookableIds =
-        document.getElementById("bm-bookable-list").getAttribute("data-ids") ||
-        "";
-
-      const fetchUrl = `${this.url}/html/${this.tenant}/bookables?type=${type}&ids=${fixedBookableIds}`;
+      const fetchUrl = this._bookableListUrl(
+        document.getElementById("bm-bookable-list")
+      );
       fetch(fetchUrl)
         .then(function (response) {
           return response.text();
