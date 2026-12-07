@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { flushPromises } from "@tests/unit/support/api";
+import { flushPromises, forbiddenError } from "@tests/unit/support/api";
 import {
   resetViewportWidth,
   setViewportWidth,
@@ -1608,5 +1608,61 @@ describe("BookableEdit - Sortierpriorität", () => {
     await flushPromises();
     expect(sent().sortPriority).toBe(80);
     expect(unsaved(wrapper)).toBe(false);
+  });
+});
+
+describe("BookableEdit - a Pflicht-Zusatz that is gone", () => {
+  const ORPHAN = { bookableId: "gone", mandatory: true };
+  const OTHER = { id: "c", tenantId: "t1", title: "Bestuhlung" };
+
+  afterEach(() => {
+    ApiBookablesService.getBookables.mockResolvedValue({ data: [] });
+  });
+
+  const mountWith = async (checkoutBookableIds) => {
+    ApiBookablesService.getBookables.mockResolvedValue({ data: [OTHER] });
+    return mountEdit({ id: "b1" }, stored({ checkoutBookableIds }));
+  };
+
+  it("says in the status band that the bookable cannot be booked", async () => {
+    const wrapper = await mountWith([ORPHAN]);
+
+    expect(find(wrapper, "publication-missing-checkout-bookable").text()).toBe(
+      "Das Buchungsobjekt ist nicht buchbar, weil ein Pflicht-Zusatz unter „Zusatzobjekte“ nicht mehr erreichbar ist."
+    );
+  });
+
+  it("marks „Abhängigkeiten“ in the navigation", async () => {
+    const wrapper = await mountWith([ORPHAN]);
+
+    const mark = find(wrapper, "nav-issue-relatedBookables");
+    expect(mark.exists()).toBe(true);
+    expect(mark.text()).toContain("In diesem Bereich ist etwas zu beheben.");
+    expect(wrapper.findAll("[data-test^='nav-issue-']")).toHaveLength(1);
+  });
+
+  it("names nothing for an optional one or a Pflicht-Zusatz that exists", async () => {
+    const wrapper = await mountWith([
+      { bookableId: "gone", mandatory: false },
+      { bookableId: "c", mandatory: true },
+    ]);
+
+    expect(
+      find(wrapper, "publication-missing-checkout-bookable").exists()
+    ).toBe(false);
+    expect(find(wrapper, "nav-issue-relatedBookables").exists()).toBe(false);
+  });
+
+  it("names nothing while the bookables are denied", async () => {
+    ApiBookablesService.getBookables.mockRejectedValue(forbiddenError());
+    const wrapper = await mountEdit(
+      { id: "b1" },
+      stored({ checkoutBookableIds: [ORPHAN] })
+    );
+
+    expect(
+      find(wrapper, "publication-missing-checkout-bookable").exists()
+    ).toBe(false);
+    expect(find(wrapper, "nav-issue-relatedBookables").exists()).toBe(false);
   });
 });

@@ -732,7 +732,8 @@
       },
       "nav": {
         "tabs": "Bereiche des Buchungsobjekts",
-        "sections": "Unterbereiche"
+        "sections": "Unterbereiche",
+        "issue": "In diesem Bereich ist etwas zu beheben."
       },
       "expertMode": {
         "label": "Experten-Modus",
@@ -777,7 +778,10 @@
         "down": "Nach unten verschieben",
         "empty": "Es sind keine Einträge vorhanden.",
         "add-placeholder": "Ein weiteres Buchungsobjekt hinzufügen",
-        "mandatory": "verpflichtend"
+        "mandatory": "verpflichtend",
+        "missing": "Buchungsobjekt nicht vorhanden",
+        "missing-id": "ID: {id}",
+        "missing-mandatory": "Dieses Buchungsobjekt ist nicht buchbar, bis Sie den Eintrag entfernen."
       },
       "customFields": {
         "values-hint": "Werte eintragen, die im Katalog oder intern angezeigt werden.",
@@ -1093,7 +1097,8 @@
         "pending": "Ihr Mandant wartet auf die Freigabe durch den Betreiber: Bis dahin wird das Buchungsobjekt nicht öffentlich angezeigt und ist nicht buchbar.",
         "unsubmitted": "Ohne Freigabe durch den Betreiber ist das Buchungsobjekt nicht per Direktlink buchbar. Zur Prüfung eingereicht wird es beim Speichern nur mit „Öffentlich anzeigen“.",
         "rejected": "Der Betreiber hat das Angebot abgelehnt: Das Buchungsobjekt wird nicht öffentlich angezeigt und ist nicht buchbar.",
-        "declined": "Der Mandant ist abgewiesen: Das Buchungsobjekt wird nicht öffentlich angezeigt und ist nicht buchbar."
+        "declined": "Der Mandant ist abgewiesen: Das Buchungsobjekt wird nicht öffentlich angezeigt und ist nicht buchbar.",
+        "missing-checkout-bookable": "Das Buchungsobjekt ist nicht buchbar, weil ein Pflicht-Zusatz unter „Zusatzobjekte“ nicht mehr erreichbar ist."
       }
     },
     "externalPrice": {
