@@ -39,7 +39,7 @@
         md="4"
         lg="3"
         xl="2"
-        v-for="resource in displayedResources.slice().reverse()"
+        v-for="resource in displayedResources"
         :key="resource.id"
         class="mx-xs-auto d-flex flex-column"
         height="100%"
