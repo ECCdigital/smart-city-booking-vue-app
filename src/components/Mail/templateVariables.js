@@ -709,11 +709,15 @@ const SAMPLE_CANCELLATION_MAIN_CONTENT =
   "  </tbody>\n" +
   "</table>";
 
-// Strukturierte Beispieldaten für die Browser-Vorschau, konsistent zum
-// Backend-Sample (src/commons/pdf-service/pdf-sample-data.js).
+// Strukturierte Beispieldaten für die Browser-Vorschau, gleich dem
+// Backend-Sample (src/commons/pdf-service/pdf-sample-data.js: buildSampleItems,
+// buildTotals): 60 Positionen, damit Seitenumbrüche sichtbar werden;
+// Beträge positiv, bei Storno und Widerruf nur negativ formatiert; die
+// Preise sind brutto, die enthaltene MwSt. ist 19/119 davon, in Cent.
+const PDF_SAMPLE_ITEM_COUNT = 60;
+
 function buildPdfSampleItems({ negative = false } = {}) {
   const format = negative ? pdfFormatNegativeCurrency : pdfFormatCurrency;
-  const sign = negative ? -1 : 1;
   const titles = [
     "Sitzungsraum Rathaus",
     "Beamer inkl. Leinwand",
@@ -722,12 +726,12 @@ function buildPdfSampleItems({ negative = false } = {}) {
     "Werkraum Volkshochschule",
     "Marktstand Wochenmarkt",
   ];
-  return titles.map((title, i) => {
-    const unitPriceEur = sign * (12.5 + (i % 5) * 7.25);
+  return Array.from({ length: PDF_SAMPLE_ITEM_COUNT }, (_, i) => {
+    const unitPriceEur = 12.5 + (i % 5) * 7.25;
     const amount = (i % 3) + 1;
     const totalPriceEur = unitPriceEur * amount;
     return {
-      title: `${title} – Position ${i + 1}`,
+      title: `${titles[i % titles.length]} – Position ${i + 1}`,
       amount,
       unitPriceEur,
       totalPriceEur,
@@ -740,8 +744,8 @@ function buildPdfSampleItems({ negative = false } = {}) {
 function buildPdfSampleTotals(items, { negative = false } = {}) {
   const format = negative ? pdfFormatNegativeCurrency : pdfFormatCurrency;
   const bruttoEur = items.reduce((sum, item) => sum + item.totalPriceEur, 0);
-  const nettoEur = bruttoEur / 1.19;
-  const vatEur = bruttoEur - nettoEur;
+  const vatEur = Math.round(((bruttoEur * 19) / 119) * 100) / 100;
+  const nettoEur = bruttoEur - vatEur;
   return {
     nettoEur,
     vatEur,

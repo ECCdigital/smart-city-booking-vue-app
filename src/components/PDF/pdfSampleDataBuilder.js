@@ -7,6 +7,10 @@ import {
   PDF_BOOKING_LAYOUTS,
   DEFAULT_PDF_BOOKING_LAYOUT,
 } from "@/components/PDF/pdfBookingLayoutConstants.js";
+import {
+  buildCancellationSeriesSample,
+  buildWithdrawalSettlementSample,
+} from "@/components/PDF/pdfCancellationSampleData.js";
 
 function resolveLayout(layout) {
   return PDF_BOOKING_LAYOUTS.includes(layout)
@@ -14,8 +18,58 @@ function resolveLayout(layout) {
     : DEFAULT_PDF_BOOKING_LAYOUT;
 }
 
-function renderPartial(Handlebars, data) {
-  return Handlebars.compile("{{> pdfBookingItemsTable }}")(data);
+function renderPartial(Handlebars, data, name = "pdfBookingItemsTable") {
+  return Handlebars.compile(`{{> ${name} }}`)(data);
+}
+
+/**
+ * The cancellation preview is a series cancelled as a whole, as the
+ * backend's PDF preview shows it: the settlement table headed by the group,
+ * one row of the share kept per tier, and the calculation per date. Address,
+ * place and bank details come from the shared sample.
+ */
+function buildCancellationPreview(base, Handlebars, tableMeta) {
+  const series = buildCancellationSeriesSample();
+  return {
+    ...series,
+    invoiceAddress: base.invoiceAddress,
+    location: base.location,
+    customerBankDetails: base.customerBankDetails,
+    mainContent: renderPartial(
+      Handlebars,
+      {
+        settlement: series.settlement,
+        group: series.group,
+        tableMeta,
+        showGroupHeader: tableMeta.showBookingId || tableMeta.showBookingPeriod,
+      },
+      "pdfCancellationSettlementTable"
+    ),
+  };
+}
+
+/**
+ * The withdrawal preview settles the sample booking in the cancellation
+ * receipt's table, headed by the booking, as the backend's PDF preview does.
+ */
+function buildWithdrawalPreview(base, Handlebars, tableMeta) {
+  const booking = enrichBooking(base.booking, base.items);
+  const settlement = buildWithdrawalSettlementSample({
+    bruttoEur: base.totals.bruttoEur,
+    vatEur: base.totals.vatEur,
+    alreadyPaid: base.alreadyPaid,
+  });
+  return {
+    ...base,
+    booking,
+    bookings: enrichBookings(base.bookings),
+    settlement,
+    mainContent: renderPartial(
+      Handlebars,
+      { settlement, booking, tableMeta },
+      "pdfCancellationSettlementTable"
+    ),
+  };
 }
 
 function buildSummaryItems(items = []) {
@@ -55,15 +109,22 @@ export function buildPdfPreviewSampleData(
     return base || {};
   }
 
+  const tableMeta = resolveBookingTableMeta(
+    pdfBookingTableMeta ? { pdfBookingTableMeta } : null
+  );
+  if (templateType === "cancellation") {
+    return buildCancellationPreview(base, Handlebars, tableMeta);
+  }
+  if (templateType === "withdrawal") {
+    return buildWithdrawalPreview(base, Handlebars, tableMeta);
+  }
+
   const resolvedLayout = resolveLayout(layout);
   const includePayment = templateType === "receipt";
   const booking = enrichBooking(base.booking, base.items, {
     includePayment,
   });
   const bookings = enrichBookings(base.bookings);
-  const tableMeta = resolveBookingTableMeta(
-    pdfBookingTableMeta ? { pdfBookingTableMeta } : null
-  );
 
   const tablePayload = {
     layout: resolvedLayout,
