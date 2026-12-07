@@ -2,6 +2,7 @@ import { priceModeOf } from "@/utils/bookableFlow";
 import { bookingModeOf } from "@/utils/bookableBookingMode";
 import { IFBS_PROVIDER } from "@/utils/bookableExternalProviders";
 import { hasBufferConfig } from "@/utils/bookingLeadTime";
+import { DEFAULT_SORT_PRIORITY } from "@/entities/bookable";
 
 const SESSION_STORAGE_KEY = "bookableEditExpertMode";
 
@@ -104,6 +105,9 @@ const USED = {
       )),
   customFieldDefinitions: (bookable) =>
     nonEmpty(bookable.customFieldDefinitions),
+  // Missing is the default: a bookable stored before the field came.
+  sortPriority: (bookable) =>
+    (bookable.sortPriority ?? DEFAULT_SORT_PRIORITY) !== DEFAULT_SORT_PRIORITY,
 };
 
 /**
