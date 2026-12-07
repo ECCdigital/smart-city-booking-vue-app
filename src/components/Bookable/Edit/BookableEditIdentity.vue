@@ -171,6 +171,17 @@
           @change="patch({ tags: $event })"
         />
       </div>
+
+      <div
+        v-if="sortPriorityShown"
+        class="bookable-basics__field"
+        data-field="sortPriority"
+      >
+        <BookableEditSortPriority
+          :bookable="bookable"
+          @update:bookable="$emit('update:bookable', $event)"
+        />
+      </div>
     </section>
   </div>
 </template>
@@ -180,6 +191,7 @@ import Tiptap from "@/components/Tiptap.vue";
 import MediaReferenceList from "@/components/Media/MediaReferenceList.vue";
 import LocationInput from "@/components/commons/Location/LocationInput.vue";
 import ChipCombobox from "@/components/commons/ChipCombobox.vue";
+import BookableEditSortPriority from "@/components/Bookable/Edit/BookableEditSortPriority.vue";
 import ApiEventService from "@/services/api/ApiEventService";
 import ApiTagsService from "@/services/api/ApiTagsService";
 import bookableEditing from "@/mixins/bookableEditing";
@@ -193,7 +205,8 @@ import { externalReferenceOf } from "@/utils/mediaReference";
  * frames them as a card in the tab „Allgemein“, the guided flow as its step
  * Identität. One column of fields in two groups, „Das sehen Buchende im
  * Katalog“ (title, description, Merkmale, images, location) and „Nur für die
- * Verwaltung“ (type, the event of a ticket, Interne Tags), each with its hint
+ * Verwaltung“ (type, the event of a ticket, Interne Tags, Sortierpriorität),
+ * each with its hint
  * beneath. The groups are the sections of the tab's sub-nav.
  *
  * The type is chosen only while the bookable is created (`isNew`); after
@@ -203,7 +216,13 @@ import { externalReferenceOf } from "@/utils/mediaReference";
  */
 export default {
   name: "BookableEditIdentity",
-  components: { Tiptap, MediaReferenceList, LocationInput, ChipCombobox },
+  components: {
+    Tiptap,
+    MediaReferenceList,
+    LocationInput,
+    ChipCombobox,
+    BookableEditSortPriority,
+  },
   mixins: [bookableEditing],
   props: {
     isNew: { type: Boolean, default: false },
@@ -227,6 +246,9 @@ export default {
     },
     tagsShown() {
       return this.expertOptionShown("tags");
+    },
+    sortPriorityShown() {
+      return this.expertOptionShown("sortPriority");
     },
     /**
      * The location as stored, against which the input measures „unchanged“:

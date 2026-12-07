@@ -507,6 +507,13 @@
       "tags": "Interne Tags",
       "tags-hint": "Zum Filtern und Gruppieren in der Verwaltung. Buchende sehen sie nicht."
     },
+    "sortPriority": {
+      "label": "Sortierpriorität",
+      "low": "unten",
+      "high": "oben",
+      "default": "Standard",
+      "hint": "0 bis 100, höher steht weiter vorn: in den Listen hier und in Einbettungen ohne feste Reihenfolge. Standard ist 50. Bei gleichem Wert steht das neueste zuerst."
+    },
     "availability": {
       "external-title": "Verfügbarkeit kommt von einem externen Anbieter",
       "external-text": "Ein externer Anbieter führt die Verfügbarkeit dieses Buchungsobjekts. Um sie hier selbst zu pflegen, schalten Sie die externe Steuerung aus.",

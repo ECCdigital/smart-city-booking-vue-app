@@ -1561,3 +1561,52 @@ describe("BookableEdit - the overview", () => {
     }
   });
 });
+
+// ECCdigital/tickets#1521: the Sortierpriorität, maintained in Grunddaten.
+describe("BookableEdit - Sortierpriorität", () => {
+  const sent = () =>
+    ApiBookablesService.createOrUpdateBookable.mock.calls.at(-1)[0];
+
+  beforeEach(() => {
+    ApiBookablesService.createOrUpdateBookable.mockReset();
+    ApiBookablesService.createOrUpdateBookable.mockImplementation(
+      async (bookable) => ({ data: bookable })
+    );
+  });
+
+  it("gives a new bookable 50 without an unsaved change", async () => {
+    ApiBookablesService.getBookableTemplate.mockResolvedValue({
+      data: { tenantId: "t1", title: "Saal" },
+    });
+    const wrapper = await mountBookableEdit({ query: {} });
+
+    expect(unsaved(wrapper)).toBe(false);
+    await find(wrapper, `flow-dot-${lastStep}`).trigger("click");
+    await find(wrapper, "flow-save").trigger("click");
+    await flushPromises();
+
+    expect(sent().sortPriority).toBe(50);
+  });
+
+  it("shows a moved slider as an unsaved change and saves it", async () => {
+    const KEY_PAGE_UP = 33;
+    const wrapper = await mountEdit(
+      { id: "b1", tab: "general" },
+      stored({ sortPriority: 50 })
+    );
+    expect(unsaved(wrapper)).toBe(false);
+
+    const thumb = find(wrapper, "sort-priority").find(
+      ".v-slider__thumb-container"
+    );
+    for (let i = 0; i < 3; i++) {
+      await thumb.trigger("keydown", { keyCode: KEY_PAGE_UP });
+    }
+    expect(unsaved(wrapper)).toBe(true);
+
+    await find(wrapper, "save").trigger("click");
+    await flushPromises();
+    expect(sent().sortPriority).toBe(80);
+    expect(unsaved(wrapper)).toBe(false);
+  });
+});
