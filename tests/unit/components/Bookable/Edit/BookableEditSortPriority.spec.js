@@ -120,4 +120,21 @@ describe("BookableEditSortPriority (Sortierpriorität)", () => {
     expect(field.find(".v-messages__message").exists()).toBe(false);
     expect(field.text()).not.toContain("Platz");
   });
+
+  it("names the slider for a screen reader as the number field", () => {
+    const { wrapper } = mountField({ sortPriority: 70 });
+
+    const slider = find(wrapper, "sort-priority").find("[role='slider']");
+    expect(slider.attributes("aria-label")).toBe("Sortierpriorität");
+  });
+
+  it("shows the kept value again when the number leaves the field outside 0 to 100", async () => {
+    const { wrapper, patches } = mountField({ sortPriority: 100 });
+
+    await numberInput(wrapper).setValue("150");
+    await numberInput(wrapper).trigger("blur");
+
+    expect(patches).toEqual([]);
+    expect(numberInput(wrapper).element.value).toBe("100");
+  });
 });

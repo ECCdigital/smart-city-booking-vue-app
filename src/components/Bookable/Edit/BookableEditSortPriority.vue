@@ -18,7 +18,8 @@ export default {
   name: "BookableEditSortPriority",
   mixins: [bookableEditing],
   data() {
-    return { min: MIN, max: MAX };
+    // A new key draws the number anew, so it shows the kept value again.
+    return { min: MIN, max: MAX, numberKey: 0 };
   },
   computed: {
     // A bookable stored before the field came has none: that is the default.
@@ -57,6 +58,7 @@ export default {
         :max="max"
         step="1"
         hide-details
+        :aria-label="$t('bookable.sortPriority.label')"
         class="sort-priority__slider"
         @input="setValue"
       >
@@ -72,6 +74,7 @@ export default {
         </template>
       </v-slider>
       <v-text-field
+        :key="numberKey"
         :value="value"
         :aria-label="$t('bookable.sortPriority.label')"
         type="number"
@@ -84,6 +87,7 @@ export default {
         class="sort-priority__number"
         data-test="sort-priority-input"
         @input="setValue"
+        @blur="numberKey++"
       />
       <v-btn
         text

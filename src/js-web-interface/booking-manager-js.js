@@ -179,7 +179,7 @@ class BookingManager {
     const type = element.getAttribute("data-type") || "";
     const fixedBookableIds = element.getAttribute("data-ids") || "";
     const sort = element.getAttribute("data-sort");
-    const sortParam = sort ? `&sort=${sort}` : "";
+    const sortParam = sort ? `&sort=${encodeURIComponent(sort)}` : "";
     return `${this.url}/html/${this.tenant}/bookables?type=${type}&ids=${fixedBookableIds}${sortParam}`;
   }
 

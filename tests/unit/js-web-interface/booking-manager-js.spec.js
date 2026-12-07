@@ -93,4 +93,15 @@ describe("BookingManager bookable list", () => {
     expect(url.pathname).toBe("/html/my-tenant/bookables");
     expect(url.searchParams.get("sort")).toBe("newest");
   });
+
+  it("passes data-sort on whole, even with characters of a URL", async () => {
+    const fetch = stubFetch();
+    placeholder({ class: "bm-bookable-list", "data-sort": "title#draft&x=1" });
+
+    await bm.fetchBookableList();
+
+    const url = fetchedUrl(fetch);
+    expect(url.searchParams.get("sort")).toBe("title#draft&x=1");
+    expect(url.searchParams.get("x")).toBeNull();
+  });
 });
