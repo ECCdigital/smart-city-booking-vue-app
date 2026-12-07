@@ -50,6 +50,10 @@ export default {
      */
     fieldFilters: { type: Array, default: () => [] },
     sortable: { type: Boolean, default: false },
+    /**
+     * The fields to sort by, `[{ text, value, fallback }]`; `fallback` is
+     * the value of an item without the field (the sort priority's 50).
+     */
     sortOptions: {
       type: Array,
       default: () => [
@@ -58,6 +62,12 @@ export default {
         { text: "Aktualisiert am", value: "timeUpdated" },
       ],
     },
+    /**
+     * The field the list opens sorted by, and its direction; none, the
+     * items' own order. The cross goes back to that order.
+     */
+    defaultSortBy: { type: String, default: null },
+    defaultSortDir: { type: String, default: "asc" },
   },
   data() {
     return {
@@ -68,8 +78,8 @@ export default {
       ),
       fuse: null,
       searchResults: [],
-      sortBy: null,
-      sortDir: "asc",
+      sortBy: this.defaultSortBy,
+      sortDir: this.defaultSortDir,
     };
   },
   computed: {
@@ -168,9 +178,14 @@ export default {
         });
 
       if (this.sortable && this.sortBy) {
+        const { fallback } =
+          this.sortOptions.find((option) => option.value === this.sortBy) || {};
+        const sortValue = (item) =>
+          this.getNestedValue(item, this.sortBy) ?? fallback;
+        // Array#sort is stable: a tie keeps the order the page handed in.
         result.sort((a, b) => {
-          const valA = this.getNestedValue(a, this.sortBy);
-          const valB = this.getNestedValue(b, this.sortBy);
+          const valA = sortValue(a);
+          const valB = sortValue(b);
 
           if (typeof valA === "string" && typeof valB === "string") {
             return this.sortDir === "asc"

@@ -26,12 +26,9 @@
           filter-key="tags"
           :filter-options="api.tags"
           :sortable="true"
-          :sort-options="[
-            { text: 'Titel', value: 'title' },
-            { text: 'Erstellt', value: 'timeCreated' },
-            { text: 'Öffentlich', value: 'isPublic' },
-            { text: 'Buchbar', value: 'isBookable' },
-          ]"
+          :sort-options="sortOptions"
+          default-sort-by="sortPriority"
+          default-sort-dir="desc"
         ></Search>
       </v-col>
     </v-row>
@@ -89,6 +86,7 @@ import ApiTagsService from "@/services/api/ApiTagsService";
 import ToastService from "@/services/ToastService";
 import BookablePermissionService from "@/services/permissions/BookablePermissionService";
 import Search from "@/components/commons/Search.vue";
+import { newestFirst, sortPriorityOption } from "@/utils/bookableSortPriority";
 
 export default {
   components: {
@@ -107,6 +105,15 @@ export default {
       bookablesForbidden: false,
       searchResults: [],
       searchKeys: ["title", "id"],
+      // Stable arrays: one built in the template would set off the search's
+      // deep watcher on every render.
+      sortOptions: [
+        sortPriorityOption(this.$t("bookable.list.sort-priority")),
+        { text: "Titel", value: "title" },
+        { text: "Erstellt", value: "timeCreated" },
+        { text: "Öffentlich", value: "isPublic" },
+        { text: "Buchbar", value: "isBookable" },
+      ],
     };
   },
   computed: {
@@ -201,8 +208,8 @@ export default {
       this.bookablesForbidden = false;
       ApiBookablesService.getBookables()
         .then((response) => {
-          this.api.rooms = response.data.filter(
-            (resource) => resource.type === "room"
+          this.api.rooms = newestFirst(
+            response.data.filter((resource) => resource.type === "room")
           );
           this.searchResults = [...this.api.rooms];
         })

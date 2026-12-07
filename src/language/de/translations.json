@@ -1110,7 +1110,10 @@
     "list": {
       "forbidden": "Sie haben keinen Zugriff auf Buchungsobjekte.",
       "search": "Titel oder ID",
-      "search-location": "Titel, ID oder Ort"
+      "search-location": "Titel, ID oder Ort",
+      "sort-priority": "Priorität",
+      "sort-priority-up": "Priorität {value}, steht vor dem Standard 50",
+      "sort-priority-down": "Priorität {value}, steht hinter dem Standard 50"
     },
     "select": {
       "forbidden": "Keine Auswahl möglich – Sie haben keinen Zugriff auf Buchungsobjekte."
