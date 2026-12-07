@@ -14,8 +14,8 @@ function resolveLayout(layout) {
     : DEFAULT_PDF_BOOKING_LAYOUT;
 }
 
-function renderPartial(Handlebars, data) {
-  return Handlebars.compile("{{> pdfBookingItemsTable }}")(data);
+function renderPartial(Handlebars, data, partial = "pdfBookingItemsTable") {
+  return Handlebars.compile(`{{> ${partial} }}`)(data);
 }
 
 function buildSummaryItems(items = []) {
@@ -86,6 +86,12 @@ export function buildPdfPreviewSampleData(
       ...tablePayload,
       tableClass: "booking-detail",
     });
+  } else if (templateType === "cancellation" && base.settlement) {
+    result.mainContent = renderPartial(
+      Handlebars,
+      { settlement: base.settlement, booking, tableMeta },
+      "pdfCancellationSettlementTable"
+    );
   } else {
     result.mainContent = renderPartial(Handlebars, {
       ...tablePayload,

@@ -267,21 +267,6 @@ class BffAuthTransport {
     return response.data?.data ?? response.data;
   }
 
-  async confirmSso(ticket) {
-    const response = await this.client.post("auth/sso/confirm", {
-      ...this._ssoTicketParams(ticket),
-    });
-    if (!response.data?.success) {
-      const error = new Error(
-        response.data?.message || "SSO confirmation failed"
-      );
-      error.response = response;
-      throw error;
-    }
-    this.markSession();
-    return response.data.data;
-  }
-
   async registerSso(legalAcceptance, ticket) {
     const response = await this.client.post("auth/sso/register", {
       legalAcceptance,
@@ -299,14 +284,6 @@ class BffAuthTransport {
       status: response.status,
       ...(response.data?.data || {}),
     };
-  }
-
-  changeSsoUser(redirectPath, ticket) {
-    const redirect = redirectPath || spaPath("/login/sso");
-    const params = new URLSearchParams({ redirect });
-    if (ticket) params.set("ticket", ticket);
-    const url = `${getApiHttpBaseUrl()}/auth/sso/change-user?${params.toString()}`;
-    window.location.href = url;
   }
 
   async logout() {

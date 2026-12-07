@@ -9,8 +9,7 @@ import i18n from "@/language/index";
  * Values are `{ text, missing }`. A missing value carries its placeholder as
  * `text` (e.g. `‹Client-ID des Web-Clients›`), so a value built from it, such
  * as the Issuer, reads with the placeholder in it. `{ none: true }` marks a
- * field that stays empty in Keycloak; `{ switchUser: true }` the
- * Rücksprungadresse for „Benutzer wechseln“, the only one ending with `*`.
+ * field that stays empty in Keycloak.
  *
  * Settings carry the `name` Keycloak gives them, never translated, or a
  * `label` of Biletado's (`instance.edit.sso.guide.labels.<label>`). Everything
@@ -50,14 +49,14 @@ export const ADDRESS_FIELDS = Object.freeze([
 ]);
 
 /**
- * The SSO routes of the Storefront, fixed in smart-city-booking-store-front:
- * the callback after sign-in and the sign-in „Benutzer wechseln“ returns to.
- * The backend's live check knows the sign-in too; when they change, see
+ * The SSO route of the Storefront, fixed in smart-city-booking-store-front:
+ * the callback after sign-in. The Storefront signs out without Keycloak's
+ * page, so it needs no post logout redirect URI. The backend's live check
+ * knows its sign-in route; when they change, see
  * docs/agents/keycloak-realm.md.
  */
 export const STOREFRONT_SSO_PATHS = Object.freeze({
   callback: "/api/auth/sso/callback",
-  switchUser: "/api/auth/sso/login*",
 });
 
 /**
@@ -137,11 +136,6 @@ function originOf(url) {
   }
 }
 
-/** A Rücksprungadresse; every one but „Benutzer wechseln“ is exact. */
-function entry(text) {
-  return { ...known(text), switchUser: text.endsWith("*") };
-}
-
 /**
  * One Adresse of an app with its Rücksprungadressen and its Web origin, the
  * exact Adresse. An Adresse with `placeholder` has Rücksprungadressen nobody
@@ -152,22 +146,19 @@ function addressOf(app, input) {
   const redirects = input.placeholder
     ? {
         redirectUris: [placeholder("bffRedirectUri")],
-        postLogoutRedirectUris: [
-          placeholder("bffPostLogoutRedirectUri"),
-          { ...placeholder("bffSwitchUserRedirectUri"), switchUser: true },
-        ],
+        postLogoutRedirectUris: [placeholder("bffPostLogoutRedirectUri")],
       }
     : {
-        redirectUris: (input.redirectUris || []).map(entry),
-        postLogoutRedirectUris: (input.postLogoutRedirectUris || []).map(entry),
+        redirectUris: (input.redirectUris || []).map(known),
+        postLogoutRedirectUris: (input.postLogoutRedirectUris || []).map(known),
       };
   const address = { app, origin, ...redirects, webOrigins: [origin] };
+  // A field without entries stays empty in Keycloak and is not named.
   return {
     ...address,
-    fields: ADDRESS_FIELDS.map((field) => ({
-      ...field,
-      values: address[field.id],
-    })),
+    fields: ADDRESS_FIELDS.filter((field) => address[field.id].length).map(
+      (field) => ({ ...field, values: address[field.id] })
+    ),
   };
 }
 
@@ -178,18 +169,38 @@ function storefrontAddress(portalUrl) {
   return addressOf("storefront", {
     origin,
     redirectUris: [`${origin}${STOREFRONT_SSO_PATHS.callback}`],
-    postLogoutRedirectUris: [`${origin}${STOREFRONT_SSO_PATHS.switchUser}`],
+    postLogoutRedirectUris: [],
   });
 }
 
-function realmStep({ realm, issuer }) {
+/**
+ * With the instance's `kc_idp_hint` (ECCdigital/tickets#1480) the silent
+ * check names an identity provider: the realm needs one of that alias that
+ * forwards `prompt=none` (row 11 of „Realm prüfen“). Without a hint, none.
+ */
+function realmStep({ realm, issuer }, idpHint) {
   return {
     key: "realm",
     settings: [
       setting("realmName", "Realm name", realm, true),
       setting("issuer", "Issuer", issuer, true),
+      ...(idpHint
+        ? [
+            setting("idpAlias", "Alias", known(idpHint), true),
+            setting(
+              "idpPromptNoneForward",
+              "Accepts prompt=none forward from client",
+              known(ON)
+            ),
+          ]
+        : []),
     ],
-    notes: [{ id: "version", type: "info", params: { ...KEYCLOAK_VERSIONS } }],
+    notes: [
+      { id: "version", type: "info", params: { ...KEYCLOAK_VERSIONS } },
+      ...(idpHint
+        ? [{ id: "idpHint", type: "info", params: { hint: idpHint } }]
+        : []),
+    ],
   };
 }
 
@@ -385,7 +396,7 @@ export function buildRealmGuide({ keycloakApp, portalUrl, mode, admin }) {
   const roleMapping = app.roleMapping?.active ? app.roleMapping : null;
 
   const steps = [
-    realmStep(values),
+    realmStep(values, trimmed(app.kcIdpHint)),
     webClientStep(values),
     addressesStep(values, { admin, adminAddresses, storefront }),
     audienceStep(values),

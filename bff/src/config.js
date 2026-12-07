@@ -1,5 +1,15 @@
 const fs = require("fs");
 const path = require("path");
+const { log } = require("./logger");
+
+/** A setting the BFF cannot start with: one fatal line, then exit. */
+function failStart(msg) {
+  log().fatal(
+    { log_event: "bff.start", result: "failed", err_code: "config_invalid" },
+    msg
+  );
+  process.exit(1);
+}
 
 /**
  * Load KEY=VALUE lines into process.env when the key is unset.
@@ -63,14 +73,14 @@ let apiBaseUrl = stripTrailingSlash(
 );
 if (!apiBaseUrl) {
   if (isProduction) {
-    console.error(
+    failStart(
       "API_BASE_URL or VUE_APP_SERVER_BASE_URL is required in production"
     );
-    process.exit(1);
   }
   apiBaseUrl = DEFAULT_API_BASE_URL;
-  console.warn(
-    `API_BASE_URL / VUE_APP_SERVER_BASE_URL not set — using ${DEFAULT_API_BASE_URL}`
+  log().warn(
+    { log_event: "bff.config", result: "skipped" },
+    `API_BASE_URL / VUE_APP_SERVER_BASE_URL not set, using ${DEFAULT_API_BASE_URL}`
   );
 }
 
@@ -126,19 +136,29 @@ function parsePublicOrigins() {
         origins.push(origin);
       }
     } catch {
-      console.warn(`PUBLIC_ORIGIN: skipping invalid entry (${entry})`);
+      log().warn(
+        { log_event: "bff.config", result: "skipped" },
+        "PUBLIC_ORIGIN: skipping an invalid entry"
+      );
     }
   }
 
   if (origins.length === 0) {
-    console.error(
+    failStart(
       "PUBLIC_ORIGIN / PUBLIC_ORIGINS is set but no valid origins could be parsed"
     );
-    process.exit(1);
   }
 
   return origins;
 }
+
+// The Admin UI's `hidden` source maps (`js/<file>.js.map`), beside the BFF in
+// the image (see the root Dockerfile); none in a dev checkout.
+const sourceMapDir =
+  firstEnv("SOURCE_MAP_DIR") || path.join(__dirname, "..", "sourcemaps");
+
+// nginx's root with the served bundle, its placeholders replaced at start.
+const adminUiRoot = firstEnv("ADMIN_UI_ROOT") || "/app";
 
 // Browser-facing origins for OIDC redirect_uri + CSRF (comma-separated allowlist)
 const publicOrigins = parsePublicOrigins();
@@ -151,4 +171,6 @@ module.exports = {
   bffPublicPath,
   spaBasePath,
   publicOrigins,
+  sourceMapDir,
+  adminUiRoot,
 };
