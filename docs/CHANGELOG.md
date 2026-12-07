@@ -7,6 +7,10 @@ Every release `v<major>.<minor>.<patch>` is tagged on its branch `version/<major
 
 ## [Unreleased]
 
+## [4.5.0] — rc.0, 2026-12-07
+
+Needs backend 4.5.0 and Storefront 1.4.0, rolled out together; see the backend's upgrade notes `docs/migrations/v4.5-upgrade.md`.
+
 ### Changed
 
 -   The Admin UI addresses users with „Sie“ throughout ([ECCdigital/tickets#1183](https://github.com/ECCdigital/tickets/issues/1183)), as the storefront does after ECCdigital/tickets#928: the blacklist notices of the booking, the declined and pending tenant, the location input, the invitation dialog, the mail and PDF template editors, media, empty lists and hints in the settings
