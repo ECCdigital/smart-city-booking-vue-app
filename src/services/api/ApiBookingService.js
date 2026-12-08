@@ -113,6 +113,12 @@ export default {
       { refundState }
     );
   },
+  setPaymentState(id, paymentState) {
+    return ApiClient.put(
+      `api/${store.getters["tenants/currentTenantId"]}/bookings/${id}/payment-state`,
+      { paymentState }
+    );
+  },
   async getCancellationRefundPreview(id, tenantId) {
     const t = tenantId || store.getters["tenants/currentTenantId"];
     const response = await ApiClient.get(
@@ -170,9 +176,12 @@ export default {
     const t = tenantId || store.getters["tenants/currentTenantId"];
     return ApiClient.get(`api/${t}/bookings/${id}/hooks/${hookId}/release`);
   },
-  deleteBooking(id) {
+  /** `confirmed` sends the confirmation a confirmed or paid booking takes. */
+  deleteBooking(id, { confirmed = false } = {}) {
     return ApiClient.delete(
-      `api/${store.getters["tenants/currentTenantId"]}/bookings/${id}`
+      `api/${store.getters["tenants/currentTenantId"]}/bookings/${id}${
+        confirmed ? "?confirmed=true" : ""
+      }`
     );
   },
   async generateReceipt(id) {

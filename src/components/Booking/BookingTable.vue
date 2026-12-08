@@ -172,14 +172,15 @@
             {{ freeChip.label }}
           </v-chip>
           <v-chip
-            v-if="refundMarker(item)"
+            v-for="marker in settlementMarkers(item)"
+            :key="marker.label"
             small
-            :color="refundMarker(item).color"
-            :text-color="refundMarker(item).textColor"
+            :color="marker.color"
+            :text-color="marker.textColor"
             class="font-weight-medium ml-1"
           >
-            <v-icon left x-small>{{ refundMarker(item).icon }}</v-icon>
-            {{ refundMarker(item).label }}
+            <v-icon left x-small>{{ marker.icon }}</v-icon>
+            {{ marker.label }}
           </v-chip>
           <v-chip
             v-for="marker in proofMarkers(item)"
@@ -263,21 +264,16 @@
                 </v-list-item-title>
               </v-list-item>
 
-              <v-divider />
+              <template v-if="BookingPermissionService.allowDelete(item)">
+                <v-divider />
 
-              <v-list-item
-                link
-                @click="onOpenDeleteDialog(item.id)"
-                :disabled="
-                  !BookingPermissionService.allowDelete(item) ||
-                  !allowsAction(item, 'delete')
-                "
-              >
-                <v-list-item-icon>
-                  <v-icon small color="red">mdi-delete</v-icon>
-                </v-list-item-icon>
-                <v-list-item-title>Löschen</v-list-item-title>
-              </v-list-item>
+                <v-list-item link @click="onOpenDeleteDialog(item.id)">
+                  <v-list-item-icon>
+                    <v-icon small color="red">mdi-delete</v-icon>
+                  </v-list-item-icon>
+                  <v-list-item-title>Löschen</v-list-item-title>
+                </v-list-item>
+              </template>
             </v-list>
           </v-menu>
         </template>
@@ -304,7 +300,6 @@ import {
   actionColor,
   actionIcon,
   actionLabel,
-  allowsAction,
   freeMarker,
   isFree,
   displayStatus,
@@ -314,7 +309,7 @@ import {
   statusRank,
   bookingTransitionActions,
 } from "@/utils/bookingStatus";
-import { refundStateMarker, refundStateOf } from "@/utils/cancellationRefund";
+import { settlementMarkers } from "@/utils/cancellationRefund";
 import { proofStateMarker, proofStatesOf } from "@/utils/customerUploads";
 import { BOOKED_VIA } from "@/utils/bookedVia";
 import BookedViaBadge from "@/components/Booking/BookedViaBadge.vue";
@@ -393,7 +388,6 @@ export default {
     actionColor,
     actionIcon,
     actionLabel,
-    allowsAction,
     /** Guest and admin bookings carry a badge; a signed-in one is the rule. */
     isMarkedBookedVia(item) {
       return [BOOKED_VIA.GUEST, BOOKED_VIA.ADMIN].includes(item.bookedVia);
@@ -404,10 +398,8 @@ export default {
     statusIcon,
     statusLabel,
     bookingTransitionActions,
-    /** The refund state's chip beside the state (glossary „Erstattungsstand“), or none. */
-    refundMarker(booking) {
-      return refundStateMarker(refundStateOf(booking));
-    },
+    /** The chips of refund (glossary „Erstattungsstand“) and remaining payment beside the state. */
+    settlementMarkers,
     /** The proof chips beside the state, the most urgent first, or none. */
     proofMarkers(booking) {
       return proofStatesOf(booking).map(proofStateMarker);

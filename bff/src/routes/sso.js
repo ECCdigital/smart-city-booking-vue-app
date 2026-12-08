@@ -6,7 +6,8 @@ const {
   revokeKeycloakSession,
   checkUserExists,
 } = require("../keycloak");
-const { backendFetch } = require("../backend");
+const { backendFetch, sendCaughtError } = require("../backend");
+const { logAuthStep } = require("../logger");
 const {
   generateCodeVerifier,
   generateCodeChallenge,
@@ -35,13 +36,16 @@ const {
   getRequestOrigin,
   requireRequestOrigin,
   getSsoCallbackUri,
-  getSsoLoginUri,
   getRedirectUris,
   spaPath,
+  routerPath,
 } = require("../publicUrl");
 const { requireSession } = require("../session");
 
 const router = express.Router();
+
+/** The backend's code for an e-mail the identity provider did not confirm. */
+const EMAIL_NOT_VERIFIED = "EMAIL_NOT_VERIFIED";
 
 /** Same-origin relative path only (blocks open redirects / protocol-relative URLs). */
 function safeRedirect(value, fallback = spaPath("/")) {
@@ -140,8 +144,6 @@ router.get("/login", async (req, res) => {
     });
     setPkceCookies(res, { codeVerifier, state, redirect, redirectUri });
 
-    console.log("SSO login start:", { redirectUri, state: state.slice(0, 8) });
-
     const authUrl = new URL(endpoints.authorization);
     authUrl.searchParams.set("client_id", config.publicClient);
     authUrl.searchParams.set("response_type", "code");
@@ -150,14 +152,15 @@ router.get("/login", async (req, res) => {
     authUrl.searchParams.set("state", state);
     authUrl.searchParams.set("code_challenge", codeChallenge);
     authUrl.searchParams.set("code_challenge_method", "S256");
+    // Never the instance's `kc_idp_hint`: the login by click shows the
+    // sign-in page of the own realm (see /silent-check).
 
     return res.redirect(authUrl.toString());
   } catch (error) {
     if (error.statusCode === 400) {
-      console.warn("SSO login rejected:", error.message);
       return res.status(400).json({ success: false, message: error.message });
     }
-    console.error("SSO login error:", error);
+    logAuthStep("sso.login", "failed", { error });
     return res.redirect(spaPath("/login?error=sso_unavailable"));
   }
 });
@@ -189,11 +192,16 @@ router.get("/silent-check", async (req, res) => {
     authUrl.searchParams.set("code_challenge", codeChallenge);
     authUrl.searchParams.set("code_challenge_method", "S256");
     authUrl.searchParams.set("prompt", "none");
+    // Only the silent check sends the instance's hint: a session in the
+    // identity provider's realm then signs in without a click. The login by
+    // click never sends it, so it shows the sign-in page of the own realm.
+    if (config.kcIdpHint) {
+      authUrl.searchParams.set("kc_idp_hint", config.kcIdpHint);
+    }
 
     return res.redirect(authUrl.toString());
   } catch (error) {
     if (error.statusCode === 400) {
-      console.warn("SSO silent-check rejected:", error.message);
       return res.status(400).json({ success: false, message: error.message });
     }
     return res.redirect(redirect);
@@ -201,7 +209,7 @@ router.get("/silent-check", async (req, res) => {
 });
 
 router.get("/callback", async (req, res) => {
-  const { code, state, error, error_description: errorDescription } = req.query;
+  const { code, state, error } = req.query;
   const pkce = resolvePkceSession(req, state);
   clearPkceCookies(res);
 
@@ -216,16 +224,12 @@ router.get("/callback", async (req, res) => {
     ) {
       return res.redirect(redirectPath);
     }
-    console.error("Keycloak auth error:", error, errorDescription);
+    logAuthStep("sso.callback", "rejected", { reason: error });
     return res.redirect(spaPath("/login?error=sso_failed"));
   }
 
   if (!state || !pkce) {
-    console.warn("SSO invalid_state:", {
-      hasState: !!state,
-      hasPkceSession: !!pkce,
-      cookieState: getPkceCookies(req).state ? "present" : "missing",
-    });
+    logAuthStep("sso.callback", "rejected", { reason: "invalid_state" });
     if (isSilentCheck) return res.redirect(redirectPath);
     return res.redirect(spaPath("/login?error=invalid_state"));
   }
@@ -253,16 +257,19 @@ router.get("/callback", async (req, res) => {
     const kcRefreshToken = tokenResponse.refresh_token;
     const userExists = await checkUserExists(kcAccessToken);
 
-    if (isSilentCheck) {
-      if (userExists) {
-        setKeycloakSessionCookies(res, {
-          accessToken: kcAccessToken,
-          refreshToken: kcRefreshToken,
-        });
-      }
+    // An account signs in at once, by hand as in the silent check; the
+    // shared cookie `access-token` signs the Storefront in as well.
+    if (userExists) {
+      setKeycloakSessionCookies(res, {
+        accessToken: kcAccessToken,
+        refreshToken: kcRefreshToken,
+      });
       return res.redirect(redirectPath);
     }
 
+    if (isSilentCheck) return res.redirect(redirectPath);
+
+    // No account: the registration with consent takes the token from here.
     const ticket = createPendingTicket();
     savePendingSession(ticket, {
       accessToken: kcAccessToken,
@@ -276,14 +283,26 @@ router.get("/callback", async (req, res) => {
       redirect: redirectPath,
     });
 
-    const flow = userExists ? "confirm" : "register";
     return res.redirect(
-      spaPath(`/login/sso?flow=${flow}&ticket=${encodeURIComponent(ticket)}`)
+      spaPath(`/login/sso?flow=register&ticket=${encodeURIComponent(ticket)}`)
     );
   } catch (err) {
-    console.error("SSO callback error:", err);
+    // An account has the token's e-mail, which the identity provider did
+    // not confirm: the login asks to confirm it first (tickets#1479).
+    const unverified = err.code === EMAIL_NOT_VERIFIED;
+    if (unverified) {
+      logAuthStep("sso.callback", "rejected", { reason: "email_not_verified" });
+    } else {
+      logAuthStep("sso.callback", "failed", { error: err });
+    }
     if (isSilentCheck) return res.redirect(redirectPath);
-    return res.redirect(spaPath("/login?error=sso_failed"));
+    // The login keeps the return target in `next`, so a retry leads back.
+    const query = new URLSearchParams({
+      error: unverified ? "email_not_verified" : "sso_failed",
+    });
+    const next = routerPath(redirectPath);
+    if (next && next !== "/") query.set("next", next);
+    return res.redirect(spaPath(`/login?${query}`));
   }
 });
 
@@ -310,53 +329,6 @@ router.get("/pending-user", (req, res) => {
       username: decoded?.preferred_username || "",
     },
   });
-});
-
-router.post("/confirm", async (req, res) => {
-  const pending = consumePending(req);
-  if (!pending?.accessToken) {
-    return res.status(400).json({
-      success: false,
-      message: "No pending SSO session. Please start the login again.",
-    });
-  }
-
-  try {
-    const { ok, data, status } = await backendFetch("/auth/sso/signin", {
-      method: "POST",
-      body: { token: pending.accessToken },
-    });
-
-    clearPendingSsoCookies(res);
-
-    if (!ok) {
-      return res.status(status || 500).json({
-        success: false,
-        message: data?.message || "SSO confirmation failed",
-      });
-    }
-
-    setKeycloakSessionCookies(res, {
-      accessToken: pending.accessToken,
-      refreshToken: pending.refreshToken,
-    });
-
-    return res.json({
-      success: true,
-      data: {
-        user: data.user,
-        permissions: data.permissions,
-        redirect: pending.redirect,
-      },
-    });
-  } catch (error) {
-    clearPendingSsoCookies(res);
-    console.error("SSO confirm error:", error);
-    return res.status(500).json({
-      success: false,
-      message: "SSO confirmation failed",
-    });
-  }
 });
 
 router.post("/register", async (req, res) => {
@@ -387,6 +359,9 @@ router.post("/register", async (req, res) => {
         message: signup.data?.message || "SSO registration failed",
         ...(signup.data?.error ? { error: signup.data.error } : {}),
         ...(signup.data?.params ? { params: signup.data.params } : {}),
+        // E.g. `EMAIL_NOT_VERIFIED`: the login then asks to confirm the
+        // e-mail first, and no account is created.
+        ...(signup.data?.code ? { code: signup.data.code } : {}),
       });
     }
 
@@ -417,11 +392,7 @@ router.post("/register", async (req, res) => {
       },
     });
   } catch (error) {
-    console.error("SSO register error:", error);
-    return res.status(500).json({
-      success: false,
-      message: "SSO registration failed",
-    });
+    return sendCaughtError(res, error, "SSO registration failed");
   }
 });
 
@@ -437,7 +408,7 @@ router.post("/logout", async (req, res) => {
         refreshToken,
       });
     } catch (err) {
-      console.error("Keycloak logout error:", err);
+      logAuthStep("sso.logout", "failed", { error: err });
     }
   }
 
@@ -456,41 +427,6 @@ router.get("/addresses", requireSession, (req, res) => {
     allowlist: allowlistActive ? "active" : "empty",
     addresses: origins.map(getRedirectUris),
   });
-});
-
-router.get("/change-user", async (req, res) => {
-  try {
-    const config = await getKeycloakConfig();
-    const endpoints = getKeycloakEndpoints(config.serverUrl, config.realm);
-    const redirect = safeRedirect(req.query.redirect, spaPath("/"));
-    const pending = consumePending(req);
-
-    clearPendingSsoCookies(res);
-
-    if (pending?.refreshToken) {
-      try {
-        await revokeKeycloakSession({
-          endpoints,
-          clientId: config.publicClient,
-          refreshToken: pending.refreshToken,
-        });
-      } catch (err) {
-        console.error("Keycloak change-user revoke error:", err);
-      }
-    }
-
-    const ssoLoginUrl = `${getSsoLoginUri(
-      requireRequestOrigin(req)
-    )}?redirect=${encodeURIComponent(redirect)}`;
-    const logoutUrl = new URL(endpoints.logout);
-    logoutUrl.searchParams.set("client_id", config.publicClient);
-    logoutUrl.searchParams.set("post_logout_redirect_uri", ssoLoginUrl);
-
-    return res.redirect(logoutUrl.toString());
-  } catch (error) {
-    console.error("SSO change-user error:", error);
-    return res.redirect(spaPath("/login?error=sso_failed"));
-  }
 });
 
 module.exports = router;

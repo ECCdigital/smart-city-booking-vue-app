@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { flushPromises } from "@tests/unit/support/api";
+import { flushPromises, forbiddenError } from "@tests/unit/support/api";
 import {
   resetViewportWidth,
   setViewportWidth,
@@ -1559,5 +1559,110 @@ describe("BookableEdit - the overview", () => {
 
       expect(find(wrapper, "flow-summary").exists()).toBe(false);
     }
+  });
+});
+
+// ECCdigital/tickets#1521: the Sortierpriorität, a card of „Sonstiges“.
+describe("BookableEdit - Sortierpriorität", () => {
+  const sent = () =>
+    ApiBookablesService.createOrUpdateBookable.mock.calls.at(-1)[0];
+
+  beforeEach(() => {
+    ApiBookablesService.createOrUpdateBookable.mockReset();
+    ApiBookablesService.createOrUpdateBookable.mockImplementation(
+      async (bookable) => ({ data: bookable })
+    );
+  });
+
+  it("gives a new bookable 50 without an unsaved change", async () => {
+    ApiBookablesService.getBookableTemplate.mockResolvedValue({
+      data: { tenantId: "t1", title: "Saal" },
+    });
+    const wrapper = await mountBookableEdit({ query: {} });
+
+    expect(unsaved(wrapper)).toBe(false);
+    await find(wrapper, `flow-dot-${lastStep}`).trigger("click");
+    await find(wrapper, "flow-save").trigger("click");
+    await flushPromises();
+
+    expect(sent().sortPriority).toBe(50);
+  });
+
+  it("shows a moved slider as an unsaved change and saves it", async () => {
+    const KEY_PAGE_UP = 33;
+    const wrapper = await mountEdit(
+      { id: "b1", tab: "additional" },
+      stored({ sortPriority: 50 })
+    );
+    expect(unsaved(wrapper)).toBe(false);
+
+    const thumb = find(wrapper, "sort-priority").find(
+      ".v-slider__thumb-container"
+    );
+    for (let i = 0; i < 3; i++) {
+      await thumb.trigger("keydown", { keyCode: KEY_PAGE_UP });
+    }
+    expect(unsaved(wrapper)).toBe(true);
+
+    await find(wrapper, "save").trigger("click");
+    await flushPromises();
+    expect(sent().sortPriority).toBe(80);
+    expect(unsaved(wrapper)).toBe(false);
+  });
+});
+
+describe("BookableEdit - a Pflicht-Zusatz that is gone", () => {
+  const ORPHAN = { bookableId: "gone", mandatory: true };
+  const OTHER = { id: "c", tenantId: "t1", title: "Bestuhlung" };
+
+  afterEach(() => {
+    ApiBookablesService.getBookables.mockResolvedValue({ data: [] });
+  });
+
+  const mountWith = async (checkoutBookableIds) => {
+    ApiBookablesService.getBookables.mockResolvedValue({ data: [OTHER] });
+    return mountEdit({ id: "b1" }, stored({ checkoutBookableIds }));
+  };
+
+  it("says in the status band that the bookable cannot be booked", async () => {
+    const wrapper = await mountWith([ORPHAN]);
+
+    expect(find(wrapper, "publication-missing-checkout-bookable").text()).toBe(
+      "Das Buchungsobjekt ist nicht buchbar, weil ein Pflicht-Zusatz unter „Zusatzobjekte“ nicht mehr erreichbar ist."
+    );
+  });
+
+  it("marks „Abhängigkeiten“ in the navigation", async () => {
+    const wrapper = await mountWith([ORPHAN]);
+
+    const mark = find(wrapper, "nav-issue-relatedBookables");
+    expect(mark.exists()).toBe(true);
+    expect(mark.text()).toContain("In diesem Bereich ist etwas zu beheben.");
+    expect(wrapper.findAll("[data-test^='nav-issue-']")).toHaveLength(1);
+  });
+
+  it("names nothing for an optional one or a Pflicht-Zusatz that exists", async () => {
+    const wrapper = await mountWith([
+      { bookableId: "gone", mandatory: false },
+      { bookableId: "c", mandatory: true },
+    ]);
+
+    expect(
+      find(wrapper, "publication-missing-checkout-bookable").exists()
+    ).toBe(false);
+    expect(find(wrapper, "nav-issue-relatedBookables").exists()).toBe(false);
+  });
+
+  it("names nothing while the bookables are denied", async () => {
+    ApiBookablesService.getBookables.mockRejectedValue(forbiddenError());
+    const wrapper = await mountEdit(
+      { id: "b1" },
+      stored({ checkoutBookableIds: [ORPHAN] })
+    );
+
+    expect(
+      find(wrapper, "publication-missing-checkout-bookable").exists()
+    ).toBe(false);
+    expect(find(wrapper, "nav-issue-relatedBookables").exists()).toBe(false);
   });
 });

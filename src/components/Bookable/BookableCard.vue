@@ -158,6 +158,30 @@
           </v-tooltip>
         </div>
       </div>
+
+      <!-- The sort priority where it leaves the default 50
+           (ECCdigital/tickets#1514). -->
+      <v-chip
+        v-if="sortPriorityBadge"
+        small
+        dark
+        :color="
+          sortPriorityBadge.direction === 'up' ? 'primary' : 'grey darken-1'
+        "
+        class="sort-priority-badge elevation-2"
+        :title="sortPriorityLabel"
+        :aria-label="sortPriorityLabel"
+        data-test="sort-priority-badge"
+      >
+        <v-icon x-small left>
+          {{
+            sortPriorityBadge.direction === "up"
+              ? "mdi-arrow-up-bold"
+              : "mdi-arrow-down-bold"
+          }}
+        </v-icon>
+        {{ sortPriorityBadge.value }}
+      </v-chip>
     </div>
 
     <div class="bookable-card-title pa-4 text-center">
@@ -375,6 +399,7 @@ import MediaReferenceImage from "@/components/Media/MediaReferenceImage.vue";
 import externalPrices from "@/mixins/externalPrices";
 import { handlesCapability } from "@/utils/bookableExternalProviders";
 import ReviewStatusChip from "@/components/Supervision/ReviewStatusChip.vue";
+import { sortPriorityBadge } from "@/utils/bookableSortPriority";
 
 export default {
   components: { MediaReferenceImage, PlaceholderPattern, ReviewStatusChip },
@@ -430,6 +455,13 @@ export default {
         this.item.priceCategories &&
         this.item.priceCategories.some((pC) => pC.priceEur > 0)
       );
+    },
+    sortPriorityBadge() {
+      return sortPriorityBadge(this.item.sortPriority);
+    },
+    sortPriorityLabel() {
+      const { direction, value } = this.sortPriorityBadge;
+      return this.$t(`bookable.list.sort-priority-${direction}`, { value });
     },
     titleSizeClass() {
       const len = this.item.title?.length || 0;
@@ -656,6 +688,13 @@ export default {
 
 .position-relative {
   position: relative;
+}
+
+.sort-priority-badge {
+  position: absolute;
+  bottom: var(--scb-space-3);
+  left: var(--scb-space-3);
+  z-index: 1;
 }
 
 .flex-grow-1 {

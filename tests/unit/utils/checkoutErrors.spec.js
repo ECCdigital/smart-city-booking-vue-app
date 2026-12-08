@@ -104,3 +104,24 @@ describe("checkoutErrors - an address on the blacklist", () => {
     });
   });
 });
+
+/**
+ * Paying by invoice without the permission: the legacy checkout answers
+ * `409` with the bare code as its body, the v2 checkout with the prefixed
+ * reason (ECCdigital/tickets#1451). Both used to end in the generic text.
+ */
+describe("checkoutErrors - paying by invoice without the permission", () => {
+  const INVOICE = "checkout.invoice_payment_not_permitted";
+
+  it("toasts the code of either checkout with its own title and message", () => {
+    expect(getCheckoutErrorToastKey("invoice_payment_not_permitted")).toBe(
+      INVOICE
+    );
+    expect(getCheckoutErrorToastKey({ reason: INVOICE })).toBe(INVOICE);
+    expect(ToastService.createToast(INVOICE, "error")).toMatchObject({
+      title: "Zahlung auf Rechnung nicht möglich",
+      message:
+        "Zahlung auf Rechnung ist für Ihr Konto nicht freigeschaltet. Bitte wählen Sie eine andere Zahlungsart.",
+    });
+  });
+});
