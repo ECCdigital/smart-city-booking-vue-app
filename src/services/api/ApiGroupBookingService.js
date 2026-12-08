@@ -41,6 +41,23 @@ export default {
     );
     return response.data;
   },
+  /** Accepts every open withdrawal request of a series at once. */
+  async acceptWithdrawal(groupBookingId) {
+    const t = store.getters["tenants/currentTenantId"];
+    const response = await ApiClient.post(
+      `api/${t}/group-bookings/${groupBookingId}/accept-withdrawal`
+    );
+    return response.data;
+  },
+  /** Rejects the open withdrawal request of a series, for all its members. */
+  async rejectWithdrawal(groupBookingId, reason) {
+    const t = store.getters["tenants/currentTenantId"];
+    const response = await ApiClient.post(
+      `api/${t}/group-bookings/${groupBookingId}/reject-withdrawal`,
+      { reason }
+    );
+    return response.data;
+  },
   async rejectGroupBooking(
     tenantId,
     groupBookingId,

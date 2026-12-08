@@ -106,6 +106,17 @@ export default {
     );
     return response.data;
   },
+  /**
+   * Rejects the open withdrawal request (glossary „Widerrufsanfrage“) with a
+   * mandatory reason; the booking stays as it is.
+   */
+  async rejectWithdrawal(id, reason) {
+    const response = await ApiClient.post(
+      `api/${store.getters["tenants/currentTenantId"]}/bookings/${id}/reject-withdrawal`,
+      { reason }
+    );
+    return response.data;
+  },
   /** Sets the refund state of a cancelled booking (glossary „Erstattungsstand“): `completed`, or back to `open`. */
   setRefundState(id, refundState) {
     return ApiClient.put(

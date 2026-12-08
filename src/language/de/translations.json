@@ -2449,6 +2449,53 @@
       "private": "Privat",
       "business": "Geschäftlich"
     },
+    "withdrawalRequest": {
+      "title": "Widerruf eingegangen am {date}",
+      "titleNoDate": "Widerruf eingegangen",
+      "urgent": "Handlungsbedarf",
+      "hint": "Die Buchung wurde über das Formular widerrufen. Bitte prüfen Sie, ob der Widerruf zulässig ist. Bis zur Entscheidung bleibt die Buchung gültig und der Zeitraum belegt.",
+      "hint-series": "{count} Termin der Serie wurde über das Formular widerrufen, dieser ist in der Liste mit „Widerruf offen“ markiert. Bitte prüfen Sie, ob der Widerruf zulässig ist. „Annehmen“ und „Ablehnen“ gelten hier ausschließlich für Termine, deren Widerruf angefragt wurde. Sie können auch direkt auf der Seite der einzelnen Termine entscheiden. | {count} Termine der Serie wurden über das Formular widerrufen, diese sind in der Liste mit „Widerruf offen“ markiert. Bitte prüfen Sie, ob der Widerruf zulässig ist. „Annehmen“ und „Ablehnen“ gelten hier ausschließlich für Termine, deren Widerruf angefragt wurde. Sie können auch direkt auf der Seite der einzelnen Termine entscheiden.",
+      "refund": {
+        "label": "Rückzahlung",
+        "original": "Ursprüngliche Zahlung verwenden",
+        "bank": "Überweisung auf IBAN {iban}",
+        "bankNoIban": "Überweisung",
+        "none": "Keine, die Buchung ist nicht bezahlt",
+        "paidLater": "Nicht angegeben, die Zahlung ist erst nach dem Widerruf eingegangen. Bitte klären Sie die Rückzahlung mit der buchenden Person."
+      },
+      "message": "Nachricht",
+      "accept": "Annehmen",
+      "acceptDialog": {
+        "title": "Widerruf annehmen",
+        "hint": "Der Termin mit offenem Widerruf wird widerrufen. Das lässt sich nicht rückgängig machen. Es entstehen keine Kosten; Bezahltes wird vollständig erstattet. Die buchende Person erhält eine Bestätigung mit dem Widerrufbeleg per E-Mail. | Die {count} Termine mit offenem Widerruf werden widerrufen. Das lässt sich nicht rückgängig machen. Es entstehen keine Kosten; Bezahltes wird vollständig erstattet. Die buchende Person erhält eine Bestätigung mit einem gemeinsamen Widerrufbeleg per E-Mail."
+      },
+      "accepted": {
+        "title": "Widerruf angenommen",
+        "message": "Die Termine sind widerrufen; die buchende Person erhält eine Bestätigung per E-Mail."
+      },
+      "acceptError": {
+        "title": "Fehler beim Annehmen des Widerrufs",
+        "message": "Der Widerruf konnte nicht angenommen werden."
+      },
+      "reject": "Ablehnen",
+      "marker": "Widerruf offen",
+      "filter": "Widerruf",
+      "rejectDialog": {
+        "title": "Widerruf ablehnen",
+        "hint": "Der Widerruf wird abgelehnt und die Buchung bleibt bestehen. Es wird eine E-Mail mit Ihrer Begründung an die buchende Person gesendet.",
+        "hint-series": "Der Widerruf wird abgelehnt und die Buchungen der Serie bleiben bestehen. Es wird eine E-Mail mit Ihrer Begründung an die buchende Person gesendet.",
+        "reason": "Begründung",
+        "reason-required": "Bitte geben Sie eine Begründung an."
+      },
+      "rejected": {
+        "title": "Widerruf abgelehnt",
+        "message": "Die Kundin oder der Kunde erhält eine E-Mail mit der Begründung."
+      },
+      "rejectError": {
+        "title": "Fehler beim Ablehnen des Widerrufs",
+        "message": "Der Widerruf konnte nicht abgelehnt werden."
+      }
+    },
     "acceptWithdrawal": {
       "success": {
         "title": "Widerruf akzeptiert",
