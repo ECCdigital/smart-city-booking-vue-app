@@ -15,6 +15,8 @@ import BookableEditAttachments from "@/components/Bookable/Edit/BookableEditAtta
 import BookableEditCustomFields from "@/components/Bookable/Edit/BookableEditCustomFields.vue";
 import BookableEditRequiredFields from "@/components/Bookable/Edit/BookableEditRequiredFields.vue";
 import BookableEditBookingNotes from "@/components/Bookable/Edit/BookableEditBookingNotes.vue";
+import BookableEditUploadFields from "@/components/Bookable/Edit/BookableEditUploadFields.vue";
+import BookableEditSortPriority from "@/components/Bookable/Edit/BookableEditSortPriority.vue";
 import { BOOKABLE_AREAS } from "@/utils/bookableAreas";
 
 /**
@@ -42,10 +44,18 @@ export const AREA_COMPONENTS = Object.freeze({
   },
   attachments: { comp: BookableEditAttachments, icon: "mdi-paperclip" },
   customFields: { comp: BookableEditCustomFields, icon: "mdi-form-textbox" },
+  uploadFields: {
+    comp: BookableEditUploadFields,
+    icon: "mdi-file-upload-outline",
+  },
   requiredFields: { comp: BookableEditRequiredFields, icon: "mdi-form-select" },
   bookingNotes: {
     comp: BookableEditBookingNotes,
     icon: "mdi-information-variant",
+  },
+  sortPriority: {
+    comp: BookableEditSortPriority,
+    icon: "mdi-sort-numeric-descending",
   },
 });
 
@@ -191,15 +201,27 @@ export const BOOKABLE_EDIT_TABS = Object.freeze([
     cards: [areaCard("attachments")],
   },
   {
+    // „Zusätzliche Felder“: the custom fields and, while the tenant has
+    // customer uploads enabled, the upload fields.
     key: "customFields",
-    labelKey: "bookable.areas.customFields.title",
+    labelKey: "bookable.edit.tabs.additionalFields",
     icon: "mdi-form-textbox",
-    cards: [areaCard("customFields", { sectionTarget: true })],
+    cards: [
+      areaCard("customFields", {
+        sectionTarget: true,
+        section: "customFields-own",
+      }),
+      areaCard("uploadFields"),
+    ],
   },
   {
     key: "additional",
     labelKey: "bookable.edit.tabs.additional",
     icon: "mdi-dots-horizontal",
-    cards: [areaCard("requiredFields"), areaCard("bookingNotes")],
+    cards: [
+      areaCard("requiredFields"),
+      areaCard("bookingNotes"),
+      areaCard("sortPriority"),
+    ],
   },
 ]);

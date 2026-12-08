@@ -78,7 +78,7 @@ export default {
       const keys = Object.keys(results);
       if (!keys.length) return;
       this.openKeys = keys.filter((key) =>
-        ["fail", "na"].includes(results[key].status)
+        ["fail", "na", "warn"].includes(results[key].status)
       );
     },
   },

@@ -104,9 +104,14 @@ export default {
     );
     return response.data;
   },
-  deleteGroupBooking(tenantId, groupBookingId) {
+  /** `confirmed` sends the confirmation a confirmed or paid member takes. */
+  deleteGroupBooking(tenantId, groupBookingId, { confirmed = false } = {}) {
     const t = tenantId || store.getters["tenants/currentTenantId"];
-    return ApiClient.delete(`api/${t}/group-bookings/${groupBookingId}`);
+    return ApiClient.delete(
+      `api/${t}/group-bookings/${groupBookingId}${
+        confirmed ? "?confirmed=true" : ""
+      }`
+    );
   },
   async generateGroupReceipt(tenantId, groupBookingId) {
     const t = tenantId || store.getters["tenants/currentTenantId"];
@@ -129,6 +134,33 @@ export default {
     const t = tenantId || store.getters["tenants/currentTenantId"];
     const response = await ApiClient.post(
       `api/${t}/group-bookings/${groupBookingId}/invoice?sendEmail=${sendEmail}`,
+      {}
+    );
+    return response.data;
+  },
+  /** "Keine neue Rechnung" for the series' aggregated invoice: hides the notice on every member. */
+  async dismissGroupInvoiceNotice(tenantId, groupBookingId) {
+    const t = tenantId || store.getters["tenants/currentTenantId"];
+    const response = await ApiClient.post(
+      `api/${t}/group-bookings/${groupBookingId}/invoice-notice/dismiss`,
+      {}
+    );
+    return response.data;
+  },
+  /** Sends the booker the series' aggregated payment link again, for the current total. */
+  async sendGroupPaymentLink(tenantId, groupBookingId) {
+    const t = tenantId || store.getters["tenants/currentTenantId"];
+    const response = await ApiClient.post(
+      `api/${t}/group-bookings/${groupBookingId}/payment-link/send`,
+      {}
+    );
+    return response.data;
+  },
+  /** "Nicht versenden" for the series: hides the payment-link notice on every member. */
+  async dismissGroupPaymentLinkNotice(tenantId, groupBookingId) {
+    const t = tenantId || store.getters["tenants/currentTenantId"];
+    const response = await ApiClient.post(
+      `api/${t}/group-bookings/${groupBookingId}/payment-link-notice/dismiss`,
       {}
     );
     return response.data;

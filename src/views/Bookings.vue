@@ -93,6 +93,7 @@
       :to-delete="selectedBooking"
       :open="openDeleteDialog"
       :in-progress="loading"
+      :confirmation-required="deleteConfirmationRequired"
       @close="onCloseDeleteDialog"
       @delete-booking="deleteBooking"
     />
@@ -105,10 +106,18 @@
       v-if="selectedBooking.id"
       :booking-id="selectedBooking.id"
       :open="openDeleteGroupBookingDialog"
-      :single-delete-disabled="isSelectedBookingHardDeleteBlocked"
-      :group-delete-disabled="isSelectedGroupHardDeleteBlocked"
+      :single-delete-disabled="
+        !BookingPermissionService.allowDelete(selectedBooking)
+      "
+      :group-delete-disabled="!BookingPermissionService.allowDeleteAny()"
+      :contains-confirmed="selectedGroupContainsConfirmed"
+      :contains-payment-due="selectedGroupContainsPaymentDue"
+      :paid-count="selectedGroupPaidCount"
+      :contains-refund-open="selectedGroupContainsRefundOpen"
+      :requires-confirmation="selectedGroupRequiresConfirmation"
+      :confirmation-required="deleteConfirmationRequired"
       @close="openDeleteGroupBookingDialog = false"
-      @delete-single-booking="deleteBooking"
+      @delete-single-booking="onDeleteSingleOfSeries"
       @delete-group-booking="deleteGroupBooking"
     />
     <ProcessingIndicator ref="processingIndicator" />
@@ -143,8 +152,9 @@ import {
 } from "@/utils/bookingPageRoutes";
 import {
   BOOKING_STATUS,
-  allowsAction,
+  deletionRequiresConfirmation,
   filterBookingsByStatus,
+  isPaid,
   statusColor,
   statusIcon,
   statusLabel,
@@ -152,8 +162,11 @@ import {
 } from "@/utils/bookingStatus";
 import {
   REFUND_STATE,
+  filterBookingsByPaymentState,
   filterBookingsByRefundState,
+  paymentStateMarker,
   refundStateMarker,
+  refundStateOf,
 } from "@/utils/cancellationRefund";
 import {
   WITHDRAWAL_FILTER_OPEN,
@@ -166,6 +179,11 @@ import {
   bookedViaTitle,
   filterBookingsByBookedVia,
 } from "@/utils/bookedVia";
+import {
+  PROOF_MARKER_STATES,
+  filterBookingsByProofState,
+  proofStateMarker,
+} from "@/utils/customerUploads";
 
 /** The icon of each way in the Buchungsweg filter. */
 const BOOKED_VIA_ICONS = {
@@ -232,8 +250,12 @@ export default {
       refundFilter: [],
       // „Widerruf offen“, like the refund filter.
       withdrawalFilter: [],
+      // The filter of the remaining payment („Restzahlung“), the same way.
+      paymentFilter: [],
       // The Buchungsweg filter, like the status filter.
       bookedViaFilter: [],
+      // The proof filter, like the status filter.
+      proofFilter: [],
       api: {
         users: [],
         bookings: [],
@@ -257,6 +279,8 @@ export default {
       ],
       openDeleteDialog: false,
       openDeleteGroupBookingDialog: false,
+      /** The backend answered 409 `confirmation_required` to the last delete. */
+      deleteConfirmationRequired: false,
       selectedBooking: {},
       selectedGroupBooking: {},
       currentView: "list",
@@ -297,8 +321,8 @@ export default {
     /**
      * The filter card behind the funnel (spec N1): the booking type as a
      * segment switch, the five states, the four Buchungswege and the two
-     * refund states as checkbox lists. One restriction for a type other than "all", one per selected
-     * state. The refund states only for the Reichweite *any*: under *own*
+     * states each of refund and remaining payment as checkbox lists. One restriction for a type other than "all", one per selected
+     * state. Refund and remaining payment only for the Reichweite *any*: under *own*
      * the backend leaves them out, and the filter would match nothing.
      */
     filterSections() {
@@ -362,6 +386,29 @@ export default {
             icon: refundStateMarker(state).icon,
           })),
         });
+        sections.push({
+          key: "payment",
+          label: this.$t("booking.filter.payment"),
+          selected: this.paymentFilter,
+          options: Object.values(REFUND_STATE).map((state) => ({
+            value: state,
+            label: this.$t(`booking.paymentState.value.${state}`),
+            icon: paymentStateMarker(state).icon,
+          })),
+        });
+        // The proof states, like the refund states: the backend answers
+        // them only to whoever reads the tenant's bookings.
+        sections.push({
+          key: "proof",
+          label: this.$t("booking.filter.proof"),
+          selected: this.proofFilter,
+          options: PROOF_MARKER_STATES.map((state) => ({
+            value: state,
+            label: this.$t(proofStateMarker(state).labelKey),
+            color: proofStateMarker(state).color,
+            icon: proofStateMarker(state).icon,
+          })),
+        });
       }
       // The open withdrawal requests: every reach
       // reads the bookings' hooks, so this one is always offered.
@@ -379,15 +426,46 @@ export default {
       });
       return sections;
     },
-    isSelectedBookingHardDeleteBlocked() {
-      return !allowsAction(this.selectedBooking, "delete");
+    /** The selected series' members; one that is not loaded is `undefined`. */
+    selectedGroupMembers() {
+      if (!this.selectedGroupBooking?.bookingIds) return [];
+      return this.selectedGroupBooking.bookingIds.map((bookingId) =>
+        this.api.bookings.find((item) => item.id === bookingId)
+      );
     },
-    isSelectedGroupHardDeleteBlocked() {
-      if (!this.selectedGroupBooking?.bookingIds) return false;
-      return this.selectedGroupBooking.bookingIds.some((bookingId) => {
-        const booking = this.api.bookings.find((item) => item.id === bookingId);
-        return !allowsAction(booking, "delete");
-      });
+    selectedGroupContainsConfirmed() {
+      return this.selectedGroupMembers.some(
+        (booking) => booking?.status === BOOKING_STATUS.CONFIRMED
+      );
+    },
+    selectedGroupContainsPaymentDue() {
+      return this.selectedGroupMembers.some(
+        (booking) => booking?.status === BOOKING_STATUS.PAYMENT_DUE
+      );
+    },
+    /** A confirmed or paid member: the series goes only after the checkbox. */
+    selectedGroupRequiresConfirmation() {
+      return this.selectedGroupMembers.some(deletionRequiresConfirmation);
+    },
+    /** The paid members with a price - confirmed, cancelled or withdrawn. */
+    selectedGroupPaidCount() {
+      return this.selectedGroupMembers.filter(
+        (booking) => isPaid(booking) && Number(booking?.priceEur) > 0
+      ).length;
+    },
+    /**
+     * A paid member whose money the booker may still be owed, as the
+     * dialog of one booking says it: confirmed, or cancelled or withdrawn
+     * with its refund still open.
+     */
+    selectedGroupContainsRefundOpen() {
+      return this.selectedGroupMembers.some(
+        (booking) =>
+          isPaid(booking) &&
+          Number(booking?.priceEur) > 0 &&
+          (booking.status === BOOKING_STATUS.CONFIRMED ||
+            refundStateOf(booking) === REFUND_STATE.OPEN)
+      );
     },
     mappedBookings() {
       return this.api.bookings.map((booking) => {
@@ -451,8 +529,14 @@ export default {
       if (this.withdrawalFilter.length > 0) {
         bookings = filterBookingsByWithdrawalRequest(bookings);
       }
+      if (this.paymentFilter.length > 0) {
+        bookings = filterBookingsByPaymentState(bookings, this.paymentFilter);
+      }
       if (this.bookedViaFilter.length > 0) {
         bookings = filterBookingsByBookedVia(bookings, this.bookedViaFilter);
+      }
+      if (this.proofFilter.length > 0) {
+        bookings = filterBookingsByProofState(bookings, this.proofFilter);
       }
       return bookings;
     },
@@ -494,7 +578,9 @@ export default {
       if (key === "status") this.statusFilter = selection;
       if (key === "refund") this.refundFilter = selection;
       if (key === "withdrawal") this.withdrawalFilter = selection;
+      if (key === "payment") this.paymentFilter = selection;
       if (key === "bookedVia") this.bookedViaFilter = selection;
+      if (key === "proof") this.proofFilter = selection;
     },
     applyBookingTypeFilter(bookings) {
       if (this.bookingTypeFilter === "single") {
@@ -582,49 +668,94 @@ export default {
           console.log(error);
         });
     },
-    async deleteBooking(bookingId) {
+    /**
+     * `confirmed` comes from the dialog, set only after its checkbox: the
+     * confirmation a confirmed or paid booking takes at the backend.
+     */
+    async deleteBooking(bookingId, { confirmed = false } = {}) {
       const booking = this.api.bookings.find((item) => item.id === bookingId);
-      if (!allowsAction(booking, "delete")) {
+      // Gone since the dialog opened, such as deleted by someone else.
+      if (!booking) {
+        await this.reportDeleteFailure();
+        return;
+      }
+      if (!BookingPermissionService.allowDelete(booking)) {
         await this.addToast(
-          ToastService.createToast("booking.delete.requires-rejection", "error")
+          ToastService.createToast("booking.delete.not-allowed", "error")
         );
         return;
       }
       const optionId = ProcessingService.showOverlay("Lösche Buchung...");
       try {
         await this.startLoading("delete-booking");
-        await ApiBookingService.deleteBooking(bookingId);
+        await ApiBookingService.deleteBooking(bookingId, { confirmed });
         await this.fetchBookings();
         await this.fetchGroupBookings();
         this.openDeleteDialog = false;
         this.openDeleteGroupBookingDialog = false;
+      } catch (error) {
+        if (!this.askForDeleteConfirmation(error)) {
+          await this.reportDeleteFailure();
+        }
       } finally {
         await this.stopLoading("delete-booking");
         ProcessingService.hide(optionId);
       }
     },
-    async deleteGroupBooking(bookingId) {
+    /**
+     * Any other refusal of a delete - such as a booking that is not the
+     * user's after all - is said in a toast; the dialog closes and the list
+     * reloads, so it shows what the backend holds.
+     */
+    async reportDeleteFailure() {
+      await this.addToast(
+        ToastService.createToast("booking.delete.error", "error")
+      );
+      this.openDeleteDialog = false;
+      this.openDeleteGroupBookingDialog = false;
+      await this.fetchBookings();
+      await this.fetchGroupBookings();
+    },
+    /**
+     * A 409 `confirmation_required` keeps the dialog open with its warning,
+     * so the next „Löschen“ sends the confirmation - also for members of a
+     * series that are not loaded here.
+     */
+    askForDeleteConfirmation(error) {
+      const answer = error?.response;
+      if (
+        answer?.status !== 409 ||
+        answer.data?.code !== "confirmation_required"
+      ) {
+        return false;
+      }
+      this.deleteConfirmationRequired = true;
+      return true;
+    },
+    async deleteGroupBooking(bookingId, { confirmed = false } = {}) {
       const groupBooking = this.api.groupBookings.find((groupBooking) =>
         groupBooking.bookingIds.includes(bookingId)
       );
-      const hasProtectedBooking = groupBooking.bookingIds.some((id) => {
-        const booking = this.api.bookings.find((item) => item.id === id);
-        return !allowsAction(booking, "delete");
-      });
-      if (hasProtectedBooking) {
+      if (!BookingPermissionService.allowDeleteAny()) {
         await this.addToast(
-          ToastService.createToast("booking.delete.requires-rejection", "error")
+          ToastService.createToast("booking.delete.not-allowed", "error")
         );
         return;
       }
       const optionId = ProcessingService.showOverlay("Lösche Serienbuchung...");
       try {
         await this.startLoading("delete-booking");
-        await ApiGroupBookingService.deleteGroupBooking(null, groupBooking.id);
+        await ApiGroupBookingService.deleteGroupBooking(null, groupBooking.id, {
+          confirmed,
+        });
         await this.fetchBookings();
         await this.fetchGroupBookings();
         this.openDeleteDialog = false;
         this.openDeleteGroupBookingDialog = false;
+      } catch (error) {
+        if (!this.askForDeleteConfirmation(error)) {
+          await this.reportDeleteFailure();
+        }
       } finally {
         ProcessingService.hide(optionId);
         await this.stopLoading("delete-booking");
@@ -665,6 +796,7 @@ export default {
       });
     },
     onOpenDeleteDialog(bookingId) {
+      this.deleteConfirmationRequired = false;
       const hasGroupBooking = this.api.groupBookings.find((groupBooking) =>
         groupBooking.bookingIds.includes(bookingId)
       );
@@ -679,6 +811,15 @@ export default {
         this.selectedGroupBooking = null;
         this.openDeleteDialog = true;
       }
+    },
+    /**
+     * „Nur diese Buchung löschen“ leads to the dialog of that one booking,
+     * with its own warnings rather than the series', where it is confirmed.
+     */
+    onDeleteSingleOfSeries() {
+      this.deleteConfirmationRequired = false;
+      this.openDeleteGroupBookingDialog = false;
+      this.openDeleteDialog = true;
     },
     onCloseDeleteDialog() {
       this.fetchBookings();

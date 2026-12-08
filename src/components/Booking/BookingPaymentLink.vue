@@ -91,7 +91,7 @@
 <script>
 import { mapActions } from "vuex";
 import ToastService from "@/services/ToastService";
-import { isAwaitingPayment } from "@/utils/bookingStatus";
+import { usesPaymentLink } from "@/utils/billingNotices";
 
 /** How long the copy icon reads "Kopiert" (the codebase's copy pattern). */
 const COPIED_MS = 2000;
@@ -122,11 +122,7 @@ export default {
   },
   computed: {
     visible() {
-      return (
-        isAwaitingPayment(this.booking) &&
-        !!this.booking.paymentProvider &&
-        this.booking.paymentProvider !== "invoice"
-      );
+      return usesPaymentLink(this.booking);
     },
     copyIcon() {
       return this.copied ? "mdi-check" : "mdi-content-copy";
