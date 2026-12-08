@@ -198,6 +198,33 @@ export default {
     );
     return response.data;
   },
+  /**
+   * "Keine neue Rechnung": hides the notice that the invoice no longer
+   * matches the booking, for every admin, until period or price change again.
+   */
+  async dismissInvoiceNotice(id) {
+    const response = await ApiClient.post(
+      `api/${store.getters["tenants/currentTenantId"]}/bookings/${id}/invoice-notice/dismiss`,
+      {}
+    );
+    return response.data;
+  },
+  /** Sends the booker the payment link again, for the current amount. */
+  async sendPaymentLink(id) {
+    const response = await ApiClient.post(
+      `api/${store.getters["tenants/currentTenantId"]}/bookings/${id}/payment-link/send`,
+      {}
+    );
+    return response.data;
+  },
+  /** "Nicht versenden": hides the notice that the payment link changed, until the price changes again. */
+  async dismissPaymentLinkNotice(id) {
+    const response = await ApiClient.post(
+      `api/${store.getters["tenants/currentTenantId"]}/bookings/${id}/payment-link-notice/dismiss`,
+      {}
+    );
+    return response.data;
+  },
   getReceipt(id, receiptId) {
     return ApiClient.get(
       `api/${store.getters["tenants/currentTenantId"]}/bookings/${id}/receipt/${receiptId}`,

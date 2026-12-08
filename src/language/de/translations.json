@@ -139,6 +139,9 @@
       "invalid_transition": "Die Buchung ist inzwischen in einem anderen Zustand ({status}).",
       "invalid_transition-unknown-status": "Die Buchung ist inzwischen in einem anderen Zustand.",
       "not_cancelled": "Die Buchung ist nicht storniert.",
+      "not_payment_due": "Die Buchung wartet nicht mehr auf eine Zahlung.",
+      "no_payment_link": "Für diese Buchung gibt es keinen Zahlungslink.",
+      "payment_link_not_sent": "Der Zahlungslink konnte nicht versendet werden: Es gibt keine Adresse, an die er gehen kann.",
       "refund_state_not_applicable": "Für diese Buchung ist keine Rückerstattung fällig.",
       "supervision_notification_already_sent": "Die Mitteilung wurde bereits gesendet.",
       "supervision_notification_dispatch_in_progress": "Die Mitteilung wird gerade versendet. Bitte kurz warten und die Liste aktualisieren.",
@@ -1942,6 +1945,19 @@
       "title": "Nachweise",
       "intro": "Liegen Ihnen Nachweise vor, laden Sie sie hier hoch: Sie gelten mit der Buchung als geprüft und akzeptiert. Fehlende Nachweise können Sie auf der Buchungsseite anfordern.",
       "choose": "Datei wählen"
+    },
+    "summary": {
+      "net": "Preis (netto)",
+      "vat": "zzgl. Umsatzsteuer {rate} %",
+      "gross": "Preis (brutto)"
+    },
+    "paid-price-change": {
+      "title": "Buchung bereits bezahlt",
+      "message": "Sie haben Änderungen an der Buchung vorgenommen, die dazu führen, dass sich der {change}. Die Buchung wurde jedoch bereits bezahlt.",
+      "change": "Preis von {from} zu {to} ändert",
+      "question": "Wollen Sie die Änderung speichern?",
+      "confirm": "Speichern",
+      "discard": "Verwerfen"
     },
     "owner-change": {
       "title": "Buchung einem anderen Konto zuordnen?",
@@ -4141,6 +4157,69 @@
       "error": {
         "title": "Fehler beim Herunterladen",
         "message": "Die Rechnung konnte nicht heruntergeladen werden."
+      }
+    },
+    "notice": {
+      "single": {
+        "title": "Die Rechnung passt nicht mehr zur Buchung",
+        "text": "Zeitraum oder Gesamtpreis wurden geändert, nachdem die Rechnung erstellt wurde.",
+        "paid": "Die Rechnung mit dem vorherigen Betrag wurde bereits beglichen."
+      },
+      "series": {
+        "title": "Die Sammelrechnung passt nicht mehr zur Serienbuchung",
+        "text": "Zeitraum oder Gesamtpreis einer Buchung wurden geändert, nachdem die Sammelrechnung erstellt wurde.",
+        "paid": "Die Sammelrechnung mit dem vorherigen Betrag wurde bereits beglichen."
+      },
+      "dismiss": {
+        "label": "Keine neue Rechnung",
+        "done": "Hinweis ausgeblendet. Die bestehende Rechnung bleibt, wie sie ist.",
+        "success": {
+          "title": "Hinweis ausgeblendet",
+          "message": "Die bestehende Rechnung bleibt, wie sie ist."
+        }
+      },
+      "recreated": "Die Rechnung wurde neu erstellt und passt wieder zur Buchung."
+    }
+  },
+  "booking-notice": {
+    "dismiss-error": {
+      "title": "Fehler beim Ausblenden",
+      "message": "Der Hinweis konnte nicht ausgeblendet werden."
+    }
+  },
+  "payment-link-notice": {
+    "title": "Der Zahlungslink für die Buchung hat sich geändert",
+    "text": "Der Gesamtpreis der Buchung wurde geändert, bitte versenden Sie den angepassten Zahlungslink.",
+    "series": {
+      "title": "Der Zahlungslink für die Serienbuchung hat sich geändert",
+      "text": "Der Gesamtpreis der Serienbuchung wurde geändert, bitte versenden Sie den angepassten Zahlungslink."
+    },
+    "send": {
+      "label": "Geänderten Link versenden",
+      "done": "Der angepasste Zahlungslink wurde versendet.",
+      "success": {
+        "title": "Zahlungslink versendet",
+        "message": "Der angepasste Zahlungslink wurde an die buchende Person versendet."
+      },
+      "error": {
+        "title": "Fehler beim Versenden",
+        "message": "Der Zahlungslink konnte nicht versendet werden."
+      }
+    },
+    "send-series": {
+      "label": "Geänderten Link für die gesamte Serie versenden",
+      "done": "Der angepasste Zahlungslink für die gesamte Serie wurde versendet.",
+      "success": {
+        "title": "Zahlungslink versendet",
+        "message": "Der angepasste Zahlungslink für die gesamte Serie wurde an die buchende Person versendet."
+      }
+    },
+    "dismiss": {
+      "label": "Nicht versenden",
+      "done": "Hinweis ausgeblendet. Der Zahlungslink wurde nicht erneut versendet.",
+      "success": {
+        "title": "Hinweis ausgeblendet",
+        "message": "Der Zahlungslink wurde nicht erneut versendet."
       }
     }
   },

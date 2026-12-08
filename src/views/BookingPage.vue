@@ -87,6 +87,17 @@
           </template>
         </BookingStatusPath>
 
+        <BookingInvoiceNotice
+          :booking="booking"
+          :group-booking="groupBooking"
+          @reload="reload"
+        />
+        <BookingPaymentLinkNotice
+          :booking="booking"
+          :group-booking="groupBooking"
+          @reload="reload"
+        />
+
         <v-card
           v-if="objects.length > 0"
           outlined
@@ -514,6 +525,8 @@ import AdminLayout from "@/layouts/Admin.vue";
 import BookingPageEmptyState from "@/components/Booking/BookingPageEmptyState.vue";
 import BookingPageToolbar from "@/components/Booking/BookingPageToolbar.vue";
 import BookingDocumentActions from "@/components/Booking/BookingDocumentActions.vue";
+import BookingInvoiceNotice from "@/components/Booking/BookingInvoiceNotice.vue";
+import BookingPaymentLinkNotice from "@/components/Booking/BookingPaymentLinkNotice.vue";
 import BookingProofs from "@/components/Booking/BookingProofs.vue";
 import BookingProofReviewDialog from "@/components/Booking/BookingProofReviewDialog.vue";
 import BookingProofViewer from "@/components/Booking/BookingProofViewer.vue";
@@ -578,6 +591,8 @@ export default {
     BookedViaBadge,
     BookingAccessPoints,
     BookingDocumentActions,
+    BookingInvoiceNotice,
+    BookingPaymentLinkNotice,
     BookingProofs,
     BookingProofReviewDialog,
     BookingProofViewer,

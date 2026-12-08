@@ -858,7 +858,7 @@
             :custom-fields="editableCustomFields"
             :custom-field-values="selectedBooking.customFieldValues || []"
             :item-validations="itemValidations"
-            :total-price-eur="totalPriceEur"
+            :prices="priceBreakdown"
             :is-create-mode="isCreateMode"
             :get-item-price-label="getItemPriceLabel"
           />
@@ -893,6 +893,15 @@
       @confirm="settleOwnerChange(true)"
       @cancel="settleOwnerChange(false)"
     />
+
+    <BookingPaidPriceChangeDialog
+      :open="!!paidPriceChange"
+      :from-eur="paidPriceChange?.fromEur"
+      :to-eur="paidPriceChange?.toEur"
+      @confirm="settlePaidPriceChange('save')"
+      @discard="settlePaidPriceChange('discard')"
+      @close="settlePaidPriceChange('back')"
+    />
   </div>
 </template>
 
@@ -912,6 +921,9 @@ import BookingInitialState from "@/components/Booking/BookingInitialState.vue";
 import BookingCustomFieldsSection from "@/components/Booking/BookingCustomFieldsSection.vue";
 import BookingEditSummary from "@/components/Booking/BookingEditSummary.vue";
 import BookingOwnerChangeDialog from "@/components/Booking/BookingOwnerChangeDialog.vue";
+import BookingPaidPriceChangeDialog from "@/components/Booking/BookingPaidPriceChangeDialog.vue";
+import { paidPriceChange } from "@/utils/billingNotices";
+import { priceBreakdown } from "@/utils/priceBreakdown";
 import CheckoutCalendar from "@/components/Checkout/CheckoutCalendar.vue";
 import BookingStaffUploads from "@/components/Booking/BookingStaffUploads.vue";
 import { staffUploadFieldsOf } from "@/utils/customerUploads";
@@ -961,6 +973,7 @@ export default {
     BookingCustomFieldsSection,
     BookingEditSummary,
     BookingOwnerChangeDialog,
+    BookingPaidPriceChangeDialog,
     CheckoutCalendar,
     BlacklistWarningConformationDialog,
   },
@@ -1111,6 +1124,10 @@ export default {
       // The open question whether the save may hand the booking to another
       // account: `{ previousOwner, newOwner, resolve }`, `null` when none.
       ownerChange: null,
+      /** The open question before a paid booking's price changes: `{ fromEur, toEur, resolve }`. */
+      paidPriceChange: null,
+      /** The form's net total when the booking was loaded or last saved. */
+      originalTotalPriceEur: null,
     };
   },
   computed: {
@@ -1174,10 +1191,17 @@ export default {
         this.selectedBooking.timeEnd
       )}`;
     },
+    /** The form's net total: the positions' net prices, each to the cent. */
     totalPriceEur() {
-      return this.bookableItems.reduce(
-        (sum, item) => sum + this.calculateItemPrice(item),
-        0
+      return this.priceBreakdown.netEur;
+    },
+    /** Net price, VAT per rate and gross price of the positions. */
+    priceBreakdown() {
+      return priceBreakdown(
+        this.bookableItems.map((item) => ({
+          netEur: this.calculateItemPrice(item),
+          vatRate: item._bookableUsed?.priceValueAddedTax,
+        }))
       );
     },
     hasAvailabilityWarnings() {
@@ -1791,6 +1815,7 @@ export default {
     updateSnapshot() {
       if (!this.editableBooking) return;
       this.originalSnapshot = this.createSnapshot();
+      this.originalTotalPriceEur = this.totalPriceEur;
     },
     resetChanges() {
       if (!this.originalSnapshot) {
@@ -1962,6 +1987,7 @@ export default {
           });
       } else {
         if (!(await this.confirmOwnerChange())) return;
+        if (!(await this.confirmPaidPriceChange())) return;
         this.inProgress = true;
         // The update PUT carries content only (spec E1.1): no flag, no
         // `status` - the state is moved by the transitions, never by a save.
@@ -2012,6 +2038,27 @@ export default {
     settleOwnerChange(confirmed) {
       this.ownerChange?.resolve(confirmed);
       this.ownerChange = null;
+    },
+    /**
+     * Whether the save may go ahead: a new price for a booking already paid
+     * is asked first. "Verwerfen" drops the changes as the SaveBar's
+     * "Wiederherstellen" does; closing goes back to them.
+     */
+    confirmPaidPriceChange() {
+      const change = paidPriceChange(
+        this.booking,
+        this.originalTotalPriceEur ?? this.totalPriceEur,
+        this.totalPriceEur
+      );
+      if (!change) return Promise.resolve(true);
+      return new Promise((resolve) => {
+        this.paidPriceChange = { ...change, resolve };
+      });
+    },
+    settlePaidPriceChange(answer) {
+      if (answer === "discard") this.resetChanges();
+      this.paidPriceChange?.resolve(answer === "save");
+      this.paidPriceChange = null;
     },
     padTo2Digits(num) {
       return num.toString().padStart(2, "0");
@@ -2260,6 +2307,7 @@ export default {
         groupInternalComments: groupCommentsBaseline,
         externalPrices: _.cloneDeep(this.externalPricesMap),
       });
+      this.originalTotalPriceEur = this.totalPriceEur;
     }
 
     this.scheduleItemValidation();
