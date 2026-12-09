@@ -4,7 +4,10 @@ import SectionCard from "@/components/commons/SectionCard.vue";
 import DateField from "@/components/commons/DateField.vue";
 import TimeField from "@/components/commons/TimeField.vue";
 
-/** The tab „Termin“: begin and end, each with date and time. */
+/**
+ * The tab „Termin“: begin and end, each with date and time. A date whose
+ * text names no day holds none, so the save waits for a real one.
+ */
 export default {
   name: "EventEditDate",
   components: { SectionCard, DateField, TimeField },
@@ -67,6 +70,7 @@ export default {
           :error-messages="errorsFor('start')"
           data-test="event-start-date"
           @input="update('information', 'startDate', $event)"
+          @invalid="update('information', 'startDate', null)"
         />
       </v-col>
       <v-col cols="12" sm="6">
@@ -88,6 +92,7 @@ export default {
           :min="info.startDate || undefined"
           data-test="event-end-date"
           @input="update('information', 'endDate', $event)"
+          @invalid="update('information', 'endDate', null)"
         />
       </v-col>
       <v-col cols="12" sm="6">
