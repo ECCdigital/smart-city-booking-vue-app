@@ -269,6 +269,7 @@ import EventEditOverview from "@/components/Events/Edit/EventEditOverview.vue";
 import EventFlow from "@/components/Events/Edit/EventFlow.vue";
 import EventManagement from "@/components/Events/Manage/EventManagement.vue";
 import { isFlowMode, withMode } from "@/utils/bookableFlow";
+import { EVENT_FORMATS } from "@/utils/eventParticipationLink";
 import {
   EVENT_EDIT_TABS,
   SIMPLE_EVENT_TABS,
@@ -337,6 +338,9 @@ export default {
       loadError: null,
       inProgress: false,
       originalSnapshot: null,
+      // Counts the loads, so only the latest one - of a page not left -
+      // fills the form.
+      loads: 0,
       allowPublic: true,
       scrollRoot: null,
       // A save of the guided flow that failed: its message above the footer.
@@ -466,6 +470,7 @@ export default {
       updateForm: "events/updateForm",
       setReview: "events/setReview",
       locationSaved: "events/locationSaved",
+      restoreStoredLocation: "events/restoreStoredLocation",
       addToast: "toasts/add",
     }),
     snapshot() {
@@ -476,7 +481,12 @@ export default {
       const field = event.target?.closest?.("[data-field]")?.dataset.field;
       if (field && !this.touched.includes(field)) this.touched.push(field);
     },
+    /**
+     * Loads the event, or starts a new one. A load overtaken by a newer one,
+     * or by leaving the page, changes neither the form nor the page.
+     */
     async init() {
+      const load = ++this.loads;
       this.isLoading = true;
       this.loadError = null;
       this.touched = [];
@@ -484,6 +494,7 @@ export default {
       try {
         if (this.eventId) {
           const response = await ApiEventService.getEvent(this.eventId);
+          if (load !== this.loads) return;
           const payload = response.data;
           delete payload._id;
           this.restoreFromApi(payload);
@@ -498,11 +509,12 @@ export default {
           });
         }
       } catch (error) {
+        if (load !== this.loads) return;
         // Never the event loaded before under this id: the form is emptied.
         this.clearForm();
         this.loadError = isOutOfReach(error) ? "out-of-reach" : "error";
       } finally {
-        this.isLoading = false;
+        if (load === this.loads) this.isLoading = false;
       }
       this.originalSnapshot = this.snapshot();
     },
@@ -523,9 +535,10 @@ export default {
       this.$router.replace({ query }).catch(() => {});
     },
     /**
-     * Opens a tab of the details, and in it the field or section asked for.
+     * Opens a tab of the details, and in it the field or section asked for,
+     * once the tab shows.
      */
-    goTo({ tab, field = null, section = null }) {
+    async goTo({ tab, field = null, section = null }) {
       // The simple page shows every card at once: no tab to open.
       if (this.simple) {
         const first = this.tabs.find((t) => t.key === tab)?.sections[0];
@@ -538,13 +551,12 @@ export default {
       if ((tab && tab !== this.activeTab) || this.activeView !== "details") {
         const query = { ...this.$route.query, tab: tab || this.activeTab };
         delete query.view;
-        this.$router.replace({ query }).catch(() => {});
+        await this.$router.replace({ query }).catch(() => {});
       }
-      this.$nextTick(() => {
-        if (field) this.revealField(field);
-        else if (section) this.scrollToSection(section);
-        else this.$refs.editor?.scrollIntoView({ block: "start" });
-      });
+      await this.$nextTick();
+      if (field) this.revealField(field);
+      else if (section) this.scrollToSection(section);
+      else this.$refs.editor?.scrollIntoView({ block: "start" });
     },
     scrollToSection(section) {
       document
@@ -563,9 +575,11 @@ export default {
     /**
      * Saves the event; `true` once it is saved. A new event leaves for the
      * event list - with `stay`, as the tab „Tickets“ asks before a ticket, it
-     * stays on the page with the id the backend answers.
+     * stays on the page with the id the backend answers. A save while
+     * another is under way is refused: a new event would be created twice.
      */
     async save({ stay = false } = {}) {
+      if (this.inProgress) return false;
       if (this.issues.length) {
         this.saveTried = true;
         const [first] = this.issues;
@@ -577,12 +591,19 @@ export default {
       this.inProgress = true;
       this.flowSaveFailed = false;
       const isNew = !this.form.id;
-      const location = this.form.location;
       try {
         this.updateForm({
           field: "schedules",
           value: normalizedSchedules(this.form),
         });
+        // An online event shows no location: one the backend would refuse
+        // goes back to the stored one (`eventIssues` leaves it out).
+        if (this.form.format === EVENT_FORMATS.ONLINE && this.locationRefusal) {
+          this.restoreStoredLocation();
+        }
+        const location = this.form.location;
+        // What is sent is what counts as saved, not a change made meanwhile.
+        const sent = _.cloneDeep(_.omit(this.form, ["review"]));
         const response = await ApiEventService.addEvent(
           this.createsTicket({ isNew, stay })
         );
@@ -591,9 +612,10 @@ export default {
           const id = response?.data?.id;
           if (id) {
             this.updateForm({ field: "id", value: id });
+            sent.id = id;
             this.locationSaved(location);
             await this.refreshReview();
-            this.originalSnapshot = this.snapshot();
+            this.originalSnapshot = JSON.stringify(sent);
             this.addToast(
               ToastService.createToast("event.create.success", "success")
             );
@@ -616,7 +638,7 @@ export default {
         }
         this.locationSaved(location);
         await this.refreshReview();
-        this.originalSnapshot = this.snapshot();
+        this.originalSnapshot = JSON.stringify(sent);
         this.addToast(
           ToastService.createToast("event.update.success", "success")
         );
@@ -698,6 +720,10 @@ export default {
   },
   mounted() {
     this.scrollRoot = this.$el.closest(".admin-page__body--scroll");
+  },
+  beforeDestroy() {
+    // A load still under way no longer fills the form.
+    this.loads += 1;
   },
 };
 </script>

@@ -59,6 +59,11 @@ export default {
           ...(f.format !== EVENT_FORMATS.ONLINE
             ? [["place.name", f.eventLocation.name, "placeName"]]
             : []),
+          // The location has no row of its own, except while it keeps the
+          // event from being saved.
+          ...(this.issues.some((issue) => issue.field === "location")
+            ? [["place.location", f.location?.display_address, "location"]]
+            : []),
           ...(f.format !== EVENT_FORMATS.PRESENCE
             ? [["place.url", f.eventLocation.url, "url"]]
             : []),

@@ -166,6 +166,18 @@ const actions = {
   setRegistrationMode({ commit }, mode) {
     commit("SET_REGISTRATION_MODE", mode);
   },
+  /**
+   * The location back as stored, an empty one for a new event: what an
+   * online event, which shows no location, saves in place of one the
+   * backend would refuse.
+   */
+  restoreStoredLocation({ commit, state }) {
+    const location = state.storedLocation ?? defaultState.location;
+    commit("UPDATE", {
+      field: "location",
+      value: JSON.parse(JSON.stringify(location)),
+    });
+  },
   setReview({ commit }, review) {
     commit("SET_REVIEW", review);
   },
