@@ -1309,6 +1309,10 @@
         "intro": "Hier legen Sie eine Veranstaltung mit den wichtigsten Angaben auf einer Seite an. Programm und Anhänge ergänzen Sie nach dem Speichern auf der Bearbeitungsseite der Veranstaltung."
       },
       "untitled": "Ohne Namen",
+      "loadFailed": {
+        "not-found": "Diese Veranstaltung gibt es nicht, oder Sie haben keinen Zugriff auf sie.",
+        "error": "Die Veranstaltung konnte nicht geladen werden. Bitte versuchen Sie es später erneut."
+      },
       "id": "ID: {id}",
       "required": "Pflicht",
       "optional": "Optional",
