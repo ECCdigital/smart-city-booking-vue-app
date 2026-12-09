@@ -244,7 +244,11 @@ import ApiEventService from "@/services/api/ApiEventService";
 import ApiReviewService from "@/services/api/ApiReviewService";
 import ToastService from "@/services/ToastService";
 import { OFFER_TYPES } from "@/utils/supervision";
-import { eventIssues, normalizedSchedules } from "@/utils/eventEditing";
+import {
+  eventIssues,
+  normalizedSchedules,
+  REGISTRATION,
+} from "@/utils/eventEditing";
 import EventEditPublication from "@/components/Events/Edit/EventEditPublication.vue";
 import EventEditOverview from "@/components/Events/Edit/EventEditOverview.vue";
 import EventFlow from "@/components/Events/Edit/EventFlow.vue";
@@ -535,7 +539,7 @@ export default {
     /**
      * Saves the event; `true` once it is saved. A new event leaves for the
      * event list - with `stay`, as the tab „Tickets“ asks before a ticket, it
-     * stays on the page with the id it got (`savedNewEventId`).
+     * stays on the page with the id the backend answers.
      */
     async save({ stay = false } = {}) {
       if (this.issues.length) {
@@ -555,10 +559,12 @@ export default {
           field: "schedules",
           value: normalizedSchedules(this.form),
         });
-        const before = isNew && stay ? await this.eventIds() : null;
-        await ApiEventService.addEvent();
+        const response = await ApiEventService.addEvent(
+          this.createsTicket({ isNew, stay })
+        );
         if (isNew && stay) {
-          const id = await this.savedNewEventId(before);
+          // The backend answers a creation with the event it created.
+          const id = response?.data?.id;
           if (id) {
             this.updateForm({ field: "id", value: id });
             this.locationSaved(location);
@@ -605,27 +611,15 @@ export default {
         this.inProgress = false;
       }
     },
-    async eventIds() {
-      const response = await ApiEventService.getEvents();
-      return new Set((response.data || []).map((event) => event.id));
-    },
     /**
-     * The id of the event just created: the backend answers a creation
-     * without a body, so it is the one with this name that was not there
-     * before (`before`, the ids from just before the save).
+     * Whether the save asks the backend for the automatic ticket
+     * (`withTickets`): free, without an amount of its own, bookable. A new
+     * event with registration in the portal gets it, unless the save is
+     * for a ticket of its own („Ticket hinzufügen“, `stay`). An existing
+     * event never does.
      */
-    async savedNewEventId(before) {
-      try {
-        const response = await ApiEventService.getEvents();
-        const created = (response.data || []).filter(
-          (event) =>
-            !before.has(event.id) &&
-            event.information?.name === this.form.information.name
-        );
-        return created.length === 1 ? created[0].id : null;
-      } catch (error) {
-        return null;
-      }
+    createsTicket({ isNew, stay }) {
+      return isNew && !stay && this.registrationMode === REGISTRATION.PORTAL;
     },
     /**
      * A save can move the review (the first publication wish submits the

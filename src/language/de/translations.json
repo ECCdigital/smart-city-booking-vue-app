@@ -1526,7 +1526,7 @@
           "keepEditing": "Weiter bearbeiten"
         },
         "addHint": "Öffnet einen kurzen Dialog mit Name, Anzahl und Preis. Alles Weitere zum Ticket steht im Detail-Modus.",
-        "saveFirst": "Die Veranstaltung ist noch nicht gespeichert. Sie wird gespeichert, bevor das erste Ticket entsteht.",
+        "saveFirst": "Beim Speichern entsteht ein kostenfreies Ticket. Preis und Anzahl ändern Sie danach im Tab „Tickets“, oder Sie legen hier gleich ein eigenes an.",
         "loadFailed": "Die Tickets ließen sich nicht laden.",
         "factEnd": "Tickets sind buchbar, bis die Veranstaltung endet.",
         "factPlaces": "Die Teilnahmeplätze gelten für alle Tickets zusammen. Sind sie vergeben, ist kein Ticket mehr buchbar.",
