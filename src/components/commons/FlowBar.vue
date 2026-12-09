@@ -55,7 +55,8 @@ export default {
       </h1>
       <v-tooltip v-if="id" bottom>
         <template v-slot:activator="{ on, attrs }">
-          <span
+          <button
+            type="button"
             class="flow-bar__id text--secondary"
             v-bind="attrs"
             v-on="on"
@@ -66,7 +67,7 @@ export default {
               $t("bookable.edit.id", { id })
             }}</span>
             <v-icon x-small class="ml-1 flex-shrink-0">mdi-content-copy</v-icon>
-          </span>
+          </button>
         </template>
         <span>{{ $t("bookable.edit.copyId.tooltip") }}</span>
       </v-tooltip>
@@ -180,6 +181,10 @@ export default {
   min-width: 0;
   margin: -2px -6px;
   padding: 2px 6px;
+  font-family: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
   border-radius: var(--scb-radius-control);
   cursor: pointer;
   transition: background-color var(--scb-motion-base),
@@ -189,6 +194,11 @@ export default {
 .flow-bar__id:hover {
   background-color: var(--scb-hover-tint-strong);
   color: var(--v-primary-base);
+}
+
+.flow-bar__id:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--v-primary-base);
 }
 
 .flow-bar__id-text {

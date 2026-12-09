@@ -128,4 +128,19 @@ describe("EventEdit: a date field whose text names no day", () => {
     expect(start.element.value).toBe("21.11.20");
     expect(startMessages(wrapper)).not.toEqual([]);
   });
+
+  it("refuses the save while a time names no time of day", async () => {
+    const wrapper = await mountSaved();
+    const start = wrapper.find("input[data-test='event-start-time']");
+    expect(start.element.value).toBe("18:00");
+
+    // Something else changed, so the save bar takes the click.
+    await wrapper.find("input[data-test='event-end-time']").setValue("21:00");
+    await start.setValue("25:00");
+    await wrapper.find(".save-bar-btn--primary").trigger("click");
+    await flushPromises();
+
+    expect(ApiEventService.addEvent).not.toHaveBeenCalled();
+    expect(start.element.value).toBe("25:00");
+  });
 });

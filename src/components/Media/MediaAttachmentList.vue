@@ -135,7 +135,7 @@
                     label="Beschreibung"
                     :placeholder="
                       plain
-                        ? 'Liste der Materialien, die Sie mitbringen'
+                        ? $t('attachment.plain.descriptionPlaceholder')
                         : 'Ich habe die Nutzungsbedingungen gelesen und akzeptiere sie.'
                     "
                     hide-details
@@ -209,7 +209,7 @@
       <div class="text-body-2 grey--text text--darken-1 mb-4">
         {{
           plain
-            ? "Fügen Sie Dateien zum Herunterladen hinzu, z. B. eine Materialliste"
+            ? $t("attachment.plain.emptyHint")
             : "Fügen Sie Dokumente wie Nutzungsbedingungen oder Anleitungen hinzu"
         }}
       </div>

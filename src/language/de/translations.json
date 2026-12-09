@@ -3831,6 +3831,10 @@
         "title": "Fehler beim Herunterladen",
         "message": "Die Datei konnte nicht heruntergeladen werden."
       }
+    },
+    "plain": {
+      "descriptionPlaceholder": "Liste der Materialien, die Sie mitbringen",
+      "emptyHint": "Fügen Sie Dateien zum Herunterladen hinzu, z. B. eine Materialliste"
     }
   },
   "accessPoint": {

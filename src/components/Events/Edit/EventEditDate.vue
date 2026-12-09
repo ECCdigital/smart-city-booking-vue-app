@@ -5,8 +5,8 @@ import DateField from "@/components/commons/DateField.vue";
 import TimeField from "@/components/commons/TimeField.vue";
 
 /**
- * The tab „Termin“: begin and end, each with date and time. A date whose
- * text names no day holds none, so the save waits for a real one.
+ * The tab „Termin“: begin and end, each with date and time. A date or time
+ * whose text names none holds none, so the save waits for a real one.
  */
 export default {
   name: "EventEditDate",
@@ -80,6 +80,7 @@ export default {
           :error="errorsFor('start').length > 0"
           data-test="event-start-time"
           @input="update('information', 'startTime', $event)"
+          @invalid="update('information', 'startTime', null)"
         />
       </v-col>
     </v-row>
@@ -102,6 +103,7 @@ export default {
           :error="errorsFor('end').length > 0"
           data-test="event-end-time"
           @input="update('information', 'endTime', $event)"
+          @invalid="update('information', 'endTime', null)"
         />
       </v-col>
     </v-row>

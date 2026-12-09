@@ -8,7 +8,7 @@
       { 'event-card--unavailable': !item.isPublic },
     ]"
     hover
-    @click="navigateToEdit"
+    @click="navigateToEdit()"
   >
     <div class="event-card-header position-relative">
       <div class="menu-container">

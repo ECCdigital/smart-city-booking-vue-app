@@ -121,3 +121,44 @@ describe("TimeField", () => {
     expect(wrapper.text()).not.toContain("Uhr");
   });
 });
+
+describe("TimeField: a typed text that names no time", () => {
+  const mountField = () =>
+    mountComponent(TimeField, { propsData: { value: "10:00" } });
+
+  it("is reported, so the caller does not keep the time it had", async () => {
+    const wrapper = mountField();
+
+    await wrapper.find("input").setValue("25:00");
+
+    expect(wrapper.emitted("invalid")).toBeTruthy();
+    expect(wrapper.emitted("input")).toBeUndefined();
+  });
+
+  it("is repaired by the time picked, also the one it had", async () => {
+    const wrapper = mountField();
+    const input = wrapper.find("input");
+    await input.setValue("25:00");
+    await input.trigger("blur");
+
+    await wrapper.setData({ open: true });
+    wrapper.findComponent({ name: "v-time-picker" }).vm.$emit("input", "10:00");
+    await wrapper.vm.$nextTick();
+
+    expect(input.element.value).toBe("10:00");
+    expect(fieldMessages(wrapper)).toEqual([]);
+    expect(wrapper.emitted("input")).toBeUndefined();
+  });
+
+  it("hands on another time picked", async () => {
+    const wrapper = mountField();
+    await wrapper.find("input").setValue("25:00");
+
+    await wrapper.setData({ open: true });
+    wrapper.findComponent({ name: "v-time-picker" }).vm.$emit("input", "11:15");
+    await wrapper.vm.$nextTick();
+
+    expect(wrapper.find("input").element.value).toBe("11:15");
+    expect(wrapper.emitted("input")).toEqual([["11:15"]]);
+  });
+});
