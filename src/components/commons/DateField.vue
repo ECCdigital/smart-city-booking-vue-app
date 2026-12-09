@@ -8,9 +8,11 @@ import { formatGermanDate, parseGermanDate } from "@/utils/dateInput";
  * Vuetify's date picker just beneath it (German, the week from Monday),
  * where a click on a day takes it. The value is `YYYY-MM-DD`; a typed text
  * is handed on once it names a real day, an emptied field as `null`. A text
- * that names none says so when the field is left, unless the caller checks
- * the text itself (`rules`). Other attributes (`label`, `rules`,
- * `error-messages`, `data-test` …) land on the field.
+ * that names none, or not yet, is reported (`invalid`), so the caller does
+ * not keep the day the field no longer shows; the field says so when it is
+ * left, unless the caller checks the text itself (`rules`). Other
+ * attributes (`label`, `rules`, `error-messages`, `data-test` …) land on
+ * the field.
  */
 export default {
   name: "DateField",
@@ -77,7 +79,8 @@ export default {
         return;
       }
       const iso = parseGermanDate(text);
-      if (iso && iso !== this.value) this.$emit("input", iso);
+      if (!iso) this.$emit("invalid");
+      else if (iso !== this.value) this.$emit("input", iso);
     },
     onLeave() {
       this.invalid = !!this.text && !parseGermanDate(this.text);
