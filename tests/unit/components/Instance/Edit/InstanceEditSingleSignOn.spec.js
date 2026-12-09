@@ -41,10 +41,7 @@ function bffAnswer(origins, allowlist = "active") {
     addresses: origins.map((origin) => ({
       origin,
       redirectUris: [`${origin}/admin/api/auth/sso/callback`],
-      postLogoutRedirectUris: [
-        `${origin}/admin/login`,
-        `${origin}/admin/api/auth/sso/login*`,
-      ],
+      postLogoutRedirectUris: [`${origin}/admin/login`],
     })),
   };
 }
@@ -171,6 +168,60 @@ describe("InstanceEditSingleSignOn clients", () => {
       expect(applications.find((a) => a.id === "card-1")).toEqual(cardAuth());
     }
   );
+});
+
+describe("InstanceEditSingleSignOn kc_idp_hint", () => {
+  const LABEL = "kc_idp_hint (optional)";
+
+  function emittedKeycloak(wrapper) {
+    const { applications } = wrapper.emitted("update:instance").at(-1)[0];
+    return applications.find((a) => a.id === "keycloak");
+  }
+
+  it("shows the stored hint and says it is the alias of an identity provider, sent with the silent check only", async () => {
+    const wrapper = mountTab({
+      instance: instance({ applications: [keycloak({ kcIdpHint: "staff" })] }),
+    });
+    await openConnection(wrapper);
+
+    const hint = field(wrapper, LABEL);
+    expect(hint.find("input").element.value).toBe("staff");
+    expect(hint.text()).toContain("Alias eines Identity Providers im Realm");
+    expect(hint.text()).toContain("staff");
+    expect(hint.text()).toContain("nur beim stillen Check");
+    expect(hint.text()).toContain("nicht beim Login mit Klick");
+    expect(hint.text()).toContain("im Admin UI im BFF-Modus");
+  });
+
+  it("hands the typed alias on without the blanks at its edges", async () => {
+    const wrapper = mountTab({
+      instance: instance({ applications: [keycloak(), cardAuth()] }),
+    });
+    await openConnection(wrapper);
+
+    await field(wrapper, LABEL).find("input").setValue("  staff ");
+    await settle(wrapper);
+
+    expect(emittedKeycloak(wrapper).kcIdpHint).toBe("staff");
+    expect(
+      wrapper
+        .emitted("update:instance")
+        .at(-1)[0]
+        .applications.find((a) => a.id === "card-1")
+    ).toEqual(cardAuth());
+  });
+
+  it("hands an emptied field on as no hint", async () => {
+    const wrapper = mountTab({
+      instance: instance({ applications: [keycloak({ kcIdpHint: "staff" })] }),
+    });
+    await openConnection(wrapper);
+
+    await field(wrapper, LABEL).find("input").setValue("   ");
+    await settle(wrapper);
+
+    expect(emittedKeycloak(wrapper).kcIdpHint).toBe("");
+  });
 });
 
 function statusCard(wrapper) {
@@ -345,6 +396,22 @@ describe("InstanceEditSingleSignOn step „Realm anlegen“", () => {
     ]);
     expect(step.text()).toContain("Keycloak 26.x ab 26.7.3");
     expect(step.text()).toContain("empfohlen 26.8.x");
+  });
+
+  it("names the identity provider of kc_idp_hint and its prompt=none forward, only with a hint", async () => {
+    const wrapper = mountTab({
+      instance: instance({ applications: [keycloak({ kcIdpHint: "staff" })] }),
+    });
+
+    const step = await openStep(wrapper, "Realm anlegen");
+
+    expect(settings(step)).toEqual([
+      "Realm name biletado",
+      "Issuer https://sso.example.de/realms/biletado",
+      "Alias staff",
+      "Accepts prompt=none forward from client On",
+    ]);
+    expect(step.text()).toContain("Identity Provider mit dem Alias staff");
   });
 });
 
@@ -539,10 +606,7 @@ describe("InstanceEditSingleSignOn Rücksprungadressen in direct mode", () => {
             `${ORIGIN}/admin/login/sso`,
             `${ORIGIN}/admin/silent-check-sso.html`,
           ],
-          "Valid post logout redirect URIs": [
-            `${ORIGIN}/admin/`,
-            `${ORIGIN}/admin/login/sso*`,
-          ],
+          "Valid post logout redirect URIs": [`${ORIGIN}/admin/`],
           "Web origins": [ORIGIN],
         },
       },
@@ -552,16 +616,13 @@ describe("InstanceEditSingleSignOn Rücksprungadressen in direct mode", () => {
           "Valid redirect URIs": [
             "https://portal.example.de/api/auth/sso/callback",
           ],
-          "Valid post logout redirect URIs": [
-            "https://portal.example.de/api/auth/sso/login*",
-          ],
           "Web origins": ["https://portal.example.de"],
         },
       },
     ]);
   });
 
-  it("marks only the entry for „Benutzer wechseln“ with * and no Web origin with +", async () => {
+  it("marks no entry with * and no Web origin with +", async () => {
     const wrapper = mountTab();
 
     const step = await openStep(wrapper, ADDRESSES);
@@ -569,10 +630,7 @@ describe("InstanceEditSingleSignOn Rücksprungadressen in direct mode", () => {
       Object.values(address.fields).flat()
     );
 
-    expect(entries.filter((entry) => entry.includes("*"))).toEqual([
-      `${ORIGIN}/admin/login/sso*`,
-      "https://portal.example.de/api/auth/sso/login*",
-    ]);
+    expect(entries.filter((entry) => entry.includes("*"))).toEqual([]);
     expect(entries.some((entry) => entry.includes("+"))).toBe(false);
     expect(values(step).every((value) => value.copy)).toBe(true);
   });
@@ -697,7 +755,6 @@ describe("InstanceEditSingleSignOn Rücksprungadressen in BFF mode without an an
         ],
         "Valid post logout redirect URIs": [
           "‹Rücksprungadresse des BFF nach der Abmeldung›",
-          "‹Rücksprungadresse des BFF für „Benutzer wechseln“›",
         ],
         "Web origins": [ORIGIN],
       },
@@ -733,10 +790,7 @@ describe("InstanceEditSingleSignOn Rücksprungadressen in BFF mode with the BFF'
         app: "Admin UI",
         fields: {
           "Valid redirect URIs": [`${ORIGIN}/admin/api/auth/sso/callback`],
-          "Valid post logout redirect URIs": [
-            `${ORIGIN}/admin/login`,
-            `${ORIGIN}/admin/api/auth/sso/login*`,
-          ],
+          "Valid post logout redirect URIs": [`${ORIGIN}/admin/login`],
           "Web origins": [ORIGIN],
         },
       },
@@ -748,7 +802,6 @@ describe("InstanceEditSingleSignOn Rücksprungadressen in BFF mode with the BFF'
           ],
           "Valid post logout redirect URIs": [
             "https://booking.example.de/admin/login",
-            "https://booking.example.de/admin/api/auth/sso/login*",
           ],
           "Web origins": ["https://booking.example.de"],
         },
@@ -758,9 +811,6 @@ describe("InstanceEditSingleSignOn Rücksprungadressen in BFF mode with the BFF'
         fields: {
           "Valid redirect URIs": [
             "https://portal.example.de/api/auth/sso/callback",
-          ],
-          "Valid post logout redirect URIs": [
-            "https://portal.example.de/api/auth/sso/login*",
           ],
           "Web origins": ["https://portal.example.de"],
         },
@@ -785,10 +835,7 @@ describe("InstanceEditSingleSignOn Rücksprungadressen in BFF mode with the BFF'
     const [adminUi, ...others] = addresses(step);
     expect(adminUi.fields).toEqual({
       "Valid redirect URIs": [`${ORIGIN}/admin/api/auth/sso/callback`],
-      "Valid post logout redirect URIs": [
-        `${ORIGIN}/admin/login`,
-        `${ORIGIN}/admin/api/auth/sso/login*`,
-      ],
+      "Valid post logout redirect URIs": [`${ORIGIN}/admin/login`],
       "Web origins": [ORIGIN],
     });
     expect(others.map((address) => address.app)).toEqual(["Storefront"]);
@@ -804,7 +851,6 @@ describe("InstanceEditSingleSignOn Rücksprungadressen in BFF mode with the BFF'
       "Valid redirect URIs": ["‹Rücksprungadresse des BFF nach der Anmeldung›"],
       "Valid post logout redirect URIs": [
         "‹Rücksprungadresse des BFF nach der Abmeldung›",
-        "‹Rücksprungadresse des BFF für „Benutzer wechseln“›",
       ],
       "Web origins": [ORIGIN],
     });
@@ -986,6 +1032,25 @@ describe("InstanceEditSingleSignOn Anleitung als Text", () => {
     ]);
   });
 
+  it("copies the identity provider of kc_idp_hint in the step „Realm anlegen“", async () => {
+    const wrapper = mountTabWithToasts({
+      instance: instance({ applications: [keycloak({ kcIdpHint: "staff" })] }),
+    });
+
+    const text = await copiedGuide(wrapper);
+
+    expect(text).toContain(
+      [
+        "1. Realm anlegen",
+        "   Realm name: biletado",
+        "   Issuer: https://sso.example.de/realms/biletado",
+        "   Alias: staff",
+        "   Accepts prompt=none forward from client: On",
+      ].join("\n")
+    );
+    expect(text).toContain("Identity Provider mit dem Alias staff");
+  });
+
   it("says in a toast that the Anleitung is in the clipboard", async () => {
     const wrapper = mountTabWithToasts();
 
@@ -1060,18 +1125,15 @@ describe("InstanceEditSingleSignOn Anleitung als Text", () => {
         `       ${ORIGIN}/admin/silent-check-sso.html`,
         "     Valid post logout redirect URIs:",
         `       ${ORIGIN}/admin/`,
-        `       ${ORIGIN}/admin/login/sso*  („Benutzer wechseln“)`,
         "     Web origins:",
         `       ${ORIGIN}`,
         "   Jede weitere Domain des Admin UI braucht dieselben Einträge, mit ihrer eigenen Adresse.",
         "   Storefront: https://portal.example.de",
         "     Valid redirect URIs:",
         "       https://portal.example.de/api/auth/sso/callback",
-        "     Valid post logout redirect URIs:",
-        "       https://portal.example.de/api/auth/sso/login*  („Benutzer wechseln“)",
         "     Web origins:",
         "       https://portal.example.de",
-        "   Am Web-Client biletado-web, je Eintrag eine Zeile. Jede Rücksprungadresse gilt genau so; nur die für „Benutzer wechseln“ endet mit *. Web origins sind die genauen Adressen, ohne +.",
+        "   Am Web-Client biletado-web, je Eintrag eine Zeile. Jede Rücksprungadresse gilt genau so, ohne *. Web origins sind die genauen Adressen, ohne +.",
         "",
         "4. Audience-Mapper anlegen",
       ].join("\n")
@@ -1132,7 +1194,6 @@ describe("InstanceEditSingleSignOn Anleitung als Text", () => {
         "       ‹Rücksprungadresse des BFF nach der Anmeldung›",
         "     Valid post logout redirect URIs:",
         "       ‹Rücksprungadresse des BFF nach der Abmeldung›",
-        "       ‹Rücksprungadresse des BFF für „Benutzer wechseln“›  („Benutzer wechseln“)",
         "     Web origins:",
         `       ${ORIGIN}`,
         "   Storefront: https://portal.example.de",
@@ -1257,11 +1318,11 @@ const STOREFRONT_APP = {
   app: "storefront",
   origin: "https://portal.example.de",
   redirectUris: ["https://portal.example.de/api/auth/sso/callback"],
-  postLogoutRedirectUris: ["https://portal.example.de/api/auth/sso/login*"],
+  postLogoutRedirectUris: [],
 };
 
 describe("InstanceEditSingleSignOn „Realm prüfen“ request", () => {
-  it("sends the mode direct and the Rücksprungadressen the Anleitung shows, with * on „Benutzer wechseln“", async () => {
+  it("sends the mode direct and the Rücksprungadressen the Anleitung shows", async () => {
     const wrapper = mountTab();
 
     await runCheck(wrapper);
@@ -1277,10 +1338,7 @@ describe("InstanceEditSingleSignOn „Realm prüfen“ request", () => {
             `${ORIGIN}/admin/login/sso`,
             `${ORIGIN}/admin/silent-check-sso.html`,
           ],
-          postLogoutRedirectUris: [
-            `${ORIGIN}/admin/`,
-            `${ORIGIN}/admin/login/sso*`,
-          ],
+          postLogoutRedirectUris: [`${ORIGIN}/admin/`],
         },
         STOREFRONT_APP,
       ],
@@ -1509,10 +1567,7 @@ function bffApp(origin) {
     app: "adminUi",
     origin,
     redirectUris: [`${origin}/admin/api/auth/sso/callback`],
-    postLogoutRedirectUris: [
-      `${origin}/admin/login`,
-      `${origin}/admin/api/auth/sso/login*`,
-    ],
+    postLogoutRedirectUris: [`${origin}/admin/login`],
   };
 }
 
@@ -1805,7 +1860,6 @@ describe("InstanceEditSingleSignOn „Realm prüfen“ result for „Web-Client 
 
 describe("InstanceEditSingleSignOn „Realm prüfen“ result for the Rücksprungadressen and Web Origins", () => {
   const PORTAL_CALLBACK = "https://portal.example.de/api/auth/sso/callback";
-  const PORTAL_SWITCH = "https://portal.example.de/api/auth/sso/login*";
 
   it("shows per Rücksprungadresse and per Adresse whether Keycloak accepts it, with the reason", async () => {
     const wrapper = await checked([
@@ -1845,13 +1899,13 @@ describe("InstanceEditSingleSignOn „Realm prüfen“ result for the Rücksprun
             reason: "post_logout_redirect_accepted",
           },
           {
-            label: `${ORIGIN}/admin/login/sso*`,
+            label: `${SECOND}/admin/`,
             status: "fail",
             reason: "post_logout_redirect_rejected",
             details: { httpStatus: 400 },
           },
           {
-            label: PORTAL_SWITCH,
+            label: `${ORIGIN}/admin/login`,
             status: "na",
             reason: "unexpected_response",
             details: {
@@ -1907,8 +1961,7 @@ describe("InstanceEditSingleSignOn „Realm prüfen“ result for the Rücksprun
     expect(postLogout.parts[1].sentence).toContain(
       "fehlt unter Valid post logout redirect URIs"
     );
-    expect(postLogout.parts[1].sentence).toContain("„Benutzer wechseln“");
-    expect(postLogout.parts[1].sentence).toContain("*");
+    expect(postLogout.parts[1].sentence).not.toContain("„Benutzer wechseln“");
     expect(postLogout.parts[2].sentence).toContain("HTTP 302");
     expect(postLogout.parts[2].sentence).toContain(
       "https://sso.example.de/elsewhere"
@@ -1946,7 +1999,7 @@ describe("InstanceEditSingleSignOn „Realm prüfen“ result for the Rücksprun
         reason: "post_logout_redirect_accepted",
         parts: [
           {
-            label: PORTAL_SWITCH,
+            label: `${ORIGIN}/admin/`,
             status: "ok",
             reason: "post_logout_redirect_accepted",
           },
@@ -2704,5 +2757,100 @@ describe("InstanceEditSingleSignOn „Realm prüfen“ result after an edit", ()
     expect(summary(wrapper)).toBeNull();
     expect(stepState(stepTitled(wrapper, "Realm anlegen"))).toBeNull();
     expect(lockReason(wrapper)).toBeNull();
+  });
+});
+
+describe("InstanceEditSingleSignOn „Realm prüfen“ result for kc_idp_hint", () => {
+  const REALM = "Realm anlegen";
+  const HINT_TITLE = "Identity Provider aus kc_idp_hint";
+
+  it("shows the row in „Realm anlegen“ as erfüllt when the realm forwards to the identity provider", async () => {
+    const wrapper = await checked(
+      [
+        REALM_OK,
+        {
+          id: 11,
+          status: "ok",
+          reason: "idp_hint_forwarded",
+          details: { hint: "staff" },
+        },
+      ],
+      {
+        instance: instance({
+          applications: [keycloak({ kcIdpHint: "staff" })],
+        }),
+      }
+    );
+
+    const step = stepTitled(wrapper, REALM);
+    expect(stepState(step)).toBe("erfüllt");
+    const rows = checkRows(await openStep(wrapper, REALM));
+    expect(rows.map((row) => row.title)).toEqual([
+      "Realm und Issuer",
+      HINT_TITLE,
+    ]);
+    const [, row] = rows;
+    expect(row.status).toBe("erfüllt");
+    expect(row.sentence).toBe(
+      "Der Realm leitet die stille Anmeldung mit dem Hint „staff“ an den Identity Provider weiter."
+    );
+  });
+
+  it("warns, opens the step and names both causes when the realm answers login_required", async () => {
+    const wrapper = await checked(
+      [
+        REALM_OK,
+        {
+          id: 11,
+          status: "warn",
+          reason: "idp_hint_not_forwarded",
+          details: { hint: "staff", error: "login_required" },
+        },
+      ],
+      {
+        instance: instance({
+          applications: [keycloak({ kcIdpHint: "staff" })],
+        }),
+      }
+    );
+
+    const step = stepTitled(wrapper, REALM);
+    expect(stepState(step)).toBe("Warnung");
+    expect(isOpen(step)).toBe(true);
+    const [, row] = checkRows(step);
+    expect(row.title).toBe(HINT_TITLE);
+    expect(row.status).toBe("Warnung");
+    expect(row.sentence).toContain("„staff“");
+    expect(row.sentence).toContain("login_required");
+    expect(row.sentence).toContain("keinen Identity Provider mit dem Alias");
+    expect(row.sentence).toContain("„Accepts prompt=none forward from client“");
+    expect(row.sentence).toContain("Anmeldung mit Klick");
+    expect(counts(wrapper)).toEqual(["1 Warnung", "1 erfüllt"]);
+  });
+
+  it("shows nicht prüfbar like every row with a probe when the realm cannot be reached", async () => {
+    const url = `${ISSUER}/protocol/openid-connect/auth`;
+    const wrapper = await checked(
+      [
+        REALM_OK,
+        {
+          id: 11,
+          status: "na",
+          reason: "unreachable",
+          details: { url, code: "ECONNREFUSED" },
+        },
+      ],
+      {
+        instance: instance({
+          applications: [keycloak({ kcIdpHint: "staff" })],
+        }),
+      }
+    );
+
+    const step = stepTitled(wrapper, REALM);
+    expect(stepState(step)).toBe("nicht prüfbar");
+    const [, row] = checkRows(step);
+    expect(row.title).toBe(HINT_TITLE);
+    expect(row.sentence).toBe(`${url} ist nicht erreichbar (ECONNREFUSED).`);
   });
 });

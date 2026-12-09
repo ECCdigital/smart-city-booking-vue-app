@@ -1,6 +1,6 @@
 import i18n from "@/language/index";
 import FormatService from "@/services/FormatService";
-import { isRejectedOrCancelled } from "@/utils/bookingStatus";
+import { BOOKING_STATUS, isRejectedOrCancelled } from "@/utils/bookingStatus";
 
 /**
  * The refund state of a cancelled booking (glossary „Erstattungsstand“):
@@ -14,26 +14,65 @@ export const REFUND_STATE = Object.freeze({
   COMPLETED: "completed",
 });
 
-const REFUND_STATE_MARKERS = {
-  [REFUND_STATE.OPEN]: {
-    color: "warning",
-    textColor: "white",
-    icon: "mdi-cash-refund",
+/**
+ * What a cancellation leaves to settle by hand, each a marker beside
+ * Storniert with the values of `REFUND_STATE`:
+ *
+ * - `refund`: whether the refund of a paid booking has been paid out;
+ * - `payment`: whether the share kept of a booking cancelled before it was
+ *   paid has come in („Restzahlung“).
+ *
+ * The backend writes `open` at the cancellation where one is due and drops it
+ * with a reinstatement; the administration sets `completed` by hand. Both are
+ * left out for a reader whose reach is *own*.
+ */
+const SETTLEMENTS = {
+  refund: {
+    field: "refundState",
+    texts: "booking.refundState",
+    openIcon: "mdi-cash-refund",
   },
-  [REFUND_STATE.COMPLETED]: {
-    color: "grey lighten-1",
-    textColor: "grey darken-3",
-    icon: "mdi-cash-check",
+  payment: {
+    field: "paymentState",
+    texts: "booking.paymentState",
+    openIcon: "mdi-cash-clock",
   },
 };
 
-/**
- * The booking's refund state, or `null` where none is due - and where the
- * reader's reach is *own*, since the backend leaves it out for them.
- */
-export function refundStateOf(booking) {
-  const state = booking?.cancellationRefund?.refundState;
+function settlementStateOf(booking, kind) {
+  const state = booking?.cancellationRefund?.[SETTLEMENTS[kind].field];
   return Object.values(REFUND_STATE).includes(state) ? state : null;
+}
+
+/** The chip of a settlement state, as `freeMarker()`; `null` for none. */
+function settlementMarker(kind, state) {
+  if (!Object.values(REFUND_STATE).includes(state)) return null;
+  const look =
+    state === REFUND_STATE.OPEN
+      ? {
+          color: "warning",
+          textColor: "white",
+          icon: SETTLEMENTS[kind].openIcon,
+        }
+      : {
+          color: "grey lighten-1",
+          textColor: "grey darken-3",
+          icon: "mdi-cash-check",
+        };
+  return {
+    label: i18n.t(`${SETTLEMENTS[kind].texts}.marker.${state}`),
+    ...look,
+  };
+}
+
+/** The booking's refund state, or `null` where none is due. */
+export function refundStateOf(booking) {
+  return settlementStateOf(booking, "refund");
+}
+
+/** The booking's payment state („Restzahlung“), or `null` where none is owed. */
+export function paymentStateOf(booking) {
+  return settlementStateOf(booking, "payment");
 }
 
 /** The list's refund filter: the bookings whose refund state is among `states`. */
@@ -41,13 +80,26 @@ export function filterBookingsByRefundState(bookings, states) {
   return bookings.filter((booking) => states.includes(refundStateOf(booking)));
 }
 
-/** The chip of a refund state beside the booking's state, as `freeMarker()`; `null` for none. */
+/** The list's filter of the remaining payment, as `filterBookingsByRefundState`. */
+export function filterBookingsByPaymentState(bookings, states) {
+  return bookings.filter((booking) => states.includes(paymentStateOf(booking)));
+}
+
+/** The chip of a refund state; `null` for none. */
 export function refundStateMarker(state) {
-  if (!REFUND_STATE_MARKERS[state]) return null;
-  return {
-    label: i18n.t(`booking.refundState.marker.${state}`),
-    ...REFUND_STATE_MARKERS[state],
-  };
+  return settlementMarker("refund", state);
+}
+
+/** The chip of a payment state („Restzahlung“); `null` for none. */
+export function paymentStateMarker(state) {
+  return settlementMarker("payment", state);
+}
+
+/** The chips beside Storniert: refund, then remaining payment, each where one is set. */
+export function settlementMarkers(booking) {
+  return Object.keys(SETTLEMENTS)
+    .map((kind) => settlementMarker(kind, settlementStateOf(booking, kind)))
+    .filter(Boolean);
 }
 
 export const HOURS_PER_DAY = 24;
@@ -273,6 +325,32 @@ export function getCancellationRefundAudit(booking) {
 }
 
 /**
+ * Whether the audit is of a booking cancelled before it was paid: nothing
+ * comes back, the share kept is still owed. `false` for a rejected request,
+ * for an audit that does not say where the booking was cancelled from, and
+ * for a withdrawn booking (`status`, where given): its payment lapses.
+ */
+export function isUnpaidCancellation(audit, status) {
+  return (
+    !!audit &&
+    status !== BOOKING_STATUS.WITHDRAWN &&
+    !audit.rejection &&
+    !!audit.cancelledFrom &&
+    audit.cancelledFrom !== BOOKING_STATUS.CONFIRMED
+  );
+}
+
+/**
+ * The share an audit leaves owed: what was kept of a booking cancelled
+ * before it was paid, `0` where nothing is owed. Read off the cancellation
+ * alone - whether the customer paid since is not recorded.
+ */
+export function amountDueOf(audit) {
+  if (!isUnpaidCancellation(audit)) return 0;
+  return Math.max(0, Number(audit.cancellationFeeEur) || 0);
+}
+
+/**
  * The refund of `originalAmountEur` at `percentage`, rounded to the cent -
  * the one rounding of the refund the frontend knows, shared by the refund
  * preview and the payment hint.
@@ -303,14 +381,53 @@ export function expectedRefundEur(preview, refundPercentage) {
 }
 
 /**
+ * The administration's cancellation keeps everything: an override of 0 %,
+ * or, without one, a preview that refunds nothing on any booking. A preview
+ * still loading, failed or without amounts is not known to refund nothing,
+ * so the bank details stay asked for.
+ */
+export function refundsNothing(preview, refundPercentage) {
+  if (!preview) return false;
+  if (refundPercentage !== undefined) return Number(refundPercentage) === 0;
+  const entries = Array.isArray(preview.bookings)
+    ? preview.bookings
+    : [preview];
+  return (
+    entries.length > 0 &&
+    entries.every((entry) => entry && entry.refundAmountEur === 0)
+  );
+}
+
+/**
+ * The headings and notes of the refund panel on the pages of the
+ * cancellation link. A booking not paid yet gets nothing back: its texts
+ * speak of what drops away and what is still due, not of a refund.
+ *
+ * @returns {{ title: string, footer: string, previewError: string, policyKey: string }} `policyKey` goes to `refundPolicyText`
+ */
+export function customerRefundWording(unpaid) {
+  const suffix = unpaid ? "Unpaid" : "";
+  const t = (key) => i18n.t(`booking.cancellationRefund.${key}${suffix}`);
+  return {
+    title: t("expectedTitle"),
+    footer: t("finalAmountHint"),
+    previewError: t("previewError"),
+    policyKey: `userPolicySummary${suffix}`,
+  };
+}
+
+/**
  * The payment hint of the reject dialogs: whether the customer has paid, and
  * what the cancellation leaves them - money back, a fee still to pay, or
  * nothing more, all settled. Mirrors the cancellation document: a paid
  * booking gets the refund back, an unpaid one owes the fee only. A rejected
  * request costs nothing: what was paid comes back in full, without a
  * preview to weigh. `refundAmountEur` is `null` while no
- * preview is at hand; `previewFailed` tells a failed preview from one still
+ * preview is at hand; `feeEur`, where given, is the share kept as the preview
+ * names it, else it is the price less the refund; `previewFailed` tells a failed preview from one still
  * loading - the amount is then unknown, though the tenant's tiers still apply.
+ * `customer` words the same outcome for the booker on the pages of the
+ * cancellation link, addressing them directly.
  *
  * @returns {{ type: string, status: string, text: string }} The alert's type, its bold line and the line under it
  */
@@ -320,10 +437,14 @@ export function rejectPaymentOutcome({
   paid,
   priceEur,
   refundAmountEur,
+  feeEur = null,
   previewFailed,
+  customer = false,
 }) {
-  const t = (key, values) =>
-    i18n.t(`booking.reject.dialog.payment.${key}`, values);
+  const scope = customer
+    ? "booking.userCancellation.payment"
+    : "booking.reject.dialog.payment";
+  const t = (key, values) => i18n.t(`${scope}.${key}`, values);
   const currency = (value) => FormatService.currency(Number(value || 0));
 
   if (free) {
@@ -360,8 +481,11 @@ export function rejectPaymentOutcome({
     return { type: "warning", status, text: t("feeUnknown") };
   }
   if (refundAmountEur === null) return { type: "info", status, text: "" };
-  const fee = Math.round((Number(priceEur || 0) - refundAmountEur) * 100) / 100;
+  const fee =
+    feeEur === null
+      ? Math.round((Number(priceEur || 0) - refundAmountEur) * 100) / 100
+      : feeEur;
   return fee > 0
     ? { type: "warning", status, text: t("feeDue", { amount: currency(fee) }) }
-    : { type: "success", status, text: t("settled") };
+    : { type: "success", status, text: t("dropped") };
 }

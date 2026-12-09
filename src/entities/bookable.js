@@ -56,6 +56,7 @@ export default class Bookable {
       },
     ];
     this.priceType = "per-item";
+    this.priceCountStartedHours = false;
     this.priceValueAddedTax = 0;
     this.enableCoupons = true;
 
@@ -77,6 +78,7 @@ export default class Bookable {
     this.customFieldDefinitions = [];
     this.customFieldValues = [];
     this.customFields = [];
+    this.uploadFieldDefinitions = [];
 
     this.externalProviders = [];
 

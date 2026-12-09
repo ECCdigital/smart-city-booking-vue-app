@@ -106,13 +106,6 @@ function settingLine(setting) {
   return `${settingName(setting)}: ${setting.value.text}`;
 }
 
-/** A Rücksprungadresse; the one for „Benutzer wechseln“ says so. */
-function entryLine(value, t) {
-  return value.switchUser
-    ? `${value.text}  (${t(`${GUIDE}.switchUser`)})`
-    : value.text;
-}
-
 /** Per Adresse the app, then per field of the Web-Client its entries. */
 function addressLines(address, t) {
   return [
@@ -121,7 +114,7 @@ function addressLines(address, t) {
       address.fields.flatMap((field) => [
         `${field.name}:`,
         ...indent(
-          field.values.map((value) => entryLine(value, t)),
+          field.values.map((value) => value.text),
           LIST
         ),
       ]),

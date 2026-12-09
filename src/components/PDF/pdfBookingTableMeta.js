@@ -10,6 +10,14 @@ export const PDF_BOOKING_TABLE_META_KEYS = Object.keys(
 );
 
 /**
+ * Every switch off: the item table without booking number, period and
+ * payment, as `bookingItemsTable` of a receipt renders it (as in the backend).
+ */
+export const HIDDEN_PDF_BOOKING_TABLE_META = Object.fromEntries(
+  PDF_BOOKING_TABLE_META_KEYS.map((key) => [key, false])
+);
+
+/**
  * Resolves which booking metadata fields are shown inside PDF table partials.
  * Template variables (booking.id, booking.period, …) are always available
  * regardless of these flags.
@@ -76,6 +84,8 @@ export function enrichBookingTableMeta(tableMeta) {
       aggregatedInvoiceColumnCount - 1,
       0
     ),
+    useSplitAggregatedReceiptTotals: aggregatedReceiptColumnCount > 1,
+    useSplitAggregatedInvoiceTotals: aggregatedInvoiceColumnCount > 1,
     showAggregatedPaymentColumn: showPaymentInTable,
   };
 }
