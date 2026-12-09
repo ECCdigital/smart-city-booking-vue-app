@@ -71,6 +71,19 @@ export default {
         people: [
           ["organizer.name", f.eventOrganizer.name, "organizer"],
           ["contact.email", f.eventLocation.emailAddress, "emailAddress"],
+          // A contact person added has one row, leading to its first field
+          // missing.
+          ...(f.eventOrganizer.addContactPerson
+            ? [
+                [
+                  "people.contact",
+                  f.eventOrganizer.contactPersonName,
+                  this.issues.find((issue) =>
+                    issue.field.startsWith("contactPerson")
+                  )?.field || "contactPersonName",
+                ],
+              ]
+            : []),
         ],
         participation: [
           [

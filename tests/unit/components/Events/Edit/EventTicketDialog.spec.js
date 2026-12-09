@@ -138,3 +138,22 @@ describe("EventTicketDialog: the number of tickets", () => {
     );
   });
 });
+
+describe("EventTicketDialog: saving", () => {
+  it("creates a new ticket once when Enter is pressed twice while the save is pending", async () => {
+    const pending = deferred();
+    ApiBookablesService.createOrUpdateBookable.mockReturnValue(pending.promise);
+    await mountDialog();
+    const form = inDocument("ticket-title").closest("form");
+
+    form.dispatchEvent(new Event("submit"));
+    await flushPromises();
+    form.dispatchEvent(new Event("submit"));
+    await flushPromises();
+
+    expect(ApiBookablesService.createOrUpdateBookable).toHaveBeenCalledTimes(1);
+    expect(inDocument("ticket-save").disabled).toBe(true);
+    pending.resolve({});
+    await flushPromises();
+  });
+});

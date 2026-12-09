@@ -147,7 +147,8 @@ export default {
       }
     },
     async save() {
-      if (!this.loaded || !this.$refs.form.validate()) return;
+      // A save under way is not sent twice: a new ticket would be created twice.
+      if (this.saving || !this.loaded || !this.$refs.form.validate()) return;
       this.saving = true;
       this.failed = false;
       try {
@@ -269,7 +270,7 @@ export default {
         color="primary"
         depressed
         :loading="saving"
-        :disabled="loading || !loaded"
+        :disabled="loading || !loaded || saving"
         data-test="ticket-save"
         @click="save"
       >

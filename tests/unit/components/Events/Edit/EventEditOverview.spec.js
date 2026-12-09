@@ -56,3 +56,53 @@ describe("EventEditOverview: the place", () => {
     expect(placeBlock(wrapper).text()).not.toContain("Fehlt, ist aber Pflicht");
   });
 });
+
+const peopleBlock = (wrapper) =>
+  wrapper
+    .findAll(".event-overview__block")
+    .wrappers.find((block) => block.text().includes("Veranstalter"));
+
+async function withContactPerson(wrapper, contact) {
+  for (const [field, value] of Object.entries({
+    addContactPerson: true,
+    ...contact,
+  })) {
+    await wrapper.vm.$store.dispatch("events/updateForm", {
+      parent: "eventOrganizer",
+      field,
+      value,
+    });
+  }
+}
+
+describe("EventEditOverview: the contact person", () => {
+  it("marks a contact person with a field missing and leads to it", async () => {
+    const wrapper = await mountOverview([
+      {
+        field: "contactPersonPhoneNumber",
+        tab: "people",
+        key: "contactPersonPhoneNumber",
+      },
+    ]);
+    await withContactPerson(wrapper, { contactPersonName: "Erika Muster" });
+
+    expect(peopleBlock(wrapper).text()).toContain("Kontaktperson");
+    expect(peopleBlock(wrapper).text()).toContain("Fehlt, ist aber Pflicht");
+    await peopleBlock(wrapper)
+      .find("[data-test='overview-contactPersonPhoneNumber']")
+      .trigger("click");
+    expect(wrapper.emitted("go")).toEqual([
+      [{ tab: "people", field: "contactPersonPhoneNumber" }],
+    ]);
+  });
+
+  it("marks nothing for a complete contact person", async () => {
+    const wrapper = await mountOverview([]);
+    await withContactPerson(wrapper, { contactPersonName: "Erika Muster" });
+
+    expect(peopleBlock(wrapper).text()).toContain("Erika Muster");
+    expect(peopleBlock(wrapper).text()).not.toContain(
+      "Fehlt, ist aber Pflicht"
+    );
+  });
+});

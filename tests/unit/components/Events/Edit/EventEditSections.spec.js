@@ -243,6 +243,30 @@ describe("EventEditProgram", () => {
     expect(store.state.events.form.schedules).toHaveLength(1);
     expect(store.state.events.form.schedules[0].date).toBe("2026-11-21");
   });
+
+  it("keeps no time the field no longer shows, of a point and of a sub-point", async () => {
+    const { wrapper, store } = await mount(EventEditProgram, {
+      event: event([
+        {
+          id: "1",
+          date: "2026-11-21",
+          time: "10:00",
+          description: "Einlass",
+          schedules: [{ id: "2", time: "10:30", description: "Begrüßung" }],
+        },
+      ]),
+    });
+    const [pointTime, subTime] = wrapper.findAllComponents({
+      name: "TimeField",
+    }).wrappers;
+
+    await pointTime.find("input").setValue("1");
+    await subTime.find("input").setValue("1");
+
+    const [point] = store.state.events.form.schedules;
+    expect(point.time).toBeNull();
+    expect(point.schedules[0].time).toBeNull();
+  });
 });
 
 describe("EventEditTickets", () => {

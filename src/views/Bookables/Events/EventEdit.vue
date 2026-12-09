@@ -588,6 +588,8 @@ export default {
      * event list - with `stay`, as the tab „Tickets“ asks before a ticket, it
      * stays on the page with the id the backend answers. A save while
      * another is under way is refused: a new event would be created twice.
+     * Once the page is left or the form loaded anew, the answer changes
+     * neither the form nor the page.
      */
     async save({ stay = false } = {}) {
       if (this.inProgress) return false;
@@ -601,6 +603,8 @@ export default {
       }
       this.inProgress = true;
       this.flowSaveFailed = false;
+      const load = this.loads;
+      const current = () => load === this.loads;
       const isNew = !this.form.id;
       try {
         this.updateForm({
@@ -618,6 +622,7 @@ export default {
         const response = await ApiEventService.addEvent(
           this.createsTicket({ isNew, stay })
         );
+        if (!current()) return false;
         if (isNew && stay) {
           // The backend answers a creation with the event it created.
           const id = response?.data?.id;
@@ -626,6 +631,7 @@ export default {
             sent.id = id;
             this.locationSaved(location);
             await this.refreshReview();
+            if (!current()) return false;
             this.originalSnapshot = JSON.stringify(sent);
             this.addToast(
               ToastService.createToast("event.create.success", "success")
@@ -649,6 +655,7 @@ export default {
         }
         this.locationSaved(location);
         await this.refreshReview();
+        if (!current()) return false;
         this.originalSnapshot = JSON.stringify(sent);
         this.addToast(
           ToastService.createToast("event.update.success", "success")
@@ -685,14 +692,15 @@ export default {
      */
     async refreshReview() {
       if (!this.form.id) return;
+      const load = this.loads;
       try {
-        this.setReview(
-          await ApiReviewService.getReview(
-            this.form.tenantId || this.tenantId,
-            OFFER_TYPES.EVENT,
-            this.form.id
-          )
+        const review = await ApiReviewService.getReview(
+          this.form.tenantId || this.tenantId,
+          OFFER_TYPES.EVENT,
+          this.form.id
         );
+        // Not into a form loaded anew or a page left meanwhile.
+        if (load === this.loads) this.setReview(review);
       } catch (error) {
         // The status stays as shown until the event is loaded again.
       }
@@ -733,7 +741,7 @@ export default {
     this.scrollRoot = this.$el.closest(".admin-page__body--scroll");
   },
   beforeDestroy() {
-    // A load still under way no longer fills the form.
+    // A load or save still under way no longer changes the form.
     this.loads += 1;
   },
 };

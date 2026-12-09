@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import Vuex from "vuex";
 import { mountComponent } from "@tests/unit/support/mount";
 import { flushPromises } from "@tests/unit/support/api";
+import { deferred } from "@tests/unit/support/deferred";
 
 vi.mock("@/services/api/ApiEventService", () => ({
   default: {
@@ -23,6 +24,7 @@ vi.mock("@/services/permissions/BookablePermissionService", () => ({
 }));
 
 import ApiEventService from "@/services/api/ApiEventService";
+import ApiReviewService from "@/services/api/ApiReviewService";
 import ApiBookablesService from "@/services/api/ApiBookablesService";
 import eventsModule from "@/store/modules/events";
 import EventEdit from "@/views/Bookables/Events/EventEdit.vue";
@@ -334,6 +336,29 @@ describe("EventEdit: creating an event", () => {
       expect(router.replace).toHaveBeenLastCalledWith({
         query: expect.objectContaining({ id: "e-2" }),
       });
+    });
+  });
+
+  it("leaves the event loaded after the page alone when „Ticket hinzufügen“ saved it late", async () => {
+    const created = deferred();
+    ApiEventService.addEvent.mockReturnValue(created.promise);
+    const { wrapper, store, router } = await mountPage({ tickets: true });
+    await fill(store, REGISTRATION.PORTAL);
+    await saveForTicket(wrapper);
+
+    // The page is left while the save waits; the next one loads event B.
+    wrapper.destroy();
+    await store.dispatch("events/restoreFromApi", {
+      id: "e-B",
+      information: { name: "Lesung" },
+    });
+    created.resolve({ data: { id: "e-9" } });
+    await flushPromises();
+
+    expect(store.state.events.form.id).toBe("e-B");
+    expect(ApiReviewService.getReview).not.toHaveBeenCalled();
+    expect(router.replace).not.toHaveBeenCalledWith({
+      query: expect.objectContaining({ id: "e-9" }),
     });
   });
 

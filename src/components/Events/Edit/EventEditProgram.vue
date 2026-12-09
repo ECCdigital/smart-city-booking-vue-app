@@ -139,6 +139,7 @@ export default {
             :label="$t('event.edit.program.time')"
             hide-details
             @input="changePoint(index, { time: $event })"
+            @invalid="changePoint(index, { time: null })"
           />
           <v-text-field
             :value="point.description"
@@ -168,6 +169,7 @@ export default {
             :label="$t('event.edit.program.time')"
             hide-details
             @input="changeSub(index, subIndex, { time: $event })"
+            @invalid="changeSub(index, subIndex, { time: null })"
           />
           <v-text-field
             :value="sub.description"
