@@ -6,13 +6,13 @@
       <!-- An event that failed to load: its message instead of a form, so no
            other event's data shows under this id and nothing can be saved. -->
       <v-alert
-        v-if="loadFailed"
+        v-if="loadError"
         type="error"
         text
         class="mb-4"
         data-test="event-load-failed"
       >
-        {{ $t(`event.edit.loadFailed.${loadFailed}`) }}
+        {{ $t(`event.edit.loadFailed.${loadError}`) }}
       </v-alert>
 
       <!-- The guided flow's bar stands in for the page title, the meta row
@@ -223,7 +223,7 @@
       <!-- On „Veranstaltungsmanagement“ only while something is unsaved. -->
       <SaveBar
         v-if="
-          !loadFailed && !flowMode && (!managementShown || hasUnsavedChanges)
+          !loadError && !flowMode && (!managementShown || hasUnsavedChanges)
         "
         :anchor-el="$refs.contentCol"
         :scroll-root="scrollRoot"
@@ -255,6 +255,7 @@ import SaveBar from "@/components/commons/SaveBar.vue";
 import UnsavedChangesDialog from "@/components/commons/UnsavedChangesDialog.vue";
 import unsavedChangesGuard from "@/mixins/unsavedChangesGuard";
 import ApiEventService from "@/services/api/ApiEventService";
+import { isOutOfReach } from "@/services/api/apiErrorMessage";
 import ApiReviewService from "@/services/api/ApiReviewService";
 import ToastService from "@/services/ToastService";
 import { OFFER_TYPES } from "@/utils/supervision";
@@ -332,8 +333,8 @@ export default {
       tabs: this.$route.meta?.simpleEvent ? SIMPLE_EVENT_TABS : EVENT_EDIT_TABS,
       views: EVENT_VIEWS,
       isLoading: false,
-      // Why the event failed to load (`not-found` or `error`), else `null`.
-      loadFailed: null,
+      // Why the event failed to load (`out-of-reach` or `error`), else `null`.
+      loadError: null,
       inProgress: false,
       originalSnapshot: null,
       allowPublic: true,
@@ -389,7 +390,7 @@ export default {
     },
     /** The event is loaded (or new): its form may show. */
     loaded() {
-      return !this.isLoading && !this.loadFailed;
+      return !this.isLoading && !this.loadError;
     },
     managementShown() {
       return !this.flowMode && this.loaded && this.activeView === "management";
@@ -477,7 +478,7 @@ export default {
     },
     async init() {
       this.isLoading = true;
-      this.loadFailed = null;
+      this.loadError = null;
       this.touched = [];
       this.saveTried = false;
       try {
@@ -499,8 +500,7 @@ export default {
       } catch (error) {
         // Never the event loaded before under this id: the form is emptied.
         this.clearForm();
-        this.loadFailed =
-          error?.response?.status === 404 ? "not-found" : "error";
+        this.loadError = isOutOfReach(error) ? "out-of-reach" : "error";
       } finally {
         this.isLoading = false;
       }

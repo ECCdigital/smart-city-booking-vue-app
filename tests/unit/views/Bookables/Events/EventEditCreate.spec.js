@@ -64,12 +64,12 @@ const stub = (name) => ({
   },
 });
 
+// The SaveBar and the flow are the real ones: the spec saves with their
+// buttons.
 const STUBBED = [
   "AdminLayout",
-  "SaveBar",
   "UnsavedChangesDialog",
   "EditorNav",
-  "EventFlow",
   "EventEditOverview",
   "EventEditBasics",
   "EventEditDate",
@@ -182,6 +182,37 @@ async function fill(store, mode) {
 const find = (wrapper, name) => wrapper.find(`[data-test='${name}']`);
 const inDocument = (name) => document.querySelector(`[data-test='${name}']`);
 
+/**
+ * Walks the guided flow forward until `name` shows; at once on a page
+ * without the flow.
+ */
+async function walkTo(wrapper, name) {
+  while (!find(wrapper, name).exists() && find(wrapper, "flow-next").exists()) {
+    await find(wrapper, "flow-next").trigger("click");
+  }
+  return find(wrapper, name);
+}
+
+/** „Speichern“: the SaveBar's, or the flow's on its last step. */
+async function save(wrapper) {
+  if (find(wrapper, "event-flow").exists()) {
+    await (await walkTo(wrapper, "flow-save")).trigger("click");
+  } else {
+    await wrapper.find(".save-bar-btn--primary").trigger("click");
+  }
+  await flushPromises();
+}
+
+/**
+ * „Ticket hinzufügen“ on the card „Tickets“ and „Speichern“ in its question:
+ * the save that stays on the page.
+ */
+async function saveForTicket(wrapper) {
+  await (await walkTo(wrapper, "tickets-add")).trigger("click");
+  inDocument("tickets-save-dialog-save").click();
+  await flushPromises();
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
   ApiEventService.addEvent.mockResolvedValue({});
@@ -199,7 +230,7 @@ describe("EventEdit: creating an event", () => {
       const { wrapper, store, router } = await mountPage({ simple });
       await fill(store, REGISTRATION.PORTAL);
 
-      await wrapper.vm.save();
+      await save(wrapper);
 
       expect(ApiEventService.addEvent).toHaveBeenCalledTimes(1);
       expect(ApiEventService.addEvent).toHaveBeenCalledWith(true);
@@ -212,7 +243,7 @@ describe("EventEdit: creating an event", () => {
         const { wrapper, store } = await mountPage({ simple });
         await fill(store, mode);
 
-        await wrapper.vm.save();
+        await save(wrapper);
 
         expect(ApiEventService.addEvent).toHaveBeenCalledTimes(1);
         expect(ApiEventService.addEvent).toHaveBeenCalledWith(false);
@@ -225,10 +256,10 @@ describe("EventEdit: creating an event", () => {
     ["the guided flow", false],
   ])("on %s, saved for a ticket of its own", (_, simple) => {
     it("creates an event with registration in the portal without a ticket", async () => {
-      const { wrapper, store } = await mountPage({ simple });
+      const { wrapper, store } = await mountPage({ simple, tickets: true });
       await fill(store, REGISTRATION.PORTAL);
 
-      await wrapper.vm.save({ stay: true });
+      await saveForTicket(wrapper);
 
       expect(ApiEventService.addEvent).toHaveBeenCalledTimes(1);
       expect(ApiEventService.addEvent).toHaveBeenCalledWith(false);
@@ -242,9 +273,7 @@ describe("EventEdit: creating an event", () => {
     const { wrapper, store } = await mountPage({ tickets: true });
     await fill(store, REGISTRATION.PORTAL);
 
-    await find(wrapper, "tickets-add").trigger("click");
-    inDocument("tickets-save-dialog-save").click();
-    await flushPromises();
+    await saveForTicket(wrapper);
 
     expect(ApiEventService.addEvent).toHaveBeenCalledWith(false);
     const dialog = find(wrapper, "ticket-dialog");
@@ -260,10 +289,13 @@ describe("EventEdit: creating an event", () => {
       ApiEventService.addEvent.mockResolvedValue({
         data: { id: "e-9", information: { name: "Konzert" } },
       });
-      const { wrapper, store, router } = await mountPage({ simple });
+      const { wrapper, store, router } = await mountPage({
+        simple,
+        tickets: true,
+      });
       await fill(store, REGISTRATION.PORTAL);
 
-      expect(await wrapper.vm.save({ stay: true })).toBe(true);
+      await saveForTicket(wrapper);
 
       expect(store.state.events.form.id).toBe("e-9");
       expect(router.replace).toHaveBeenLastCalledWith({
@@ -271,6 +303,9 @@ describe("EventEdit: creating an event", () => {
       });
       expect(router.push).not.toHaveBeenCalled();
       expect(ApiEventService.getEvents).not.toHaveBeenCalled();
+      expect(find(wrapper, "ticket-dialog").attributes("data-open")).toBe(
+        "true"
+      );
     });
 
     it("is the right one beside another event of the same name", async () => {
@@ -283,10 +318,13 @@ describe("EventEdit: creating an event", () => {
       ApiEventService.addEvent.mockResolvedValue({
         data: { id: "e-2", information: { name: "Konzert" } },
       });
-      const { wrapper, store, router } = await mountPage({ simple });
+      const { wrapper, store, router } = await mountPage({
+        simple,
+        tickets: true,
+      });
       await fill(store, REGISTRATION.PORTAL);
 
-      expect(await wrapper.vm.save({ stay: true })).toBe(true);
+      await saveForTicket(wrapper);
 
       expect(store.state.events.form.id).toBe("e-2");
       expect(router.replace).toHaveBeenLastCalledWith({
@@ -320,8 +358,14 @@ describe("EventEdit: creating an event", () => {
       },
     });
     await fill(store, REGISTRATION.PORTAL);
+    // Something to save, so the SaveBar takes the click.
+    await store.dispatch("events/updateForm", {
+      parent: "information",
+      field: "name",
+      value: "Konzert am Abend",
+    });
 
-    await wrapper.vm.save();
+    await save(wrapper);
 
     expect(ApiEventService.addEvent).toHaveBeenCalledTimes(1);
     expect(ApiEventService.addEvent).toHaveBeenCalledWith(false);

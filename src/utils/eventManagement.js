@@ -85,13 +85,17 @@ export function eventOccupancy(rows, maxAttendees) {
 /**
  * The items of a booking that are tickets of the event: a ticket listed,
  * or one no longer listed - deleted, say - that the booking names as a
- * ticket of this event when booked, or without saying what it was.
+ * ticket of this event when booked, as a ticket without naming its event
+ * (the booking is one of the event's), or without saying what it was.
  */
 function eventItems(booking, ticketIds, eventId) {
   return (booking?.bookableItems || []).filter((item) => {
     if (ticketIds.has(item.bookableId)) return true;
     const used = item._bookableUsed;
-    return !used || (used.type === "ticket" && used.eventId === eventId);
+    if (!used) return true;
+    return (
+      used.type === "ticket" && (!used.eventId || used.eventId === eventId)
+    );
   });
 }
 

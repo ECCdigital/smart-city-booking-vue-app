@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import Vuex from "vuex";
 import { mountComponent } from "@tests/unit/support/mount";
-import { flushPromises } from "@tests/unit/support/api";
+import { flushPromises, forbiddenError } from "@tests/unit/support/api";
 
 vi.mock("@/services/api/ApiEventService", () => ({
   default: {
@@ -99,6 +99,19 @@ describe("EventEdit: loading the event", () => {
     );
     expect(find(wrapper, "stub-SaveBar").exists()).toBe(false);
     expect(find(wrapper, "stub-EditorNav").exists()).toBe(false);
+    expect(wrapper.text()).not.toContain("Konzert A");
+  });
+
+  it("reads a refused event as out of reach, as one that does not exist", async () => {
+    ApiEventService.getEvent.mockRejectedValue(forbiddenError());
+
+    const { wrapper, store } = await openB();
+
+    expect(store.getters["events/form"].id).toBe(null);
+    expect(find(wrapper, "event-load-failed").text()).toBe(
+      "Diese Veranstaltung gibt es nicht, oder Sie haben keinen Zugriff auf sie."
+    );
+    expect(find(wrapper, "stub-SaveBar").exists()).toBe(false);
     expect(wrapper.text()).not.toContain("Konzert A");
   });
 

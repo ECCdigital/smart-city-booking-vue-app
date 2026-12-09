@@ -1311,7 +1311,7 @@
       },
       "untitled": "Ohne Namen",
       "loadFailed": {
-        "not-found": "Diese Veranstaltung gibt es nicht, oder Sie haben keinen Zugriff auf sie.",
+        "out-of-reach": "Diese Veranstaltung gibt es nicht, oder Sie haben keinen Zugriff auf sie.",
         "error": "Die Veranstaltung konnte nicht geladen werden. Bitte versuchen Sie es später erneut."
       },
       "id": "ID: {id}",
@@ -1503,6 +1503,7 @@
         "show": "Ticket wieder buchbar machen",
         "delete": "Ticket löschen",
         "foreign": "Gehört jemand anderem",
+        "noPermission": "Keine Berechtigung",
         "deleteDialog": {
           "title": "Ticket löschen",
           "question": "Sind Sie sicher, dass Sie das Ticket {title} löschen wollen?",

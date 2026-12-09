@@ -99,6 +99,20 @@ export default {
     mayDelete(ticket) {
       return BookablePermissionService.allowDelete(ticket);
     },
+    /** Whether the ticket belongs to another member. */
+    foreign(ticket) {
+      return !BookablePermissionService.isOwner(ticket);
+    },
+    /**
+     * Why an action on the ticket is locked: it belongs to another member,
+     * or the user lacks the right. `null` when it is open.
+     */
+    lockHint(ticket, allowed) {
+      if (allowed) return null;
+      return this.foreign(ticket)
+        ? this.$t("event.edit.tickets.foreign")
+        : this.$t("event.edit.tickets.noPermission");
+    },
     editTicket(ticket) {
       this.dialogTicket = ticket.id;
     },
@@ -237,7 +251,9 @@ export default {
                 {{ priceOf(ticket) }}
               </span>
               <span
-                v-if="!mayUpdate(ticket) || !mayDelete(ticket)"
+                v-if="
+                  (!mayUpdate(ticket) || !mayDelete(ticket)) && foreign(ticket)
+                "
                 class="text-caption text--secondary"
                 :data-test="`ticket-locked-${ticket.id}`"
               >
@@ -262,6 +278,7 @@ export default {
               text
               color="primary"
               :disabled="!mayUpdate(ticket)"
+              :title="lockHint(ticket, mayUpdate(ticket))"
               :data-test="`ticket-edit-${ticket.id}`"
               @click="editTicket(ticket)"
             >
@@ -273,7 +290,9 @@ export default {
               small
               :loading="busyTicket === ticket.id"
               :disabled="!mayUpdate(ticket)"
-              :title="toggleLabel(ticket)"
+              :title="
+                lockHint(ticket, mayUpdate(ticket)) || toggleLabel(ticket)
+              "
               :aria-label="toggleLabel(ticket)"
               :data-test="`ticket-toggle-${ticket.id}`"
               @click="toggleBookable(ticket)"
@@ -289,7 +308,10 @@ export default {
             <v-btn
               icon
               small
-              :title="$t('event.edit.tickets.delete')"
+              :title="
+                lockHint(ticket, mayDelete(ticket)) ||
+                $t('event.edit.tickets.delete')
+              "
               :aria-label="$t('event.edit.tickets.delete')"
               :disabled="!mayDelete(ticket)"
               :data-test="`ticket-delete-${ticket.id}`"

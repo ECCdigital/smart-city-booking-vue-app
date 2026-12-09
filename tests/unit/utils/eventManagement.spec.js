@@ -112,6 +112,16 @@ describe("participants", () => {
     ]);
   });
 
+  it("keeps an item stored as a ticket without its event, with the title booked", () => {
+    const older = booking("o", "confirmed", [["gone", 3]]);
+    older.bookableItems[0]._bookableUsed = { type: "ticket", title: "Alt" };
+
+    const [row] = participants(tickets, [older], "event-1");
+
+    expect(row.items).toEqual([{ id: "gone", title: "Alt", amount: 3 }]);
+    expect(row.ticketCount).toBe(3);
+  });
+
   it("leaves out an item booked as something other than a ticket of the event", () => {
     const mixed = booking("m", "confirmed", [
       ["regular", 1],

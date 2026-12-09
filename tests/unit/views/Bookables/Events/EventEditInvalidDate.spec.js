@@ -44,11 +44,11 @@ const stub = (name) => ({
   },
 });
 
-// Every card but „Termin“, which holds the date fields under test.
+// Every card but „Termin“, which holds the date fields under test; the
+// SaveBar is the real one, the spec saves with its button.
 const STUBS = Object.fromEntries(
   [
     "AdminLayout",
-    "SaveBar",
     "UnsavedChangesDialog",
     "EditorNav",
     "EventFlow",
@@ -119,10 +119,11 @@ describe("EventEdit: a date field whose text names no day", () => {
     expect(start.element.value).toBe("21.11.2026");
 
     await start.setValue("21.11.20");
-    const saved = await wrapper.vm.save();
-    await wrapper.vm.$nextTick();
+    const saveButton = wrapper.find(".save-bar-btn--primary");
+    expect(saveButton.attributes("disabled")).toBeUndefined();
+    await saveButton.trigger("click");
+    await flushPromises();
 
-    expect(saved).toBe(false);
     expect(ApiEventService.addEvent).not.toHaveBeenCalled();
     expect(start.element.value).toBe("21.11.20");
     expect(startMessages(wrapper)).not.toEqual([]);

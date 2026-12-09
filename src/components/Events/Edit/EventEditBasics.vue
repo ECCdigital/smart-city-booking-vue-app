@@ -5,7 +5,7 @@ import ChipCombobox from "@/components/commons/ChipCombobox.vue";
 import eventEditing from "@/mixins/eventEditing";
 import SectionCard from "@/components/commons/SectionCard.vue";
 import { eventImagesOf, eventImagesPatch } from "@/utils/eventEditing";
-import ApiEventService from "@/services/api/ApiEventService";
+import { loadEventFlags } from "@/utils/eventFlags";
 
 /**
  * The tab „Allgemein“: Grunddaten, Beschreibung and Merkmale. The Merkmale
@@ -32,14 +32,8 @@ export default {
     this.fetchFlags();
   },
   methods: {
-    // Without suggestions the field still takes any Merkmal typed.
     async fetchFlags() {
-      try {
-        const response = await ApiEventService.getFlags();
-        this.flagsAvailable = (response?.data || []).filter(Boolean);
-      } catch (error) {
-        console.error(error);
-      }
+      this.flagsAvailable = await loadEventFlags();
     },
     setImages(list) {
       const { teaserImage, images } = eventImagesPatch(list);
