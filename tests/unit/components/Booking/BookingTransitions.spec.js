@@ -1402,6 +1402,31 @@ describe("BookingTransitions", () => {
       );
     });
 
+    it("closes on a changed request, so no retry sends the stale one", async () => {
+      const { wrapper, store } = mountTransitions();
+      ApiBookingService.acceptWithdrawal.mockRejectedValue(
+        lifecycleError(409, "withdrawal_request_changed")
+      );
+
+      await start(wrapper, "acceptWithdrawal", {
+        booking: booking({
+          status: "confirmed",
+          hooks: [{ id: "h-old", type: "WITHDRAWAL_REQUEST", payload: {} }],
+        }),
+      });
+      await clickDialogButton(wrapper, "Widerruf akzeptieren");
+
+      const message =
+        "Die Widerrufsanfrage hat sich inzwischen geändert. Bitte prüfen Sie die aktuelle Anfrage.";
+      expect(wrapper.emitted("failed")[0][0]).toMatchObject({
+        action: "acceptWithdrawal",
+        message,
+        refetch: true,
+      });
+      expect(toastMessages(store)).toContain(message);
+      expect(document.querySelector(".v-dialog--active")).toBeNull();
+    });
+
     it.each([
       ["unpaid", { status: "payment_due" }],
       ["not yet confirmed", { status: "requested" }],
