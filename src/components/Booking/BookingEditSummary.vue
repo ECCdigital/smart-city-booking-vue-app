@@ -56,10 +56,30 @@
         <v-divider class="my-3" />
       </template>
 
-      <div class="d-flex justify-space-between align-center">
-        <span class="text-body-2">Preis (netto)</span>
-        <span class="font-weight-bold">{{ formatPrice(totalPriceEur) }} €</span>
-      </div>
+      <dl class="booking-summary__prices" data-test="booking-summary-prices">
+        <div class="booking-summary__price">
+          <dt class="text-body-2">{{ $t("booking.summary.net") }}</dt>
+          <dd class="font-weight-bold">{{ formatPrice(prices.netEur) }} €</dd>
+        </div>
+        <div
+          v-for="vat in prices.vat"
+          :key="vat.rate"
+          class="booking-summary__price caption text--secondary"
+        >
+          <dt>
+            {{
+              $t("booking.summary.vat", {
+                rate: vat.rate.toLocaleString("de-DE"),
+              })
+            }}
+          </dt>
+          <dd>{{ formatPrice(vat.eur) }} €</dd>
+        </div>
+        <div class="booking-summary__price">
+          <dt class="text-body-2">{{ $t("booking.summary.gross") }}</dt>
+          <dd class="font-weight-bold">{{ formatPrice(prices.grossEur) }} €</dd>
+        </div>
+      </dl>
     </v-card-text>
   </v-card>
 </template>
@@ -78,7 +98,11 @@ export default {
     customFields: { type: Array, default: () => [] },
     customFieldValues: { type: Array, default: () => [] },
     itemValidations: { type: Object, default: () => ({}) },
-    totalPriceEur: { type: Number, default: 0 },
+    /** Net price, VAT per rate and gross price, as `priceBreakdown` gives them. */
+    prices: {
+      type: Object,
+      default: () => ({ netEur: 0, vat: [], grossEur: 0 }),
+    },
     isCreateMode: { type: Boolean, default: true },
     getItemPriceLabel: { type: Function, default: null },
   },
@@ -133,5 +157,25 @@ export default {
 .booking-summary {
   position: sticky;
   top: var(--scb-space-3);
+}
+
+.booking-summary__prices {
+  margin: 0;
+}
+
+.booking-summary__price {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--scb-space-2);
+}
+
+.booking-summary__price + .booking-summary__price {
+  margin-top: var(--scb-space-1);
+}
+
+.booking-summary__price dd {
+  margin: 0;
+  white-space: nowrap;
 }
 </style>

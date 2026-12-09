@@ -1,5 +1,48 @@
 <template>
   <div class="booking-transitions">
+    <v-dialog
+      v-if="booking"
+      :value="dialog === 'confirm'"
+      persistent
+      max-width="520px"
+    >
+      <v-card>
+        <v-card-title class="d-flex align-center py-4 px-6">
+          <v-icon left>mdi-check</v-icon>
+          <span class="text-h5">{{
+            $t("booking.proofState.release-title")
+          }}</span>
+          <v-spacer />
+          <v-btn icon @click="closeDialog">
+            <v-icon>mdi-close</v-icon>
+          </v-btn>
+        </v-card-title>
+        <v-divider />
+        <v-card-text class="pa-6">
+          <BookingProofReleaseHint :bookings="[booking]" class="mb-4" />
+          <p class="mb-0">
+            {{ $t("booking.proofState.release-question", { id: booking.id }) }}
+          </p>
+          <v-alert
+            v-if="error"
+            type="error"
+            border="left"
+            elevation="2"
+            class="mt-4 mb-0"
+          >
+            {{ error }}
+          </v-alert>
+        </v-card-text>
+        <v-divider />
+        <v-card-actions class="justify-end px-6 py-4">
+          <v-btn outlined @click="closeDialog">Abbrechen</v-btn>
+          <v-btn color="primary" :loading="inProgress" @click="confirmSingle">
+            <v-icon left small>mdi-check</v-icon>
+            {{ $t("booking.action.confirm") }}
+          </v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
     <GroupBookingCommitDialog
       v-if="booking"
       :booking-id="booking.id"
@@ -201,6 +244,7 @@ import ApiBookingService from "@/services/api/ApiBookingService";
 import ApiGroupBookingService from "@/services/api/ApiGroupBookingService";
 import GroupBookingCommitDialog from "@/components/Booking/GroupBookingCommitDialog.vue";
 import BookingPayDialog from "@/components/Booking/BookingPayDialog.vue";
+import BookingProofReleaseHint from "@/components/Booking/BookingProofReleaseHint.vue";
 import BookingRejectConformationDialog from "@/components/Booking/BookingRejectConformationDialog.vue";
 import GroupBookingRejectConformationDialog from "@/components/Booking/GroupBookingRejectConformationDialog.vue";
 import GroupBookingReinstateDialog from "@/components/Booking/GroupBookingReinstateDialog.vue";
@@ -227,6 +271,8 @@ import {
   shouldRefetch,
 } from "@/services/api/apiErrorMessage";
 import FormatService from "@/services/FormatService";
+import { openProofCountOf } from "@/utils/customerUploads";
+import { openWithdrawalRequestOf } from "@/utils/withdrawalRequest";
 import { bookingPageRoute } from "@/utils/bookingPageRoutes";
 
 /**
@@ -241,6 +287,7 @@ import { bookingPageRoute } from "@/utils/bookingPageRoutes";
 export default {
   name: "BookingTransitions",
   components: {
+    BookingProofReleaseHint,
     GroupBookingCommitDialog,
     BookingPayDialog,
     BookingRejectConformationDialog,
@@ -336,6 +383,9 @@ export default {
         case BOOKING_ACTION.CONFIRM:
           if (this.groupBooking) {
             this.openDialog("commitGroup");
+          } else if (openProofCountOf(this.booking) > 0) {
+            // Open or unchecked proofs only warn: the release stays allowed.
+            this.openDialog("confirm");
           } else {
             this.confirmSingle();
           }
@@ -559,13 +609,25 @@ export default {
 
     async acceptWithdrawal() {
       const booking = this.booking;
-      return this.run(BOOKING_ACTION.ACCEPT_WITHDRAWAL, {
+      // The request the staff saw, `null` for a withdrawal by mail.
+      const requestId = openWithdrawalRequestOf(booking)?.id ?? null;
+      let requestChanged = false;
+      const done = await this.run(BOOKING_ACTION.ACCEPT_WITHDRAWAL, {
         overlay: "Widerruf wird akzeptiert...",
-        call: () => ApiBookingService.acceptWithdrawal(booking.id),
+        call: () => ApiBookingService.acceptWithdrawal(booking.id, requestId),
         successKey: "booking.acceptWithdrawal.success",
         errorKey: "booking.acceptWithdrawal.error",
         result: { bookingId: booking.id },
+        handleError: (error) => {
+          requestChanged =
+            error?.response?.data?.code === "withdrawal_request_changed";
+          return false;
+        },
       });
+      // Another request is open now: the dialog closes, so no retry sends
+      // the stale one. The reloaded page starts a fresh confirmation.
+      if (requestChanged) this.closeDialog();
+      return done;
     },
 
     /**

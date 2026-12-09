@@ -364,6 +364,13 @@ export const CANCELLATION_VARIABLES = [
     description: "Adresse des Kunden",
   },
   {
+    name: "originalAmount",
+    placeholder: "{{originalAmount}}",
+    label: "Ursprünglicher Rechnungsbetrag",
+    description:
+      "Bruttobetrag der ursprünglichen Rechnung (formatiert), bei einer Serie die Summe",
+  },
+  {
     name: "refundAmount",
     placeholder: "{{refundAmount}}",
     label: "Erstattungsbetrag",
@@ -373,7 +380,7 @@ export const CANCELLATION_VARIABLES = [
     name: "cancellationFee",
     placeholder: "{{cancellationFee}}",
     label: "Einbehaltener Betrag",
-    description: "Einbehaltener Betrag / Stornogebühr (formatiert)",
+    description: "Einbehaltener Betrag (formatiert)",
   },
   {
     name: "cancellationReason",
@@ -382,11 +389,32 @@ export const CANCELLATION_VARIABLES = [
     description: "Grund der Stornierung",
   },
   {
+    name: "timeBeforeStartLabel",
+    placeholder: "{{timeBeforeStartLabel}}",
+    label: "Zeit vor Buchungsbeginn",
+    description:
+      "Zeit vor Buchungsbeginn als Text: ab einem Tag in ganzen Tagen („20 Tage“), darunter in Stunden („13 Stunden“), oder „nicht verfügbar“",
+  },
+  {
+    name: "timeBeforeStartText",
+    placeholder: "{{timeBeforeStartText}}",
+    label: "Zeit vor Buchungsbeginn (für Buchende)",
+    description:
+      "Zeit vor Buchungsbeginn wie im Hinweis der Stornierungsanfrage: unter drei Tagen in Tagen und Stunden („1 Tag und 22 Stunden“), sonst in ganzen Tagen; leer ohne Zeitraum",
+  },
+  {
+    name: "appliedTierLabel",
+    placeholder: "{{appliedTierLabel}}",
+    label: "Angewandte Erstattungsstufe",
+    description:
+      "Angewandte Erstattungsstufe als Text („bis 36 Stunden vor Beginn“, „bis zum Beginn“); leer ohne Staffel",
+  },
+  {
     name: "daysBeforeStartLabel",
     placeholder: "{{daysBeforeStartLabel}}",
     label: "Tage vor Buchungsbeginn",
     description:
-      "Kalendertage vor Buchungsbeginn als Text (oder „nicht verfügbar“)",
+      "Ganze Tage zu 24 Stunden vor Buchungsbeginn als Text (oder „nicht verfügbar“)",
   },
   {
     name: "refundPercentage",
@@ -409,11 +437,17 @@ export const CANCELLATION_VARIABLES = [
       "Art der Erstattungsberechnung (z. B. Mandantenregel, manuell, System)",
   },
   {
+    name: "appliedTierHours",
+    placeholder: "{{appliedTierHours}}",
+    label: "Angewandte Staffelstufe (Stunden)",
+    description: "Frist der angewandten Erstattungsstufe in Stunden, oder leer",
+  },
+  {
     name: "appliedTierDays",
     placeholder: "{{appliedTierDays}}",
-    label: "Angewandte Staffelstufe",
+    label: "Angewandte Staffelstufe (Tage)",
     description:
-      "Schwellenwert (Tage) der angewandten Erstattungsstufe, oder leer",
+      "Frist der angewandten Erstattungsstufe in ganzen Tagen zu 24 Stunden, oder leer",
   },
   {
     name: "isFullRefund",
@@ -422,6 +456,13 @@ export const CANCELLATION_VARIABLES = [
     label: "Volle Erstattung (Bedingung)",
     description:
       "Wahr, wenn 100 % erstattet werden – Formulierung in den Zweigen anpassen",
+  },
+  {
+    name: "hasNoRefund",
+    placeholder: "{{#if hasNoRefund}}Es erfolgt keine Erstattung.{{/if}}",
+    label: "Keine Erstattung (Bedingung)",
+    description:
+      "Wahr, wenn 0 % erstattet werden, bei einer Serie für alle Buchungen – Formulierung in den Zweigen anpassen",
   },
   {
     name: "hasCancellationFee",
@@ -442,10 +483,10 @@ export const CANCELLATION_VARIABLES = [
   {
     name: "refundCalculations",
     placeholder:
-      "{{#each refundCalculations}}Buchung {{bookingId}}: {{daysBeforeStartLabel}} Kalendertage vor Beginn, {{refundPercentage}} % Erstattung ({{refundAmount}}), {{calculationMode}}{{#unless @last}}<br />{{/unless}}{{/each}}",
+      "{{#each refundCalculations}}Buchung {{bookingId}}: Storniert {{timeBeforeStartText}} vor Beginn der Buchung. Es gilt die Erstattungsstufe: {{appliedTierLabel}}. Die Erstattung beträgt {{refundPercentage}} % ({{refundAmount}}), {{calculationMode}}.{{#unless @last}}<br />{{/unless}}{{/each}}",
     label: "Erstattungsberechnungen (Sammel)",
     description:
-      "Array der Einzelberechnungen bei Sammelstornos (bookingId, Tage, %, Betrag, Berechnungsart)",
+      "Array der Einzelberechnungen bei Sammelstornos (bookingId, Zeit vor Beginn, %, Betrag, Berechnungsart)",
   },
   {
     name: "customerBankDetails",
@@ -733,6 +774,30 @@ const PDF_SAMPLE_TOTALS_NEGATIVE = buildPdfSampleTotals(
   { negative: true }
 );
 
+/** The settlement table of a cancellation receipt, as the backend builds it: a full refund of a paid booking. */
+function buildPdfSampleSettlement(bruttoEur, vatEur) {
+  const row = (label, sign, brutto, vat) => ({
+    label,
+    netto: pdfFormatCurrency(sign * (brutto - vat)),
+    vat: pdfFormatCurrency(sign * vat),
+    brutto: pdfFormatCurrency(sign * brutto),
+  });
+  return {
+    rows: [
+      row("Ursprünglicher Rechnungsbetrag", 1, bruttoEur, vatEur),
+      row("Stornierung", -1, bruttoEur, vatEur),
+      row("Einbehalt nach Erstattungsstufe (0 %)", 1, 0, 0),
+      row("Bezahlter Betrag", -1, bruttoEur, vatEur),
+    ],
+    remaining: row("Verbleibende Erstattung", -1, bruttoEur, vatEur),
+  };
+}
+
+const PDF_SAMPLE_SETTLEMENT = buildPdfSampleSettlement(
+  PDF_SAMPLE_TOTALS.bruttoEur,
+  PDF_SAMPLE_TOTALS.vatEur
+);
+
 const PDF_SAMPLE_BOOKING = {
   id: "BK-2026-0042",
   period: "01.08.2026, 09:00 – 01.08.2026, 17:00",
@@ -859,15 +924,22 @@ export const SAMPLE_DATA = {
     cancellationDate: "20.05.2026, 14:32",
     cancellationReason: "Kunde hat Buchung widerrufen",
     alreadyPaid: true,
+    hoursBeforeStart: 480,
     daysBeforeStart: 20,
     daysBeforeStartLabel: "20",
+    timeBeforeStartLabel: "20 Tage",
+    timeBeforeStartText: "20 Tage",
+    appliedTierLabel: "bis 14 Tage vor Beginn",
     suggestedRefundPercentage: 100,
     refundPercentage: 100,
+    appliedTierHours: 480,
     appliedTierDays: 20,
     calculationMode: "Automatisch nach Mandantenregel",
     adminOverride: false,
     isFullRefund: true,
+    hasNoRefund: false,
     hasCancellationFee: false,
+    originalAmount: "120,00 €",
     refundAmount: "120,00 €",
     cancellationFee: "0,00 €",
     location: "Musterstadt",
@@ -888,6 +960,7 @@ export const SAMPLE_DATA = {
     items: PDF_SAMPLE_ITEMS_NEGATIVE,
     coupon: null,
     totals: PDF_SAMPLE_TOTALS_NEGATIVE,
+    settlement: PDF_SAMPLE_SETTLEMENT,
   },
   withdrawal: {
     title: "Widerrufbeleg",

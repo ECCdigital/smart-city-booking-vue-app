@@ -274,6 +274,31 @@ describe("price", () => {
     }
   });
 
+  it("switches counting started hours off when leaving Kostenfrei", () => {
+    const item = bookable({
+      priceType: "per-hour",
+      priceCountStartedHours: true,
+      priceCategories: [category(10)],
+    });
+    applyPriceMode(item, "free");
+    const next = applyPriceMode(item, "simple");
+    expect(next.priceCountStartedHours).toBe(false);
+  });
+
+  it("switches counting started hours off on a change of the Preisart", () => {
+    const next = applyPriceType(
+      bookable({ priceType: "per-hour", priceCountStartedHours: true }),
+      "per-day"
+    );
+    expect(next.priceCountStartedHours).toBe(false);
+
+    const same = applyPriceType(
+      bookable({ priceType: "per-hour", priceCountStartedHours: true }),
+      "per-hour"
+    );
+    expect(same.priceCountStartedHours).toBe(true);
+  });
+
   it("keeps the fixed price while the Preisart stays", () => {
     const next = applyPriceType(
       bookable({
@@ -323,8 +348,8 @@ describe("price", () => {
           priceCategories: [category(20, { fixedPrice: true })],
         })
       )
-    ).toEqual({ key: "per-day-full", amounts: { total: 60 } });
-    // Tagespauschale: once per touched calendar day, as for a day price.
+    ).toEqual({ key: "per-day-full", amounts: { total: 40 } });
+    // Tagespauschale: once per booking.
     expect(
       priceExplanation(
         bookable({
@@ -332,7 +357,17 @@ describe("price", () => {
           priceCategories: [category(20, { fixedPrice: true })],
         })
       )
-    ).toEqual({ key: "per-hour-daily", amounts: { total: 60 } });
+    ).toEqual({ key: "per-hour-daily", amounts: { total: 20 } });
+    // Started hours: 2.5 hours count as 3.
+    expect(
+      priceExplanation(
+        bookable({
+          priceType: "per-hour",
+          priceCountStartedHours: true,
+          priceCategories: [category(10)],
+        })
+      )
+    ).toEqual({ key: "per-hour-started", amounts: { total: 30 } });
     expect(
       priceExplanation(
         bookable({
@@ -676,6 +711,19 @@ describe("overview", () => {
     ]);
   });
 
+  it("names an hour price counting started hours as such", () => {
+    const item = bookable({
+      priceCategories: [category(25)],
+      priceType: "per-hour",
+      priceCountStartedHours: true,
+    });
+
+    expect(shown(blockOf("price", item))[0]).toEqual([
+      "Preis",
+      "25,00 € je angefangene Stunde",
+    ]);
+  });
+
   it("names a coupon setting never stored as switched on", () => {
     const item = bookable({ priceCategories: [category(25)] });
     delete item.enableCoupons;
@@ -846,6 +894,18 @@ describe("overview", () => {
       ["Zusatzobjekte", "2 Zusatzobjekte"],
       ["Serienbuchung", "Erlaubt"],
     ]);
+  });
+
+  it("lists the Upload-Felder only while the tenant has customer uploads", () => {
+    const item = bookable({
+      requiredFields: ["address", "zipCode", "city"],
+      uploadFieldDefinitions: [{ id: "u1", label: "Vereinsausweis" }],
+    });
+
+    expect(
+      shown(blockOf("more", item, { customerUploadsEnabled: true }))
+    ).toEqual([["Upload-Felder", "1 Upload-Feld"]]);
+    expect(shown(blockOf("more", item))).toEqual([[null, "Nicht festgelegt"]]);
   });
 
   it("says „Nicht festgelegt“ alone while no area is in use", () => {
@@ -1070,6 +1130,60 @@ describe("overview: issues at their row", () => {
 
     expect(issuesOf(item)).toEqual({
       more: ["accessPoint.bookable.buffer.invalid"],
+    });
+  });
+
+  // ECCdigital/tickets#558: the location's issue at its own row.
+  const GASSTRASSE = {
+    address: {
+      street: "Gasstraße",
+      house_number: "4",
+      postcode: "03172",
+      city: "Guben",
+      country_code: "DE",
+    },
+    display_address: "Gasstraße 4, 03172 Guben",
+    meta: { additional: null },
+  };
+  const ONLY_ADDITIONAL = {
+    address: {},
+    display_address: "",
+    meta: { additional: "Stadtpark" },
+  };
+  const rowOf = (item, key) =>
+    overviewBlocks(item)
+      .flatMap(({ rows }) => rows)
+      .find((row) => row.key === key);
+
+  it("puts the issue of the location at the row of the location", () => {
+    expect(issuesOf(bookable({ title: "Saal", location: GASSTRASSE }))).toEqual(
+      { location: ["location.reason.addressWithoutPoint"] }
+    );
+  });
+
+  it("puts the issue of a location with only an addition at the row of the location", () => {
+    expect(
+      issuesOf(bookable({ title: "Saal", location: ONLY_ADDITIONAL }))
+    ).toEqual({ location: ["location.reason.addressWithoutPoint"] });
+  });
+
+  it("puts the issues of title and location each at its own row", () => {
+    expect(issuesOf(bookable({ title: " ", location: GASSTRASSE }))).toEqual({
+      title: ["bookable.validation.title"],
+      location: ["location.reason.addressWithoutPoint"],
+    });
+  });
+
+  it("leads the row of the location to the field of the location", () => {
+    expect(
+      rowOf(bookable({ title: "Saal", location: GASSTRASSE }), "location")
+        .target
+    ).toEqual({
+      step: "identity",
+      tab: "general",
+      section: "general-catalog",
+      field: "location",
+      area: null,
     });
   });
 

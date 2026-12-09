@@ -15,6 +15,7 @@
       :original-amount-eur="originalAmountEur"
       :refund-amount-eur="refundAmountEur"
       :cancellation-fee-eur="cancellationFeeEur"
+      :unpaid="unpaid"
     />
 
     <slot />
@@ -24,7 +25,7 @@
       type="info"
       text
       dense
-      class="cancellation-refund-panel__policy mt-2 mb-0"
+      class="cancellation-refund-panel__policy text-body-2 mt-2 mb-0"
     >
       {{ policySummary }}
     </v-alert>
@@ -77,6 +78,11 @@ export default {
       type: Boolean,
       default: false,
     },
+    /** Words the amounts for a booking not paid yet. */
+    unpaid: {
+      type: Boolean,
+      default: false,
+    },
   },
 };
 </script>
@@ -97,5 +103,6 @@ export default {
 
 .cancellation-refund-panel__policy {
   border-radius: 4px !important;
+  white-space: pre-line;
 }
 </style>

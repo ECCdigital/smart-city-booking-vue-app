@@ -93,7 +93,7 @@
       </template>
       <template #cancellations-footer>
         <v-alert
-          v-if="errors.cancellationReceipt && !withdrawn"
+          v-if="errors.cancellationReceipt"
           type="error"
           dense
           outlined
@@ -117,17 +117,6 @@
           <v-icon left x-small>mdi-file-replace-outline</v-icon>
           {{ $t("booking.page.documents.reprint") }}
         </v-btn>
-      </template>
-      <template #withdrawals-footer>
-        <v-alert
-          v-if="errors.cancellationReceipt && withdrawn"
-          type="error"
-          dense
-          outlined
-          class="mt-2 mb-0"
-        >
-          {{ errors.cancellationReceipt }}
-        </v-alert>
       </template>
     </BookingDocuments>
 
@@ -170,17 +159,18 @@ import {
   isRejectedOrCancelled,
 } from "@/utils/bookingStatus";
 import documentProduction from "@/mixins/documentProduction";
+import { groupInvoiceSpec, singleInvoiceSpec } from "@/utils/invoiceProduction";
 
 /**
  * The Dokumente block of a Buchungsseite with its producing actions beside
- * the groups (CONTEXT.md: the actions that produce a document belong to its
- * group): "Beleg erstellen" at Bestätigt (spec E8) - for a series member
- * only while every member is Bestätigt, with the single / aggregated choice
- * -, the "Rechnung" menu over the invoice provider, and the cancellation
- * receipt's "Neu ausstellen" at Abgelehnt / Storniert for `booking.reprint`.
- * The feedback is `documentProduction`'s: the triggering button shows
- * `loading`, an error stays as an alert inside its group until a retry
- * succeeds, a success toasts and asks the page to `reload`.
+ * the heading of Belege (GLOSSARY.md): "Beleg erstellen" at Bestätigt (spec
+ * E8) - for a series member only while every member is Bestätigt, with the
+ * single / aggregated choice -, the "Rechnung" menu over the invoice
+ * provider, and the cancellation or withdrawal receipt's "Neu ausstellen" at
+ * Abgelehnt / Storniert / Widerrufen for `booking.reprint`. The feedback is
+ * `documentProduction`'s: the triggering button shows `loading`, an error
+ * stays as an alert under Belege until a retry succeeds, a success toasts
+ * and asks the page to `reload`.
  */
 export default {
   name: "BookingDocumentActions",
@@ -336,29 +326,16 @@ export default {
       this.createSingleInvoice(sendEmail);
     },
     async createSingleInvoice(sendEmail) {
-      await this.produce("invoice", {
-        call: () =>
-          ApiBookingService.generateInvoice(
-            this.booking.id,
-            sendEmail === true
-          ),
-        successKey: "invoice.create.success",
-        errorKey: "invoice.create.error",
-        errorMessage: getBookingErrorMessage,
-      });
+      await this.produce(
+        "invoice",
+        singleInvoiceSpec(this.booking.id, sendEmail)
+      );
     },
     async createGroupInvoice(sendEmail) {
-      await this.produce("invoice", {
-        call: () =>
-          ApiGroupBookingService.generateGroupInvoice(
-            undefined,
-            this.groupBooking.id,
-            sendEmail === true
-          ),
-        successKey: "group-booking.invoice.success",
-        errorKey: "group-booking.invoice.error",
-        errorMessage: getGroupBookingErrorMessage,
-      });
+      await this.produce(
+        "invoice",
+        groupInvoiceSpec(this.groupBooking.id, sendEmail)
+      );
     },
     closeAggregatedInvoice() {
       this.openAggregatedInvoice = false;

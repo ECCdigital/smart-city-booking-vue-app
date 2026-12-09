@@ -6,17 +6,22 @@
     scrollable
     @input="(value) => !value && $emit('close')"
   >
-    <v-card class="app-dialog" v-bind="$attrs">
+    <v-card ref="card" class="app-dialog" v-bind="$attrs">
       <v-card-title class="app-dialog__header">
         <v-avatar
           size="40"
           class="app-dialog__avatar"
-          :class="`${color}--text`"
+          :class="[
+            `${color}--text`,
+            { 'app-dialog__avatar--plain': plainIcon },
+          ]"
         >
-          <v-icon :color="color">{{ icon }}</v-icon>
+          <v-icon :color="color" :size="plainIcon ? 32 : undefined">{{
+            icon
+          }}</v-icon>
         </v-avatar>
         <div class="app-dialog__heading">
-          <div class="app-dialog__title">
+          <div :id="titleId" class="app-dialog__title">
             <slot name="title">{{ title }}</slot>
           </div>
           <div v-if="subtitle" class="app-dialog__subtitle">
@@ -54,6 +59,8 @@
 </template>
 
 <script>
+let uid = 0;
+
 /**
  * The frame of a dialog, drawn as the member details of „Mitglieder“ are:
  * a header with an icon in a tinted circle, the title, an optional line
@@ -61,8 +68,11 @@
  * hairline. The body is the default slot, the buttons are `actions` (on the
  * right) and `actions-start` (on the left). Attributes such as `data-test`
  * go to the card. Emits `close` from the close button and, for a dialog
- * that is not `persistent`, from a click beside it.
+ * that is not `persistent`, from a click beside it. The title names the
+ * dialog for a screen reader (WCAG 4.1.2): Vuetify draws `role="dialog"`
+ * without a name.
  */
+
 export default {
   name: "AppDialog",
   inheritAttrs: false,
@@ -84,6 +94,11 @@ export default {
       type: String,
       default: "mdi-information-outline",
     },
+    /** The icon alone, without its tinted circle - e.g. a warning triangle. */
+    plainIcon: {
+      type: Boolean,
+      default: false,
+    },
     /** A theme color: the icon and its tinted circle. */
     color: {
       type: String,
@@ -101,6 +116,24 @@ export default {
     busy: {
       type: Boolean,
       default: false,
+    },
+  },
+  data() {
+    uid += 1;
+    return { titleId: `app-dialog-${uid}-title` };
+  },
+  watch: {
+    open: {
+      immediate: true,
+      handler(open) {
+        if (open) this.$nextTick(this.nameDialog);
+      },
+    },
+  },
+  methods: {
+    nameDialog() {
+      const dialog = this.$refs.card?.$el?.closest('[role="dialog"]');
+      dialog?.setAttribute("aria-labelledby", this.titleId);
     },
   },
 };
@@ -127,6 +160,10 @@ export default {
   border-radius: 50%;
   background: currentColor;
   opacity: 0.12;
+}
+
+.app-dialog__avatar--plain::before {
+  content: none;
 }
 
 .app-dialog__heading {

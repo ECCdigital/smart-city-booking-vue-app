@@ -1,0 +1,73 @@
+// @vitest-environment node
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import {
+  SSO_ACCOUNT_TOKEN,
+  cookiesSet,
+  ssoCallback,
+  startBff,
+} from "@tests/unit/support/bff";
+
+const ORIGIN = "http://localhost:8080";
+
+/** The page that asked for the login, with the router base. */
+const TARGET = "/admin/bookings/abc?tenant=t";
+
+let bff;
+
+beforeEach(async () => {
+  bff = await startBff({
+    BFF_PUBLIC_PATH: "/admin/api",
+    ADMIN_SPA_BASE_PATH: "/admin",
+  });
+});
+
+afterEach(async () => {
+  await bff?.close();
+  bff = null;
+});
+
+describe("GET /auth/sso/callback — the login by hand", () => {
+  it("signs an account in at once and leads to the target", async () => {
+    const response = await ssoCallback(bff, {
+      target: TARGET,
+      code: SSO_ACCOUNT_TOKEN,
+    });
+
+    expect(response.status).toBe(302);
+    expect(response.headers.get("location")).toBe(TARGET);
+    const cookies = cookiesSet(response);
+    expect(cookies["access-token"]).toBe(SSO_ACCOUNT_TOKEN);
+    expect(cookies["refresh-token"]).toBe(`refresh-${SSO_ACCOUNT_TOKEN}`);
+    expect(cookies["auth-type"]).toBe("keycloak");
+  });
+
+  it("keeps nothing pending for a confirmation of an account", async () => {
+    const response = await ssoCallback(bff, {
+      target: TARGET,
+      code: SSO_ACCOUNT_TOKEN,
+    });
+
+    expect(response.headers.get("location")).not.toContain("ticket=");
+    expect(cookiesSet(response)).not.toHaveProperty("kc-pending-token");
+  });
+
+  it("leads to the registration without an account, the token pending", async () => {
+    const response = await ssoCallback(bff, {
+      target: TARGET,
+      code: "token-without-account",
+    });
+
+    expect(response.status).toBe(302);
+    const location = new URL(response.headers.get("location"), ORIGIN);
+    expect(location.pathname).toBe("/admin/login/sso");
+    expect(location.searchParams.get("flow")).toBe("register");
+    expect(cookiesSet(response)).not.toHaveProperty("access-token");
+
+    const pending = await fetch(
+      `${bff.url}/auth/sso/pending-user?ticket=${encodeURIComponent(
+        location.searchParams.get("ticket")
+      )}`
+    );
+    expect(pending.status).toBe(200);
+  });
+});

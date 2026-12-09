@@ -15,7 +15,7 @@ export default {
     // The sections of the open tab: [{ id, label }].
     sections: { type: Array, default: () => [] },
     activeSectionId: { type: String, default: null },
-    // The keys of the tabs that hold a missing required field: a red dot.
+    // The keys of the tabs that hold something to fix: a red dot.
     alertKeys: { type: Array, default: () => [] },
     alertLabel: { type: String, default: "" },
     ariaLabel: { type: String, required: true },
@@ -65,7 +65,10 @@ export default {
           v-if="alertKeys.includes(t.key)"
           class="editor-nav__dot"
           :title="alertLabel"
-        />
+          :data-test="`nav-issue-${t.key}`"
+        >
+          <span class="d-sr-only">{{ alertLabel }}</span>
+        </span>
       </button>
 
       <div
@@ -103,6 +106,14 @@ export default {
       >
         <v-icon left small>{{ t.icon }}</v-icon>
         {{ t.label }}
+        <span
+          v-if="alertKeys.includes(t.key)"
+          class="editor-nav__dot"
+          :title="alertLabel"
+          :data-test="`nav-issue-${t.key}`"
+        >
+          <span class="d-sr-only">{{ alertLabel }}</span>
+        </span>
       </v-tab>
     </v-tabs>
     <div

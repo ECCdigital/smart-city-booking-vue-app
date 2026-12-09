@@ -52,7 +52,7 @@ More details: [smart-city-booking-backend/docs/architecture.md](https://github.c
 -   **Opening a pull request:** GitHub proposes `develop` as the base. Switch it by hand to the `version/…` branch named above.
 -   **Catching up:** a branch behind its `version/…` base merges it in (`Merge version/<major>.<minor>.x into <branch>`); no rebase, no force push.
 -   **`develop`** is brought up to the newest `version/…` branch by hand: when new branches are cut, and at every release candidate and release of the newest version. A patch of an older version does not move it; the fix arrives with the next catch-up.
--   **Tags:** every release `v<major>.<minor>.<patch>` is tagged on its `version/<major>.<minor>.x`. v3: tags `v3.x.x` from `version/3.x`.
+-   **Tags:** every release `v<major>.<minor>.<patch>` is tagged on its `version/<major>.<minor>.x`. v3: tags `v3.x.x` from `version/3.x`. Tag with `npm version <version>` on that branch: it writes the version into `package.json` and `package-lock.json`, commits it and creates the tag. `docker-publish.yml` refuses a tag that does not match `package.json`.
 
 The newest branch: `git branch -r --list 'origin/version/[0-9]*.[0-9]*.x' --sort=-v:refname | head -1`.
 
@@ -214,21 +214,42 @@ attributes. You can use the **class** variants multiple times on the same page;
 the `id` variants are kept for backwards compatibility and should only appear
 once.
 
-| Element (class / id)        | Configuration attributes                                                           | Description                                                               |
-| --------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| `.bm-bookable-list`         | `data-type` (filter by type, optional), `data-ids` (comma-separated IDs, optional) | Renders a list of bookable objects.                                       |
-| `.bm-bookable-item`         | `data-id` (fixed ID) **or** `data-id-param` (read ID from URL query parameter)     | Renders the detail view of a single bookable object.                      |
-| `.bm-event-list`            | `data-ids` (comma-separated IDs, optional)                                         | Renders a list of events.                                                 |
-| `.bm-event-item`            | `data-id` (fixed ID) **or** `data-id-param` (read ID from URL query parameter)     | Renders the detail view of a single event.                                |
-| `.bm-calendar`              | `data-view` (`dayGridMonth` \| `timeGridWeek` \| …, default `dayGridMonth`)        | Calendar showing all events.                                              |
-| `.bm-occupancy-calendar`    | `data-id` (comma-separated bookable IDs), `data-view` (default `dayGridMonth`)     | Calendar showing the occupancy of the given bookable object(s).           |
-| `.bm-availability-calendar` | `data-id` (comma-separated bookable IDs), `data-view` (default `dayGridMonth`)     | Calendar showing when the given bookable object(s) are **not** available. |
+| Element (class / id)        | Configuration attributes                                                                                                     | Description                                                               |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `.bm-bookable-list`         | `data-type` (filter by type, optional), `data-ids` (comma-separated IDs, optional), `data-sort` (order, optional, see below) | Renders a list of bookable objects.                                       |
+| `.bm-bookable-item`         | `data-id` (fixed ID) **or** `data-id-param` (read ID from URL query parameter)                                               | Renders the detail view of a single bookable object.                      |
+| `.bm-event-list`            | `data-ids` (comma-separated IDs, optional)                                                                                   | Renders a list of events.                                                 |
+| `.bm-event-item`            | `data-id` (fixed ID) **or** `data-id-param` (read ID from URL query parameter)                                               | Renders the detail view of a single event.                                |
+| `.bm-calendar`              | `data-view` (`dayGridMonth` \| `timeGridWeek` \| …, default `dayGridMonth`)                                                  | Calendar showing all events.                                              |
+| `.bm-occupancy-calendar`    | `data-id` (comma-separated bookable IDs), `data-view` (default `dayGridMonth`)                                               | Calendar showing the occupancy of the given bookable object(s).           |
+| `.bm-availability-calendar` | `data-id` (comma-separated bookable IDs), `data-view` (default `dayGridMonth`)                                               | Calendar showing when the given bookable object(s) are **not** available. |
+
+**Order of a bookable list (`data-sort`):**
+
+| Value      | Order                                                                                    |
+| ---------- | ---------------------------------------------------------------------------------------- |
+| `priority` | Highest sort priority first; equal priority: newest first                                |
+| `newest`   | Newest first, regardless of the sort priority                                            |
+| `title`    | By title, alphabetically (German collation, case-insensitive); equal title: newest first |
+| `ids`      | In the order of `data-ids`                                                               |
+
+Without `data-sort` the backend decides: without `data-ids` by sort priority,
+with `data-ids` in the order of the IDs, so existing embeds stay as they are.
+Together with `data-ids`, the IDs pick the bookables and `data-sort` orders
+them. An unknown value is ignored, as is `ids` without `data-ids`.
 
 **Example – list and detail page:**
 
 ```html
 <!-- List of bookable rooms -->
 <div class="bm-bookable-list" data-type="room"></div>
+
+<!-- Selected rooms, ordered by title -->
+<div
+    class="bm-bookable-list"
+    data-ids="room-1,room-2,room-3"
+    data-sort="title"
+></div>
 
 <!-- Detail view, reads the bookable id from the URL parameter "id"
      e.g. https://my-city.de/detail?id=123 -->

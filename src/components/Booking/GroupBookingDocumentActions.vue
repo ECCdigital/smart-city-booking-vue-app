@@ -85,6 +85,7 @@ import ApiGroupBookingService from "@/services/api/ApiGroupBookingService";
 import BookingPermissionService from "@/services/permissions/BookingPermissionService";
 import BookingDocuments from "@/components/Booking/BookingDocuments.vue";
 import documentProduction from "@/mixins/documentProduction";
+import { groupInvoiceSpec } from "@/utils/invoiceProduction";
 import { getGroupBookingErrorMessage } from "@/utils/errorMessages";
 import {
   collectGroupCancellationReceipts,
@@ -97,10 +98,10 @@ import { isRejectedOrCancelled } from "@/utils/bookingStatus";
 /**
  * The Dokumente block of a Serienbuchungsseite: the members' Belege,
  * Rechnungen and Stornobelege, an aggregated document counted once, with
- * the series' producing actions beside their groups - the "Sammelrechnung"
- * menu where every member pays by invoice, and "Neu ausstellen" of the
- * aggregated cancellation receipt once every member is cancelled, for
- * `booking.reprint` on each (spec E8). The feedback is
+ * the series' producing actions beside the heading of Belege - the
+ * "Sammelrechnung" menu where every member pays by invoice, and "Neu
+ * ausstellen" of the aggregated cancellation receipt once every member is
+ * cancelled, for `booking.reprint` on each (spec E8). The feedback is
  * `documentProduction`'s; every success asks the page to `reload`.
  */
 export default {
@@ -165,17 +166,10 @@ export default {
   },
   methods: {
     async createGroupInvoice(sendEmail) {
-      await this.produceDocument("invoice", {
-        call: () =>
-          ApiGroupBookingService.generateGroupInvoice(
-            undefined,
-            this.groupBooking.id,
-            sendEmail === true
-          ),
-        successKey: "group-booking.invoice.success",
-        errorKey: "group-booking.invoice.error",
-        errorMessage: getGroupBookingErrorMessage,
-      });
+      await this.produceDocument(
+        "invoice",
+        groupInvoiceSpec(this.groupBooking.id, sendEmail)
+      );
     },
     /** Reissues the aggregated receipt as a further revision (spec E8); a 409 `not_cancelled` says the screen is stale and reloads too. */
     async reprintCancellationReceipt() {

@@ -64,9 +64,7 @@
           <v-list-item
             v-for="action in bookingTransitionActions(element.bookingItem)"
             :key="action"
-            :disabled="
-              !BookingPermissionService.allowUpdate(element.bookingItem)
-            "
+            :disabled="!BookingPermissionService.allowTransition()"
             @click.stop="transition(action, element.bookingItem.id)"
           >
             <v-list-item-icon>
@@ -159,6 +157,26 @@
           <v-icon x-small left>{{ freeChip.icon }}</v-icon>
           {{ freeChip.label }}
         </v-chip>
+        <v-chip
+          v-for="marker in settlementMarkers(element.bookingItem)"
+          :key="marker.label"
+          x-small
+          :color="marker.color"
+          :text-color="marker.textColor"
+        >
+          <v-icon x-small left>{{ marker.icon }}</v-icon>
+          {{ marker.label }}
+        </v-chip>
+
+        <v-chip
+          v-if="proofMarker"
+          x-small
+          :color="proofMarker.color"
+          :text-color="proofMarker.textColor"
+        >
+          <v-icon x-small left>{{ proofMarker.icon }}</v-icon>
+          {{ $t(proofMarker.labelKey) }}
+        </v-chip>
       </div>
 
       <v-tooltip v-if="!backlog" top>
@@ -188,6 +206,11 @@ import {
   statusLabel,
   bookingTransitionActions,
 } from "@/utils/bookingStatus";
+import { settlementMarkers } from "@/utils/cancellationRefund";
+import {
+  mostUrgentProofStateOf,
+  proofStateMarker,
+} from "@/utils/customerUploads";
 
 export default {
   name: "BookingKanbanCard",
@@ -226,6 +249,13 @@ export default {
     freeChip() {
       return freeMarker();
     },
+    /**
+     * At most one proof chip, the most urgent: the card stays readable.
+     * Checking happens in the drawer only; nothing moves the card.
+     */
+    proofMarker() {
+      return proofStateMarker(mostUrgentProofStateOf(this.element.bookingItem));
+    },
   },
   methods: {
     actionColor,
@@ -237,6 +267,8 @@ export default {
     statusIcon,
     statusLabel,
     bookingTransitionActions,
+    /** The chips of refund and remaining payment, as in the table. */
+    settlementMarkers,
     onOpenBooking(bookingId) {
       this.$emit("open-booking", bookingId);
     },

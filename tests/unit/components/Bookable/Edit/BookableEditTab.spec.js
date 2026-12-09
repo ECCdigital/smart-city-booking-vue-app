@@ -36,6 +36,8 @@ const AREAS = [
   "BookableEditCustomFields",
   "BookableEditRequiredFields",
   "BookableEditBookingNotes",
+  "BookableEditUploadFields",
+  "BookableEditSortPriority",
 ];
 const stubs = Object.fromEntries(AREAS.map((name) => [name, area(name)]));
 
@@ -52,13 +54,41 @@ const bookable = (overrides = {}) =>
     ...overrides,
   }).toPlain();
 
-const mountTab = (key, { overrides, expertMode, sectionTarget } = {}) =>
+const mountTab = (
+  key,
+  { overrides, expertMode, sectionTarget, store = new Vuex.Store({}) } = {}
+) =>
   mountEditing(BookableEditTab, {
     bookable: bookable(overrides),
     expertMode,
     propsData: { tab: tab(key), sectionTarget },
-    store: new Vuex.Store({}),
+    store,
     stubs,
+  });
+
+/**
+ * A store whose current tenant has customer uploads on or off, under an
+ * instance that has cleared them (or not).
+ */
+const tenantStore = (enabled, cleared = true) =>
+  new Vuex.Store({
+    modules: {
+      instance: {
+        namespaced: true,
+        getters: {
+          instance: () => ({ customerUploads: { enabled: cleared } }),
+        },
+      },
+      tenants: {
+        namespaced: true,
+        getters: {
+          currentTenant: () => ({
+            id: "t1",
+            customerUploads: { enabled, formats: ["pdf"] },
+          }),
+        },
+      },
+    },
   });
 
 /** The cards of the tab: their headings, in order. */
@@ -107,6 +137,7 @@ describe("BookableEditTab - a tab of the editing page made of cards", () => {
       "Eigene Felder",
       "Pflichtfelder",
       "Buchungshinweise",
+      "Sortierpriorität",
     ]);
   });
 
@@ -164,6 +195,31 @@ describe("BookableEditTab - a tab of the editing page made of cards", () => {
   });
 });
 
+describe("BookableEditTab - Upload-Felder", () => {
+  it("shows the upload fields after Eigene Felder while the tenant has customer uploads enabled", () => {
+    const { wrapper } = mountTab("customFields", { store: tenantStore(true) });
+
+    expect(cardTitles(wrapper)).toEqual(["Eigene Felder", "Upload-Felder"]);
+  });
+
+  it("shows no upload fields without the tenant's switch", () => {
+    const { wrapper } = mountTab("customFields", { store: tenantStore(false) });
+
+    expect(cardTitles(wrapper)).toEqual(["Eigene Felder"]);
+    expect(
+      wrapper.find("[data-test='area-BookableEditUploadFields']").exists()
+    ).toBe(false);
+  });
+
+  it("shows no upload fields while the instance has not cleared customer uploads", () => {
+    const { wrapper } = mountTab("customFields", {
+      store: tenantStore(true, false),
+    });
+
+    expect(cardTitles(wrapper)).toEqual(["Eigene Felder"]);
+  });
+});
+
 describe("BookableEditTab - without expert mode", () => {
   const shown = (key, overrides) =>
     cardTitles(mountTab(key, { overrides, expertMode: false }).wrapper);
@@ -175,6 +231,16 @@ describe("BookableEditTab - without expert mode", () => {
       "Serienbuchung",
     ]);
     expect(shown("additional")).toEqual(["Buchungshinweise"]);
+  });
+
+  it("shows the Sortierpriorität in Sonstiges only while it is not 50", () => {
+    expect(shown("additional", { sortPriority: 50 })).toEqual([
+      "Buchungshinweise",
+    ]);
+    expect(shown("additional", { sortPriority: 70 })).toEqual([
+      "Buchungshinweise",
+      "Sortierpriorität",
+    ]);
   });
 
   it("shows an expert area in use on its own", () => {

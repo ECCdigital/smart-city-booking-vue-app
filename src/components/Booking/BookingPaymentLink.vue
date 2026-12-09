@@ -91,14 +91,14 @@
 <script>
 import { mapActions } from "vuex";
 import ToastService from "@/services/ToastService";
-import { isAwaitingPayment } from "@/utils/bookingStatus";
+import { usesPaymentLink } from "@/utils/billingNotices";
 
 /** How long the copy icon reads "Kopiert" (the codebase's copy pattern). */
 const COPIED_MS = 2000;
 
 /**
  * The row "Zahlungslink" of a Buchungsseite's Zahlung block: the customer's
- * payment URL (CONTEXT.md: not the Buchungslink) to copy or open while the
+ * payment URL (GLOSSARY.md: not the Buchungslink) to copy or open while the
  * payment is pending over a provider other than invoice. A series member
  * chooses between its own link and the series' aggregated one.
  */
@@ -122,11 +122,7 @@ export default {
   },
   computed: {
     visible() {
-      return (
-        isAwaitingPayment(this.booking) &&
-        !!this.booking.paymentProvider &&
-        this.booking.paymentProvider !== "invoice"
-      );
+      return usesPaymentLink(this.booking);
     },
     copyIcon() {
       return this.copied ? "mdi-check" : "mdi-content-copy";

@@ -30,11 +30,17 @@
         <CancellationRefundPanel
           v-if="showRefundPanel"
           class="text-left mt-4"
-          :title="$t('booking.cancellationRefund.expectedTitle')"
+          :title="refundWording.title"
           :original-amount-eur="refundPreview.originalAmountEur"
           :refund-amount-eur="refundPreview.refundAmountEur"
           :cancellation-fee-eur="refundPreview.cancellationFeeEur"
           :policy-summary="refundPolicySummary"
+          :unpaid="unpaid"
+        />
+        <CancellationPaymentHint
+          v-if="paymentOutcome"
+          :outcome="paymentOutcome"
+          class="text-left"
         />
       </v-card-text>
 
@@ -76,12 +82,12 @@
         <CancellationRefundPanel
           v-else-if="showRefundPanel"
           class="text-left mt-4"
-          :title="$t('booking.cancellationRefund.expectedTitle')"
+          :title="refundWording.title"
           :original-amount-eur="refundPreview.originalAmountEur"
           :refund-amount-eur="refundPreview.refundAmountEur"
           :cancellation-fee-eur="refundPreview.cancellationFeeEur"
           :policy-summary="refundPolicySummary"
-          :footer="$t('booking.cancellationRefund.finalAmountHint')"
+          :unpaid="unpaid"
         />
         <v-alert
           v-else-if="refundPreviewError"
@@ -90,8 +96,20 @@
           dense
           class="mt-4 mb-0 text-left"
         >
-          {{ $t("booking.cancellationRefund.previewError") }}
+          {{ refundWording.previewError }}
         </v-alert>
+        <CancellationPaymentHint
+          v-if="paymentOutcome"
+          :outcome="paymentOutcome"
+          class="text-left"
+        />
+        <!-- Right above the button: the amount is fixed at the confirmation. -->
+        <div
+          v-if="showFinalAmountHint"
+          class="text-left text-caption text--secondary mt-2"
+        >
+          {{ refundWording.footer }}
+        </div>
 
         <div
           class="mt-4"
@@ -112,12 +130,14 @@
 
 <script>
 import ApiBookingService from "@/services/api/ApiBookingService";
+import CancellationPaymentHint from "@/components/Booking/CancellationPaymentHint.vue";
 import CancellationRefundPanel from "@/components/Booking/CancellationRefundPanel.vue";
-import { refundPolicyText } from "@/utils/cancellationRefund";
+import customerCancellation from "@/mixins/customerCancellation";
 
 export default {
   name: "VerifyRejectBooking",
-  components: { CancellationRefundPanel },
+  components: { CancellationPaymentHint, CancellationRefundPanel },
+  mixins: [customerCancellation],
   props: {
     tenantId: {
       type: String,
@@ -144,15 +164,18 @@ export default {
         this.refundPreview && Number(this.refundPreview.originalAmountEur) > 0
       );
     },
-    refundPolicySummary() {
-      if (!this.refundPreview) return "";
-      return refundPolicyText("userPolicySummary", {
-        days: this.refundPreview.daysBeforeStart,
-        percentage: this.refundPreview.suggestedRefundPercentage,
-      });
-    },
   },
   methods: {
+    /** Only informs the hint: a failure leaves it out, nothing else. */
+    async loadBookingStatus() {
+      if (!this.bookingNumber || !this.tenantId) return;
+      try {
+        this.bookingStatus = await this.fetchBookingStatus();
+      } catch (error) {
+        console.error(error);
+        this.bookingStatus = null;
+      }
+    },
     async loadRefundPreview() {
       if (!this.bookingNumber || !this.tenantId || !this.hookId) {
         return;
@@ -202,7 +225,7 @@ export default {
     },
   },
   async mounted() {
-    await this.loadRefundPreview();
+    await Promise.all([this.loadBookingStatus(), this.loadRefundPreview()]);
   },
 };
 </script>

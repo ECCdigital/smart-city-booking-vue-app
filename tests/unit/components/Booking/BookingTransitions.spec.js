@@ -173,7 +173,7 @@ describe("BookingTransitions", () => {
       expect(wrapper.emitted("failed")[0][0]).toMatchObject({
         action: "confirm",
         message:
-          "Die Buchung hat keinen Zahlungsanbieter hinterlegt. Bitte wähle einen aus.",
+          "Die Buchung hat keinen Zahlungsanbieter hinterlegt. Bitte wählen Sie einen aus.",
         refetch: false,
       });
       expect(toastMessages(store)).toContain(
@@ -634,7 +634,10 @@ describe("BookingTransitions", () => {
     it("loads the refund preview when the dialog opens for the first time", async () => {
       const { wrapper } = mountTransitions();
 
-      await start(wrapper, "cancel", { booking: booking() });
+      // A request is rejected free of charge, without a preview.
+      await start(wrapper, "cancel", {
+        booking: booking({ status: "confirmed" }),
+      });
 
       // The dialog mounts with the target; it must still see `open` turn
       // true, or its preview never loads and its confirm stays disabled.
@@ -1367,13 +1370,60 @@ describe("BookingTransitions", () => {
 
       await clickDialogButton(wrapper, "Widerruf akzeptieren");
 
-      expect(ApiBookingService.acceptWithdrawal).toHaveBeenCalledWith("bk-1");
+      // Withdrawn by mail: the staff saw no request.
+      expect(ApiBookingService.acceptWithdrawal).toHaveBeenCalledWith(
+        "bk-1",
+        null
+      );
       expect(wrapper.emitted("transitioned")).toEqual([
         [{ action: "acceptWithdrawal", bookingId: "bk-1" }],
       ]);
       expect(toastMessages(store)).toContain(
         i18n.t("booking.acceptWithdrawal.success.message")
       );
+      expect(document.querySelector(".v-dialog--active")).toBeNull();
+    });
+
+    it("names the withdrawal request the staff saw", async () => {
+      const { wrapper } = mountTransitions();
+      ApiBookingService.acceptWithdrawal.mockResolvedValue(OK);
+
+      await start(wrapper, "acceptWithdrawal", {
+        booking: booking({
+          status: "confirmed",
+          hooks: [{ id: "h-7", type: "WITHDRAWAL_REQUEST", payload: {} }],
+        }),
+      });
+      await clickDialogButton(wrapper, "Widerruf akzeptieren");
+
+      expect(ApiBookingService.acceptWithdrawal).toHaveBeenCalledWith(
+        "bk-1",
+        "h-7"
+      );
+    });
+
+    it("closes on a changed request, so no retry sends the stale one", async () => {
+      const { wrapper, store } = mountTransitions();
+      ApiBookingService.acceptWithdrawal.mockRejectedValue(
+        lifecycleError(409, "withdrawal_request_changed")
+      );
+
+      await start(wrapper, "acceptWithdrawal", {
+        booking: booking({
+          status: "confirmed",
+          hooks: [{ id: "h-old", type: "WITHDRAWAL_REQUEST", payload: {} }],
+        }),
+      });
+      await clickDialogButton(wrapper, "Widerruf akzeptieren");
+
+      const message =
+        "Die Widerrufsanfrage hat sich inzwischen geändert. Bitte prüfen Sie die aktuelle Anfrage.";
+      expect(wrapper.emitted("failed")[0][0]).toMatchObject({
+        action: "acceptWithdrawal",
+        message,
+        refetch: true,
+      });
+      expect(toastMessages(store)).toContain(message);
       expect(document.querySelector(".v-dialog--active")).toBeNull();
     });
 
@@ -1428,7 +1478,10 @@ describe("BookingTransitions", () => {
       await start(wrapper, "acceptWithdrawal", series());
       await clickDialogButton(wrapper, "Widerruf akzeptieren");
 
-      expect(ApiBookingService.acceptWithdrawal).toHaveBeenCalledWith("bk-1");
+      expect(ApiBookingService.acceptWithdrawal).toHaveBeenCalledWith(
+        "bk-1",
+        null
+      );
       expect(ApiGroupBookingService.rejectGroupBooking).not.toHaveBeenCalled();
     });
 
@@ -1484,10 +1537,11 @@ describe("BookingTransitions", () => {
 
       await start(wrapper, "cancel", seriesOnly(series()));
 
+      // A series of requests is rejected.
       const text = document.querySelector(".v-dialog--active").textContent;
-      expect(text).toContain(i18n.t("booking.cancellationRefund.cancelGroup"));
+      expect(text).toContain(i18n.t("booking.cancellationRefund.rejectGroup"));
       expect(text).not.toContain(
-        i18n.t("booking.cancellationRefund.cancelSingle")
+        i18n.t("booking.cancellationRefund.rejectSingle")
       );
     });
 

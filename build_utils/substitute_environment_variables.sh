@@ -94,6 +94,14 @@ BFLEOF
   echo "    nginx locations: /admin/api/ and /api/ (STRIP_PREFIX=${STRIP_PREFIX})"
 fi
 
+# Source maps stay with the BFF (browser errors), never on the web.
+NO_SOURCE_MAPS=$(cat <<'MAPEOF'
+      location ~* \.map$ {
+        return 404;
+      }
+MAPEOF
+)
+
 NGINX_FORWARDED_MAPS=$(cat <<'MAPSEOF'
   # Preserve edge TLS / host when proxying to the embedded BFF (container is :80).
   map $http_x_forwarded_proto $bff_forwarded_proto {
@@ -143,6 +151,7 @@ ${ADMIN_BFF_LOCATION}
       root /app;
       add_header Cache-Control "no-cache, no-store, must-revalidate" always;
     }
+${NO_SOURCE_MAPS}
     location ~* ^/(js|css|img|fonts)/ {
       root /app;
       try_files \$uri =404;
@@ -198,13 +207,16 @@ ${ADMIN_BFF_LOCATION}
       alias /app/index.html;
       add_header Cache-Control "no-cache, no-store, must-revalidate" always;
     }
+${NO_SOURCE_MAPS}
     location ^~ ${LOCATION_PATH}/js/ {
       alias /app/js/;
       add_header Cache-Control "public, max-age=31536000, immutable" always;
+${NO_SOURCE_MAPS}
     }
     location ^~ ${LOCATION_PATH}/css/ {
       alias /app/css/;
       add_header Cache-Control "public, max-age=31536000, immutable" always;
+${NO_SOURCE_MAPS}
     }
     location ^~ ${LOCATION_PATH}/img/ {
       alias /app/img/;

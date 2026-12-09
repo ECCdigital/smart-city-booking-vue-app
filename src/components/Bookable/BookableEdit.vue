@@ -114,6 +114,7 @@
           <BookableEditPublication
             :bookable="bookable"
             :level="supervisionLevel"
+            :missing-checkout-bookable="missingCheckoutBookable"
             @update:bookable="onUpdateBookable"
           />
         </v-sheet>
@@ -147,6 +148,8 @@
             :active-key="activeTabKey"
             :sections="showSectionNav ? navSections : []"
             :active-section-id="activeSectionId"
+            :alert-keys="tabsWithIssues"
+            :alert-label="$t('bookable.edit.nav.issue')"
             :aria-label="$t('bookable.edit.nav.tabs')"
             :sections-aria-label="$t('bookable.edit.nav.sections')"
             @go="goToTab"
@@ -202,6 +205,8 @@ import _ from "lodash";
 import SaveBar from "@/components/commons/SaveBar.vue";
 import UnsavedChangesDialog from "@/components/commons/UnsavedChangesDialog.vue";
 import unsavedChangesGuard from "@/mixins/unsavedChangesGuard";
+import otherBookables from "@/mixins/otherBookables";
+import { missesMandatoryCheckoutBookable } from "@/utils/checkoutBookables";
 import Bookable from "@/entities/bookable";
 import { normalizeBookable } from "@/utils/normalizeBookable";
 import { mapActions, mapGetters } from "vuex";
@@ -231,9 +236,11 @@ import {
 import {
   bookableEditSectionElementId,
   getBookableEditSectionById,
+  getBookableEditNavSections,
   getVisibleBookableEditSections,
   shouldShowBookableEditSectionNav,
 } from "@/utils/bookableEditSections";
+import { customerUploadsEnabled } from "@/utils/customerUploads";
 import { formatAccessPointErrorMessage } from "@/utilities/access-point-errors";
 import { bookableIssues, firstIssue } from "@/utils/bookableValidation";
 import { areaAt, areaShown } from "@/utils/bookableAreas";
@@ -256,7 +263,9 @@ export default {
     EditorNav,
     FlowBar,
   },
-  mixins: [unsavedChangesGuard],
+  // otherBookables: the tenant's bookables, to tell a Pflicht-Zusatz that is
+  // gone (ECCdigital/tickets#1432).
+  mixins: [unsavedChangesGuard, otherBookables],
   props: {
     type: {
       type: String,
@@ -302,6 +311,20 @@ export default {
     };
   },
   computed: {
+    /**
+     * A Pflicht-Zusatz points at a bookable that is gone, so the checkout
+     * refuses this one: said in the status band and marked at „Abhängigkeiten“.
+     * Only against the bookables loaded in full.
+     */
+    missingCheckoutBookable() {
+      return (
+        this.bookablesLoaded &&
+        missesMandatoryCheckoutBookable(
+          this.bookable.checkoutBookableIds,
+          this.bookables
+        )
+      );
+    },
     ...mapGetters({
       currentTenant: "tenants/currentTenant",
       adminSupervisionLevel: "tenants/currentSupervisionLevel",
@@ -353,13 +376,25 @@ export default {
         bookable: this.bookable,
         shown: this.expertOptionShown,
         accessPoints: this.accessPoints.list,
+        customerUploadsEnabled: customerUploadsEnabled(
+          this.$store.getters["tenants/currentTenant"],
+          this.$store.getters["instance/instance"]
+        ),
       };
+    },
+    /** The sections of the active tab that the navigation lists. */
+    activeTabNavSections() {
+      return getBookableEditNavSections(this.activeTabKey, this.sectionContext);
     },
     activeTabSections() {
       return getVisibleBookableEditSections(
         this.activeTabKey,
         this.sectionContext
       );
+    },
+    /** The keys of the tabs that hold something to fix, marked in the nav. */
+    tabsWithIssues() {
+      return this.missingCheckoutBookable ? ["relatedBookables"] : [];
     },
     /** The tabs as the navigation shows them. */
     navTabs() {
@@ -370,7 +405,7 @@ export default {
       }));
     },
     navSections() {
-      return this.activeTabSections.map((section) => ({
+      return this.activeTabNavSections.map((section) => ({
         id: section.id,
         label: this.$t(section.labelKey),
       }));
@@ -565,7 +600,10 @@ export default {
     async openSection({ tabKey, sectionId }) {
       if (this.flowMode) {
         const area = areaAt({ tabKey, sectionId });
-        if (area && areaShown(area, this.expertOptionShown)) {
+        if (
+          area &&
+          areaShown(area, this.expertOptionShown, this.sectionContext)
+        ) {
           this.$refs.flow.openStep("more", area);
           return;
         }

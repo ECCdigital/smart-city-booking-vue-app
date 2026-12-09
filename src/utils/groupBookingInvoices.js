@@ -39,13 +39,13 @@ function collectGroupAttachments(bookings, type, keyOf) {
   );
 }
 
+/** An invoice is named by its file; one without by its number and revision. */
+export function invoiceKey(invoice) {
+  return invoice.name || `${invoice.invoiceId}-${invoice.revision ?? 0}`;
+}
+
 export function collectGroupInvoices(bookings = []) {
-  return collectGroupAttachments(
-    bookings,
-    "invoice",
-    (attachment) =>
-      attachment.name || `${attachment.invoiceId}-${attachment.revision ?? 0}`
-  );
+  return collectGroupAttachments(bookings, "invoice", invoiceKey);
 }
 
 export function collectGroupCancellationReceipts(bookings = []) {

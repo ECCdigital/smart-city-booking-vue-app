@@ -239,7 +239,7 @@ describe("getApiErrorMessage", () => {
         supervisionReason: null,
       });
       expect(getApiErrorMessage(error, FALLBACK)).toBe(
-        "Dieser Mandant wurde vom Betreiber abgewiesen. Du hast keinen Verwaltungszugriff mehr."
+        "Dieser Mandant wurde vom Betreiber abgewiesen. Sie haben keinen Verwaltungszugriff mehr."
       );
     });
   });
@@ -321,6 +321,17 @@ describe("getApiErrorMessage", () => {
       expect(
         getApiErrorMessage(lifecycleError(409, "not_cancelled"), FALLBACK)
       ).toBe("Die Buchung ist nicht storniert.");
+    });
+
+    it("reads `withdrawal_request_changed`: the request seen is no longer the one open", () => {
+      expect(
+        getApiErrorMessage(
+          lifecycleError(409, "withdrawal_request_changed"),
+          FALLBACK
+        )
+      ).toBe(
+        "Die Widerrufsanfrage hat sich inzwischen geändert. Bitte prüfen Sie die aktuelle Anfrage."
+      );
     });
 
     it.each([

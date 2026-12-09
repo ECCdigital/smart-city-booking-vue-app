@@ -4,6 +4,7 @@ const {
   BackendUnreachableError,
   sendCaughtError,
 } = require("../backend");
+const { logAuthStep } = require("../logger");
 const {
   setSessionCookies,
   setKeycloakSessionCookies,
@@ -79,7 +80,7 @@ async function refreshKeycloakSession(res, refreshToken) {
     });
     return { success: true, accessToken: tokens.access_token };
   } catch (error) {
-    console.error("Keycloak token refresh failed:", error.message);
+    logAuthStep("auth.refresh", "failed", { error });
     clearAuthCookies(res);
     return { success: false, status: 401 };
   }
@@ -331,7 +332,7 @@ router.post("/logout", async (req, res) => {
         refreshToken,
       });
     } catch (err) {
-      console.error("Keycloak logout error:", err);
+      logAuthStep("auth.logout", "failed", { error: err });
     }
   }
 
@@ -348,7 +349,7 @@ router.post("/logout", async (req, res) => {
         postLogoutRedirectUri,
       });
     } catch (err) {
-      console.error("Keycloak browser logout URL error:", err);
+      logAuthStep("auth.logout", "failed", { error: err });
     }
   }
 
@@ -381,9 +382,9 @@ router.post("/refresh", async (req, res) => {
   } catch (error) {
     clearAuthCookies(res);
     if (error instanceof BackendUnreachableError) {
-      return res.status(502).json({ success: false, message: error.message });
+      return sendCaughtError(res, error);
     }
-    console.error("BFF refresh error:", error);
+    logAuthStep("auth.refresh", "failed", { error });
     return res.status(401).json({
       success: false,
       message: "Token refresh failed",
