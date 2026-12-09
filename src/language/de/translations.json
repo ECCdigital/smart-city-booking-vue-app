@@ -1568,7 +1568,8 @@
         "contactPersonPhoneNumber": "Bitte die Telefonnummer der Kontaktperson eintragen.",
         "contactPersonEmailAddress": "Bitte eine gültige E-Mail-Adresse der Kontaktperson eintragen.",
         "maxAttendees": "Bitte die Zahl der Teilnahmeplätze eintragen.",
-        "externalBookingUrl": "Bitte die Adresse der Anmeldeseite eintragen. Sie beginnt mit https://."
+        "externalBookingUrl": "Bitte die Adresse der Anmeldeseite eintragen. Sie beginnt mit https://.",
+        "schedules": "Bitte im Programm eine gültige Uhrzeit eintragen, etwa 10:30."
       },
       "refused": {
         "title": "Nicht gespeichert",

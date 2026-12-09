@@ -244,7 +244,7 @@ describe("EventEditProgram", () => {
     expect(store.state.events.form.schedules[0].date).toBe("2026-11-21");
   });
 
-  it("keeps no time the field no longer shows, of a point and of a sub-point", async () => {
+  it("keeps the text the time field shows, of a point and of a sub-point", async () => {
     const { wrapper, store } = await mount(EventEditProgram, {
       event: event([
         {
@@ -264,8 +264,8 @@ describe("EventEditProgram", () => {
     await subTime.find("input").setValue("1");
 
     const [point] = store.state.events.form.schedules;
-    expect(point.time).toBeNull();
-    expect(point.schedules[0].time).toBeNull();
+    expect(point.time).toBe("1");
+    expect(point.schedules[0].time).toBe("1");
   });
 });
 

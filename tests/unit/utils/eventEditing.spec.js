@@ -143,6 +143,26 @@ describe("eventIssues", () => {
     ]);
   });
 
+  it.each([
+    ["a point", [{ time: "1", schedules: [] }]],
+    ["a sub-point", [{ time: "10:00", schedules: [{ time: "25:00" }] }]],
+  ])(
+    "refuses a program time of %s that names no time of day",
+    (_, schedules) => {
+      expect(eventIssues(validEvent({ schedules }))).toEqual([
+        { field: "schedules", tab: "program", key: "schedules" },
+      ]);
+    }
+  );
+
+  it("takes program points without a time", () => {
+    const schedules = [
+      { time: "", schedules: [{ time: null }] },
+      { time: "10:30" },
+    ];
+    expect(eventIssues(validEvent({ schedules }))).toEqual([]);
+  });
+
   it("refuses an end before the start", () => {
     const event = validEvent();
     event.information.endTime = "09:00";

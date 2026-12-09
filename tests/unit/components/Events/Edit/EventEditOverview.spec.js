@@ -106,3 +106,18 @@ describe("EventEditOverview: the contact person", () => {
     );
   });
 });
+
+describe("EventEditOverview: the program", () => {
+  it("marks a program time that names no time of day and leads to it", async () => {
+    const wrapper = await mountOverview([
+      { field: "schedules", tab: "program", key: "schedules" },
+    ]);
+
+    const row = wrapper.find("[data-test='overview-schedules']");
+    expect(row.text()).toContain("Fehlt, ist aber Pflicht");
+    await row.trigger("click");
+    expect(wrapper.emitted("go")).toEqual([
+      [{ tab: "program", field: "schedules" }],
+    ]);
+  });
+});

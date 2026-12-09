@@ -144,3 +144,75 @@ describe("EventEdit: a date field whose text names no day", () => {
     expect(start.element.value).toBe("25:00");
   });
 });
+
+describe("EventEdit: a program time whose text names no time of day", () => {
+  // The editing page on its tab „Programm“, with the real card.
+  async function mountProgram() {
+    ApiEventService.getEvent.mockResolvedValue({
+      data: {
+        ...JSON.parse(JSON.stringify(SAVED)),
+        schedules: [
+          { id: "p-1", date: "2026-11-21", time: "18:00", description: "" },
+        ],
+      },
+    });
+    const store = new Vuex.Store({
+      modules: {
+        events: { ...eventsModule, state: eventsModule.state },
+        tenants: {
+          namespaced: true,
+          getters: {
+            currentTenantId: () => "t-1",
+            currentSupervisionLevel: () => null,
+          },
+        },
+        toasts: { namespaced: true, actions: { add: () => {} } },
+      },
+    });
+    const stubs = { ...STUBS };
+    delete stubs.EventEditProgram;
+    const wrapper = mountComponent(EventEdit, {
+      store,
+      stubs,
+      mocks: {
+        $route: { query: { id: "e-1", tab: "program" }, meta: {} },
+        $router: {
+          push: vi.fn().mockResolvedValue(),
+          replace: vi.fn().mockResolvedValue(),
+          beforeEach: () => () => {},
+        },
+      },
+    });
+    await flushPromises();
+    return wrapper;
+  }
+
+  const programTime = (wrapper) =>
+    wrapper
+      .findComponent({ name: "EventEditProgram" })
+      .findComponent({ name: "TimeField" });
+
+  it("refuses the save and marks the field", async () => {
+    const wrapper = await mountProgram();
+    const time = programTime(wrapper);
+    expect(time.find("input").element.value).toBe("18:00");
+
+    await time.find("input").setValue("1");
+    await wrapper.find(".save-bar-btn--primary").trigger("click");
+    await flushPromises();
+
+    expect(ApiEventService.addEvent).not.toHaveBeenCalled();
+    expect(time.find("input").element.value).toBe("1");
+    expect(time.findComponent({ name: "v-text-field" }).vm.hasError).toBe(true);
+  });
+
+  it("saves the event with the optional time emptied", async () => {
+    const wrapper = await mountProgram();
+
+    await programTime(wrapper).find("input").setValue("");
+    await wrapper.find(".save-bar-btn--primary").trigger("click");
+    await flushPromises();
+
+    expect(ApiEventService.addEvent).toHaveBeenCalledTimes(1);
+  });
+});

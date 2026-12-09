@@ -8,8 +8,8 @@ import { parseTime } from "@/utils/dateInput";
  * click opens Vuetify's time picker just beneath it, 24 hours, closed once
  * the minute is picked. The value is `HH:MM`; a typed text is handed on once
  * it names a time of day, an emptied field as `null`. A text that names
- * none, or not yet, is reported (`invalid`), so the caller does not keep
- * the time the field no longer shows; the field says so when it is left,
+ * none, or not yet, is reported (`invalid`, with the text), so the caller
+ * does not keep the time the field no longer shows; the field says so when it is left,
  * unless the caller checks the text itself (`rules`). A time picked
  * replaces the text. Other attributes (`label`, `rules`, `error`,
  * `data-test` …) land on the field.
@@ -75,7 +75,7 @@ export default {
         return;
       }
       const time = parseTime(text);
-      if (!time) this.$emit("invalid");
+      if (!time) this.$emit("invalid", text);
       else if (time !== this.value) this.$emit("input", time);
     },
     onLeave() {

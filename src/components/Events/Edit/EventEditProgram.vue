@@ -2,6 +2,7 @@
 import uniqueId from "lodash/uniqueId";
 import eventEditing from "@/mixins/eventEditing";
 import { eventDays, isMultiDay } from "@/utils/eventEditing";
+import { parseTime } from "@/utils/dateInput";
 import SectionCard from "@/components/commons/SectionCard.vue";
 import TimeField from "@/components/commons/TimeField.vue";
 
@@ -10,7 +11,9 @@ import TimeField from "@/components/commons/TimeField.vue";
  * what happens, and on an event over several days with its day. A point may
  * carry sub-points (`schedules[].schedules`), as stored events do.
  * „Ohne festgelegtes Programm“ is no field of its own: it is on while there
- * is no point, and switching it on removes them.
+ * is no point, and switching it on removes them. A time is optional; a text
+ * that names no time of day is kept as it is typed, so the event is not
+ * saved while it stands (`eventIssues`, `schedules`).
  */
 export default {
   name: "EventEditProgram",
@@ -62,6 +65,12 @@ export default {
         this.schedules.map((point, i) =>
           i === index ? { ...point, ...patch } : point
         )
+      );
+    },
+    /** Whether `time` keeps the event from being saved, and that shows. */
+    timeRefused(time) {
+      return (
+        this.errorsFor("schedules").length > 0 && !!time && !parseTime(time)
       );
     },
     removePoint(index) {
@@ -137,9 +146,11 @@ export default {
           <TimeField
             :value="point.time"
             :label="$t('event.edit.program.time')"
+            :error="timeRefused(point.time)"
+            data-field="schedules"
             hide-details
             @input="changePoint(index, { time: $event })"
-            @invalid="changePoint(index, { time: null })"
+            @invalid="changePoint(index, { time: $event })"
           />
           <v-text-field
             :value="point.description"
@@ -167,9 +178,11 @@ export default {
           <TimeField
             :value="sub.time"
             :label="$t('event.edit.program.time')"
+            :error="timeRefused(sub.time)"
+            data-field="schedules"
             hide-details
             @input="changeSub(index, subIndex, { time: $event })"
-            @invalid="changeSub(index, subIndex, { time: null })"
+            @invalid="changeSub(index, subIndex, { time: $event })"
           />
           <v-text-field
             :value="sub.description"

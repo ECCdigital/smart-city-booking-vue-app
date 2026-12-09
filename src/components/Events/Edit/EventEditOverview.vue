@@ -109,6 +109,10 @@ export default {
             (f.schedules || []).length
               ? t("overview.programCount", { count: f.schedules.length })
               : t("overview.programNone"),
+            // Leads to a time only while one keeps the event from being saved.
+            this.issues.some((issue) => issue.field === "schedules")
+              ? "schedules"
+              : null,
           ],
         ],
         media: [

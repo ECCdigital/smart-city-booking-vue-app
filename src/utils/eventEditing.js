@@ -10,6 +10,7 @@ import {
   isHttpsUrl,
   needsParticipationLink,
 } from "@/utils/eventParticipationLink";
+import { parseTime } from "@/utils/dateInput";
 import { toMediaReference } from "@/utils/mediaReference";
 
 /** The answers to „Wie melden sich Teilnehmende an?“. */
@@ -148,6 +149,14 @@ export function eventIssues(form, context = {}) {
     !isHttpsUrl(form?.externalBookingUrl)
   ) {
     add("externalBookingUrl", "participation");
+  }
+  // A program time is optional, but one typed must name a time of day.
+  const times = (form?.schedules || []).flatMap((point) => [
+    point.time,
+    ...(point.schedules || []).map((sub) => sub.time),
+  ]);
+  if (times.some((time) => filled(time) && !parseTime(time))) {
+    add("schedules", "program");
   }
   return issues;
 }
