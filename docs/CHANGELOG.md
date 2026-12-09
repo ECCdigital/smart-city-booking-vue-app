@@ -7,9 +7,34 @@ Every release `v<major>.<minor>.<patch>` is tagged on its branch `version/<major
 
 ## [Unreleased]
 
+## [4.5.0] — 2026-12-07
+
+Needs backend 4.5.0 and Storefront 1.4.0, rolled out together; see the backend's upgrade notes `docs/migrations/v4.5-upgrade.md`.
+
+### Changed
+
+-   The Admin UI addresses users with „Sie“ throughout ([ECCdigital/tickets#1183](https://github.com/ECCdigital/tickets/issues/1183)), as the storefront does after ECCdigital/tickets#928: the blacklist notices of the booking, the declined and pending tenant, the location input, the invitation dialog, the mail and PDF template editors, media, empty lists and hints in the settings
+-   Checkout, quick summary and group booking summary: the submit button reads „Verbindlich buchen“ instead of „Zahlungspflichtig buchen“ when every item is valid and the total is 0 EUR, also after a discount, for every tenant ([ECCdigital/tickets#937](https://github.com/ECCdigital/tickets/issues/937)). A missing price, an invalid item or one not checked yet keeps „Zahlungspflichtig buchen“ ([ECCdigital/tickets#1303](https://github.com/ECCdigital/tickets/issues/1303)), as does a running price check, such as after „Zum vollen Preis buchen“ or removing a coupon; the button waits for it, and an older check that answers late no longer overwrites the newer prices. It changes ECCdigital/tickets#63 for such bookings. Characterisation tests changed: the address blacklist and login refusal specs of the quick summary book at 10 EUR instead of 0 EUR, so their button still reads „Zahlungspflichtig buchen“
+-   Passwords, tokens and secrets are write only in the forms ([ECCdigital/tickets#569](https://github.com/ECCdigital/tickets/issues/569)): a stored one shows as eight dots and goes back as the backend's marker `__stored_secret__`, typing replaces it, the cross removes it. Only a value being typed can be shown, through the eye, and only until the save. Needs the backend with ECCdigital/tickets#569
+-   Refund tiers read „bis … vor Beginn“ ([ECCdigital/tickets#808](https://github.com/ECCdigital/tickets/issues/808)): the „Erstattungsstaffel“ of the tenant titles a tier „Bis 2 Tage vor Beginn“ (0 hours „Bis zum Beginn“) and describes it as „Bei Stornierung bis 2 Tage vor Beginn …“ instead of „mindestens“; its delete dialog and range hints name the tier the same way, and the preview of the administration's cancellation says „Es gilt die Erstattungsstufe „bis 26 Stunden vor Beginn““. The tiers and their bounds stay as they are
+-   Refund tiers in days or hours ([ECCdigital/tickets#637](https://github.com/ECCdigital/tickets/issues/637)): a tier of the „Erstattungsstaffel“ takes its deadline as a number with the unit „Tage“ or „Stunden“ and is stored as `hoursBeforeStart`; a deadline that divides by 24 shows as days, any other as hours, and „1 Tag“ beside „24 Stunden“ is refused as the same deadline. Past 48 hours the dialog suggests whole days, and where a refund would fall with more notice it names the range the tier may take („Möglich: 50 bis 100 %“) and the tiers that bound it, instead of „Mit größerem Vorlauf darf die Erstattung nicht geringer werden.“ The cancellation preview and the pages to request and confirm a cancellation name the tier that applies („Es gilt die Erstattungsstufe „26 Stunden““); without a scale the time before the start, „X Tage vor Beginn“ from one day on and „X Stunden vor Beginn“ below. The preview of the administration's cancellation says before it when the booking begins („Die Buchung beginnt in 1 Tag und 6 Stunden.“, whole days from three days on). The pages to request and confirm a cancellation say „Sie stornieren 1 Tag und 6 Stunden vor Beginn der Buchung“ below three days and whole days from then on. The refund audit on the booking page names neither, the refund being fixed by then, and only says where the administration overrode the rule. Mail and PDF variables gain `timeBeforeStartLabel`, `timeBeforeStartText`, `appliedTierLabel` and `appliedTierHours`, the default cancellation text no longer says „Kalendertage“. Needs backend 4.4 with its migration
+-   CI gate „protected files“ ([ECCdigital/tickets#425](https://github.com/ECCdigital/tickets/issues/425)): the new job `protected-files`, required by `ci-ok`, blocks a pull request that deletes or changes an existing test, adds `.skip`, `.only` or `.todo`, or changes an accepted ADR or the CI configuration, unless the ticket it references (`Refs ECCdigital/tickets#<n>`) names the file; new tests are free. It runs the rule from ECCdigital/portolan with the read-only GitHub App „Portolan Gate“ (org secrets `GATE_APP_ID`, `GATE_PRIVATE_KEY`); pull requests from forks get no secrets and stay blocked until an admin bypasses the gate. No code change
+
+### Fixed
+
+-   Rejecting a request is free of charge ([ECCdigital/tickets#753](https://github.com/ECCdigital/tickets/issues/753)): the dialog, for a booking and for a series, reads „Buchungsanfrage ablehnen“ with „Ablehnen“ („Gesamte Serie ablehnen“, „Nur diese Buchung ablehnen“), shows no „Erstattungsvorschau“ and no „Kein Stornobeleg erstellen“, since a rejected request gets no cancellation document. A dialog that cancels stays „Buchung stornieren“. Last in both dialogs, after the „Erstattungsvorschau“ and the bank details, a hint says whether the booking is paid and what is left: for a request that the rejection is free of charge; for a cancellation the amount the customer gets back, a fee still to pay, or that all is settled; where the preview failed, that the amount is unknown but the tenant's tiers still apply. The refund audit of a rejection says it was free of charge. Requires the backend with ECCdigital/tickets#753
+-   The transitions of a booking and a series (Freigeben, Als bezahlt markieren, Ablehnen / Stornieren, Widerruf akzeptieren, Wiederherstellen) need „Alle bearbeiten“ for bookings (`manageBookings.updateAny`), as in the backend ([ECCdigital/tickets#836](https://github.com/ECCdigital/tickets/issues/836), [ECCdigital/tickets#837](https://github.com/ECCdigital/tickets/issues/837)). With only „Eigene bearbeiten“ the list, calendar, Kanban, booking page and series page offered them on an own booking, and the backend refused with 403. „Bearbeiten“ is unchanged. Characterisation tests changed: the booking page and series page gate the transitions on `allowTransition` instead of `allowUpdate`
+-   A release builds its Docker image again ([ECCdigital/tickets#1319](https://github.com/ECCdigital/tickets/issues/1319)): `docker-publish.yml` runs on GitHub's `ubuntu-latest` unless the self-hosted runner is chosen on a manual start. Before, a release left the runner empty and the workflow failed before it started, and a manual start preset the self-hosted runner, which is offline
+
+## [4.4.2] — 2026-11-20
+
 ### Changed
 
 -   Agent docs: the issue tracker follows the template „GitHub Portolan, Produkt-Repo“ (skills `ecc-12`), with flow `v2` of `ECCdigital/tickets`, sub-tickets and `Refs` in pull requests; the glossary is `GLOSSARY.md` (formerly `CONTEXT.md`, the stale copy of `GLOSSARY.md` is gone)
+
+### Fixed
+
+-   Duplicating an offer shows only one message ([ECCdigital/tickets#750](https://github.com/ECCdigital/tickets/issues/750)): „Erfolgreich dupliziert“ appears only when the copy was created; a refused copy shows only the error. Before, both appeared together
 
 ## [4.4.1] — 2026-11-16
 
@@ -89,6 +114,17 @@ Every release `v<major>.<minor>.<patch>` is tagged on its branch `version/<major
 -   The booking list keeps the column „Buchungsobjekte“ at most 220px wide, so the table no longer scrolls sideways for it: chips that do not fit side by side wrap below each other, a long title ends in an ellipsis
 -   The booking list heads its column „Buchungsdatum“ with a soft hyphen and lets it wrap there, so the column is no wider than the date
 -   Checkout, quick summary and group booking summary: the submit button reads „Zahlungspflichtig buchen“ for every booking, also one that is sent as a request and one at 0 EUR, for every tenant (ECCdigital/tickets#63). It replaces „Buchung abschließen“ and „Buchungsanfrage senden“
+
+## [4.3.4] — 2026-11-20
+
+### Added
+
+-   `docker-publish.yml` refuses to build a tag that is not `v` plus the `version` of `package.json` (ECCdigital/tickets#1018). A release candidate tagged without `npm version` built an image whose app still reported the previous version
+
+### Fixed
+
+-   „iCal-Feed abonnieren“ and „Feed-URL kopieren“ give a full URL in auth mode `bff` (ECCdigital/tickets#782): a relative API base such as the default `/admin/api` is anchored on the origin of the Admin UI, so a calendar can subscribe to it. Mode `direct` is unchanged
+-   The overview of the guided flow and the editing page shows an issue of the location at the row „Standort“ instead of „Titel“ (ECCdigital/tickets#558), so a click on it leads to the field Standort
 
 ## [4.3.3] — 2026-11-03
 
