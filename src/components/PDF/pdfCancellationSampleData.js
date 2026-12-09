@@ -1,64 +1,82 @@
 import {
+  formatAmount,
   formatCurrency,
   formatNegativeCurrency,
 } from "@/components/PDF/pdfHandlebarsRuntime.js";
 
-// Keep in sync with backend: pdf-service/pdf-sample-data.js
-// (buildCancellationSampleData, buildWithdrawalSampleData) and
-// cancellation-settlement.js, so the live preview shows what the PDF
-// preview shows.
-
-const GROUP_BOOKING_ID = "G-2026-0042";
+// Keep in sync with backend: pdf-service/pdf-service.js
+// (generateSingleCancellationReceipt, generateWithdrawalReceipt) and
+// cancellation-settlement.js, so the live preview shows the receipt of a
+// single booking as the backend renders it.
 
 /**
- * A series of three dates of 119,00 € (19,00 € VAT), cancelled together on
- * 01.08.2026: the first two days before its start under the tier of 48
- * hours (50 % back), the others under the tier of 7 days (all back).
+ * The coupon of the sample booking: 10,00 € off its gross amount, so the
+ * settlement table shows its row under the positions.
  */
-const SERIES_DATES = [
-  {
-    day: "03",
-    refundPercentage: 50,
-    hoursBeforeStart: 48,
-    daysBeforeStart: 2,
-    appliedTierHours: 48,
-    appliedTierDays: 2,
-  },
-  {
-    day: "10",
-    refundPercentage: 100,
-    hoursBeforeStart: 216,
-    daysBeforeStart: 9,
-    appliedTierHours: 168,
-    appliedTierDays: 7,
-  },
-  {
-    day: "17",
-    refundPercentage: 100,
-    hoursBeforeStart: 384,
-    daysBeforeStart: 16,
-    appliedTierHours: 168,
-    appliedTierDays: 7,
-  },
-].map((date, index) => {
-  const priceCents = 11900;
-  const vatCents = 1900;
-  const refundCents = (priceCents * date.refundPercentage) / 100;
-  return {
-    ...date,
-    id: `BK-2026-0042-${index + 1}`,
-    period: `${date.day}.08.2026, 09:00 – ${date.day}.08.2026, 17:00`,
-    priceCents,
-    vatCents,
-    refundCents,
-    refundVatCents: (vatCents * date.refundPercentage) / 100,
-    feeCents: priceCents - refundCents,
-  };
+const SAMPLE_COUPON = Object.freeze({
+  description: "Rabatt (Sommeraktion)",
+  type: "fixed",
+  discount: 10,
 });
 
-function sum(field) {
-  return SERIES_DATES.reduce((total, date) => total + date[field], 0);
+/**
+ * The coupon as the original invoice states it, as the backend's
+ * `_buildCoupon` does for a positive document: the discount subtracted.
+ */
+export function originalCouponSample() {
+  return {
+    ...SAMPLE_COUPON,
+    discountLabel: formatNegativeCurrency(SAMPLE_COUPON.discount),
+  };
 }
+
+/**
+ * The coupon as a negative document states it, as the backend's
+ * `_buildCoupon(…, { negative: true, scale })` does: a fixed discount scaled
+ * by the share refunded, added back.
+ *
+ * @param {number} scale The share refunded, 1 for all
+ */
+export function refundedCouponSample(scale) {
+  const discount = Math.round(SAMPLE_COUPON.discount * scale * 100) / 100;
+  return {
+    ...SAMPLE_COUPON,
+    discount,
+    discountLabel: `+${formatAmount(discount)} €`,
+  };
+}
+
+/**
+ * The gross amount and VAT of the sample booking's invoice: its positions
+ * less the coupon, the VAT 19/119 of it.
+ *
+ * @param {Object[]} items The positions, gross
+ * @returns {{ bruttoEur: number, vatEur: number }}
+ */
+export function discountedTotalsSample(items = []) {
+  const positionsCents = items.reduce(
+    (total, item) => total + Math.round(item.totalPriceEur * 100),
+    0
+  );
+  const bruttoCents = positionsCents - Math.round(SAMPLE_COUPON.discount * 100);
+  const vatCents = Math.round((bruttoCents * 19) / 119);
+  return { bruttoEur: bruttoCents / 100, vatEur: vatCents / 100 };
+}
+
+/**
+ * The single booking of the cancellation preview: paid, cancelled two days
+ * before its start (01.08.2026, 09:00) under the tier of 48 hours, which
+ * refunds half.
+ */
+const SINGLE_CANCELLATION = {
+  cancellationDate: "30.07.2026, 09:00",
+  cancellationReason: "Veranstaltung wurde abgesagt",
+  refundPercentage: 50,
+  hoursBeforeStart: 48,
+  daysBeforeStart: 2,
+  appliedTierHours: 48,
+  appliedTierDays: 2,
+};
 
 /** A row of the settlement table, as `buildCancellationSettlement` makes it. */
 function row(label, bruttoCents, vatCents) {
@@ -74,6 +92,13 @@ function row(label, bruttoCents, vatCents) {
   };
 }
 
+/** The label of the last row, as the backend's `remainingLabel`. */
+function remainingLabel(bruttoCents) {
+  if (bruttoCents < 0) return "Verbleibende Erstattung";
+  if (bruttoCents > 0) return "Verbleibende Zahlung";
+  return "Verbleibender Betrag";
+}
+
 /** Negative amounts, as the backend's `buildTotals(..., { negative })`. */
 function negativeTotals(bruttoCents, vatCents) {
   const nettoCents = bruttoCents - vatCents;
@@ -87,99 +112,84 @@ function negativeTotals(bruttoCents, vatCents) {
   };
 }
 
-function buildSettlement() {
-  const originalCents = sum("priceCents");
-  const originalVatCents = sum("vatCents");
-  const kept = (percentage) =>
-    SERIES_DATES.filter((date) => date.refundPercentage === percentage);
-  const keptRow = (percentage, label) =>
-    row(
-      label,
-      kept(percentage).reduce((total, date) => total + date.feeCents, 0),
-      kept(percentage).reduce(
-        (total, date) => total + date.vatCents - date.refundVatCents,
-        0
-      )
-    );
-  const retainedRows = [
-    keptRow(50, "Einbehalt nach Erstattungsstufe (50 %, 1 Termin)"),
-    keptRow(100, "Einbehalt nach Erstattungsstufe (0 %, 2 Termine)"),
-  ];
-  const retainedCents = sum("feeCents");
-  const retainedVatCents = originalVatCents - sum("refundVatCents");
-
-  return {
-    rows: [
-      row("Ursprünglicher Rechnungsbetrag", originalCents, originalVatCents),
-      row("Stornierung", -originalCents, -originalVatCents),
-      ...retainedRows,
-      row("Bezahlter Betrag", -originalCents, -originalVatCents),
-    ],
-    remaining: row(
-      "Verbleibende Erstattung",
-      retainedCents - originalCents,
-      retainedVatCents - originalVatCents
-    ),
-  };
+/** The positions refunded: each scaled by the refund, formatted negative. */
+function refundedItems(items, scale) {
+  return items.map((item) => {
+    const unitPriceEur = item.unitPriceEur * scale;
+    const totalPriceEur = item.totalPriceEur * scale;
+    return {
+      ...item,
+      unitPriceEur,
+      totalPriceEur,
+      unitPrice: formatNegativeCurrency(unitPriceEur),
+      totalPrice: formatNegativeCurrency(totalPriceEur),
+    };
+  });
 }
 
 /**
- * The sample of the cancellation receipt's PDF preview: a series cancelled
- * as a whole, as the aggregated cancellation receipt renders it. `settlement`
- * and `group` feed the partial `pdfCancellationSettlementTable`.
+ * The sample of the cancellation receipt's preview: a single booking, as
+ * the backend's `generateSingleCancellationReceipt` renders it - the
+ * calculation of its one refund, the positions and totals refunded, and the
+ * settlement table with one row of the share kept.
+ *
+ * @param {{ items: Object[], bruttoEur: number, vatEur: number, alreadyPaid: boolean }} booking
  */
-export function buildCancellationSeriesSample() {
-  const refundCents = sum("refundCents");
-  const feeCents = sum("feeCents");
+export function buildCancellationSingleSample({
+  items,
+  bruttoEur,
+  vatEur,
+  alreadyPaid,
+}) {
+  const { refundPercentage, appliedTierDays, daysBeforeStart } =
+    SINGLE_CANCELLATION;
+  const scale = refundPercentage / 100;
+  const originalCents = Math.round(Math.abs(bruttoEur) * 100);
+  const originalVatCents = Math.round(Math.abs(vatEur) * 100);
+  const refundCents = Math.round(originalCents * scale);
+  const refundVatCents = Math.round(originalVatCents * scale);
+  const retainedCents = originalCents - refundCents;
+  const retainedVatCents = originalVatCents - refundVatCents;
+  const paidCents = alreadyPaid ? originalCents : 0;
+  const paidVatCents = alreadyPaid ? originalVatCents : 0;
+  const remainingCents = retainedCents - paidCents;
 
   return {
-    title: "Sammel-Stornorechnung",
-    cancellationNumber: "ST-1042-1",
-    originalInvoiceNumber: "RE-1042-1",
-    originalInvoiceDate: "18.07.2026",
-    cancellationDate: "01.08.2026, 09:00",
-    cancellationReason: "Veranstaltung wurde abgesagt",
-    alreadyPaid: true,
-    originalAmount: formatCurrency(sum("priceCents") / 100),
+    ...SINGLE_CANCELLATION,
+    alreadyPaid,
+    daysBeforeStartLabel: String(daysBeforeStart),
+    timeBeforeStartLabel: `${daysBeforeStart} Tage`,
+    timeBeforeStartText: `${daysBeforeStart} Tage`,
+    appliedTierLabel: `bis ${appliedTierDays} Tage vor Beginn`,
+    suggestedRefundPercentage: refundPercentage,
+    calculationMode: "Automatisch nach Mandantenregel",
+    adminOverride: false,
+    isFullRefund: refundPercentage === 100,
+    hasNoRefund: refundPercentage === 0,
+    hasCancellationFee: retainedCents > 0,
+    originalAmount: formatCurrency(originalCents / 100),
     refundAmount: formatCurrency(refundCents / 100),
-    cancellationFee: formatCurrency(feeCents / 100),
-    refundCalculations: SERIES_DATES.map((date) => ({
-      bookingId: date.id,
-      hoursBeforeStart: date.hoursBeforeStart,
-      daysBeforeStart: date.daysBeforeStart,
-      daysBeforeStartLabel: String(date.daysBeforeStart),
-      timeBeforeStartLabel: `${date.daysBeforeStart} Tage`,
-      timeBeforeStartText: `${date.daysBeforeStart} Tage`,
-      appliedTierLabel: `bis ${date.appliedTierDays} Tage vor Beginn`,
-      suggestedRefundPercentage: date.refundPercentage,
-      refundPercentage: date.refundPercentage,
-      appliedTierHours: date.appliedTierHours,
-      appliedTierDays: date.appliedTierDays,
-      calculationMode: "Automatisch nach Mandantenregel",
-      adminOverride: false,
-      isFullRefund: date.refundPercentage === 100,
-      hasNoRefund: date.refundPercentage === 0,
-      hasCancellationFee: date.feeCents > 0,
-      refundAmount: formatCurrency(date.refundCents / 100),
-      cancellationFee: formatCurrency(date.feeCents / 100),
-    })),
-    isFullRefund: false,
-    hasNoRefund: false,
-    hasCancellationFee: feeCents > 0,
+    cancellationFee: formatCurrency(retainedCents / 100),
     totalAmount: formatNegativeCurrency(refundCents / 100),
-    bookingId: GROUP_BOOKING_ID,
-    group: {
-      id: GROUP_BOOKING_ID,
-      period: "03.08.2026, 09:00 – 17.08.2026, 17:00",
+    items: refundedItems(items, scale),
+    totals: negativeTotals(refundCents, refundVatCents),
+    settlement: {
+      rows: [
+        row("Ursprünglicher Rechnungsbetrag", originalCents, originalVatCents),
+        row("Stornierung", -originalCents, -originalVatCents),
+        row(
+          `Einbehalt nach Erstattungsstufe (${100 - refundPercentage} %)`,
+          retainedCents,
+          retainedVatCents
+        ),
+        row("Bezahlter Betrag", -paidCents, -paidVatCents),
+      ],
+      remaining: row(
+        remainingLabel(remainingCents),
+        remainingCents,
+        retainedVatCents - paidVatCents
+      ),
     },
-    bookings: SERIES_DATES.map((date) => ({
-      id: date.id,
-      period: date.period,
-      refundPercentage: date.refundPercentage,
-      ...negativeTotals(date.refundCents, date.refundVatCents),
-    })),
-    totals: negativeTotals(refundCents, sum("refundVatCents")),
-    settlement: buildSettlement(),
   };
 }
 
@@ -200,8 +210,6 @@ export function buildWithdrawalSettlementSample({
   const originalVatCents = Math.round(Math.abs(vatEur) * 100);
   const paidCents = alreadyPaid ? originalCents : 0;
   const paidVatCents = alreadyPaid ? originalVatCents : 0;
-  const remainingLabel =
-    paidCents > 0 ? "Verbleibende Erstattung" : "Verbleibender Betrag";
 
   return {
     rows: [
@@ -209,6 +217,6 @@ export function buildWithdrawalSettlementSample({
       row("Widerruf", -originalCents, -originalVatCents),
       row("Bezahlter Betrag", -paidCents, -paidVatCents),
     ],
-    remaining: row(remainingLabel, -paidCents, -paidVatCents),
+    remaining: row(remainingLabel(-paidCents), -paidCents, -paidVatCents),
   };
 }
