@@ -1,6 +1,5 @@
 <script>
 import { mapGetters } from "vuex";
-import ApiBookablesService from "@/services/api/ApiBookablesService";
 import ApiEventService from "@/services/api/ApiEventService";
 import BookingPermissionService from "@/services/permissions/BookingPermissionService";
 import SectionCard from "@/components/commons/SectionCard.vue";
@@ -69,7 +68,7 @@ export default {
       return eventOccupancy(this.ticketRows, this.maxAttendees);
     },
     allParticipants() {
-      return participants(this.tickets, this.bookings);
+      return participants(this.tickets, this.bookings, this.eventId);
     },
     /**
      * The filter card behind the funnel: the states holding tickets, in the
@@ -158,13 +157,11 @@ export default {
       this.loading = true;
       this.loadFailed = false;
       try {
-        const [bookables, bookings] = await Promise.all([
-          ApiBookablesService.getBookables(),
+        const [tickets, bookings] = await Promise.all([
+          ApiEventService.getTickets(this.eventId),
           ApiEventService.getEventBookings(this.eventId),
         ]);
-        this.tickets = (bookables.data || []).filter(
-          (b) => b.type === "ticket" && b.eventId === this.eventId
-        );
+        this.tickets = tickets.data || [];
         this.bookings = bookings.data || [];
       } catch (error) {
         this.loadFailed = true;
@@ -406,7 +403,10 @@ export default {
           <template #item.ticketCount="{ item }">
             <div class="event-manage__items">
               <span v-for="entry in item.items" :key="entry.id">
-                <b>{{ entry.amount }}</b> × {{ entry.title }}
+                <b>{{ entry.amount }}</b> ×
+                {{
+                  entry.title || $t("event.manage.participants.ticketDeleted")
+                }}
               </span>
             </div>
           </template>

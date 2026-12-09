@@ -12,7 +12,15 @@ vi.mock("@/services/api/ApiBookablesService", () => ({
   },
 }));
 
+vi.mock("@/services/api/ApiEventService", () => ({
+  default: { getTickets: vi.fn() },
+}));
+vi.mock("@/services/permissions/BookablePermissionService", () => ({
+  default: { allowUpdate: vi.fn(() => true), allowDelete: vi.fn(() => true) },
+}));
+
 import ApiBookablesService from "@/services/api/ApiBookablesService";
+import ApiEventService from "@/services/api/ApiEventService";
 import eventsModule from "@/store/modules/events";
 import EventEditParticipation from "@/components/Events/Edit/EventEditParticipation.vue";
 import EventEditProgram from "@/components/Events/Edit/EventEditProgram.vue";
@@ -93,7 +101,7 @@ describe("EventEditParticipation: changed places", () => {
   const page = { stored: () => 20 };
 
   it("notes it under the field when a ticket limits its own number", async () => {
-    ApiBookablesService.getBookables.mockResolvedValue({
+    ApiEventService.getTickets.mockResolvedValue({
       data: [{ id: "t-1", type: "ticket", eventId: "e-1", amount: 5 }],
     });
     const { wrapper } = await mount(EventEditParticipation, { event, page });
@@ -108,7 +116,7 @@ describe("EventEditParticipation: changed places", () => {
   });
 
   it("drops the note once the places are the saved ones again", async () => {
-    ApiBookablesService.getBookables.mockResolvedValue({
+    ApiEventService.getTickets.mockResolvedValue({
       data: [{ id: "t-1", type: "ticket", eventId: "e-1", amount: 5 }],
     });
     const { wrapper } = await mount(EventEditParticipation, { event, page });
@@ -121,7 +129,7 @@ describe("EventEditParticipation: changed places", () => {
   });
 
   it("notes nothing when no ticket limits its number", async () => {
-    ApiBookablesService.getBookables.mockResolvedValue({
+    ApiEventService.getTickets.mockResolvedValue({
       data: [{ id: "t-1", type: "ticket", eventId: "e-1", amount: null }],
     });
     const { wrapper } = await mount(EventEditParticipation, { event, page });
@@ -235,7 +243,7 @@ describe("EventEditProgram", () => {
 
 describe("EventEditTickets", () => {
   beforeEach(() => {
-    ApiBookablesService.getBookables.mockReset();
+    ApiEventService.getTickets.mockReset();
   });
 
   const event = (patch = {}) => ({
@@ -244,13 +252,9 @@ describe("EventEditTickets", () => {
     ...patch,
   });
 
-  it("lists the tickets that name the event", async () => {
-    ApiBookablesService.getBookables.mockResolvedValue({
-      data: [
-        { id: "t-1", type: "ticket", eventId: "e-1", title: "Regulär" },
-        { id: "t-2", type: "ticket", eventId: "e-2", title: "Andere" },
-        { id: "r-1", type: "room", title: "Raum" },
-      ],
+  it("lists the tickets of the event", async () => {
+    ApiEventService.getTickets.mockResolvedValue({
+      data: [{ id: "t-1", type: "ticket", eventId: "e-1", title: "Regulär" }],
     });
     const { wrapper } = await mount(EventEditTickets, { event: event() });
 
@@ -264,7 +268,7 @@ describe("EventEditTickets", () => {
   });
 
   it("opens the short ticket form for a saved event", async () => {
-    ApiBookablesService.getBookables.mockResolvedValue({ data: [] });
+    ApiEventService.getTickets.mockResolvedValue({ data: [] });
     const { wrapper } = await mount(EventEditTickets, {
       event: event(),
       page: page(false),
@@ -277,7 +281,7 @@ describe("EventEditTickets", () => {
   });
 
   it("asks to save an event with unsaved changes first", async () => {
-    ApiBookablesService.getBookables.mockResolvedValue({ data: [] });
+    ApiEventService.getTickets.mockResolvedValue({ data: [] });
     const saving = page(true);
     const { wrapper } = await mount(EventEditTickets, {
       event: event(),
@@ -295,7 +299,7 @@ describe("EventEditTickets", () => {
   });
 
   it("keeps the form closed when the save is refused", async () => {
-    ApiBookablesService.getBookables.mockResolvedValue({ data: [] });
+    ApiEventService.getTickets.mockResolvedValue({ data: [] });
     const { wrapper } = await mount(EventEditTickets, {
       event: event(),
       page: page(true, false),
@@ -308,7 +312,7 @@ describe("EventEditTickets", () => {
   });
 
   it("edits a listed ticket in the short form", async () => {
-    ApiBookablesService.getBookables.mockResolvedValue({
+    ApiEventService.getTickets.mockResolvedValue({
       data: [{ id: "t-1", type: "ticket", eventId: "e-1", title: "Regulär" }],
     });
     const { wrapper } = await mount(EventEditTickets, { event: event() });
@@ -326,7 +330,7 @@ describe("EventEditTickets", () => {
       title: "Regulär",
       isBookable: true,
     };
-    ApiBookablesService.getBookables.mockResolvedValue({ data: [stored] });
+    ApiEventService.getTickets.mockResolvedValue({ data: [stored] });
     ApiBookablesService.getBookable.mockResolvedValue({ data: stored });
     ApiBookablesService.createOrUpdateBookable.mockResolvedValue({});
     const { wrapper } = await mount(EventEditTickets, { event: event() });
@@ -340,7 +344,7 @@ describe("EventEditTickets", () => {
   });
 
   it("deletes a ticket only once the question is confirmed", async () => {
-    ApiBookablesService.getBookables.mockResolvedValue({
+    ApiEventService.getTickets.mockResolvedValue({
       data: [{ id: "t-1", type: "ticket", eventId: "e-1", title: "Regulär" }],
     });
     ApiBookablesService.deleteBookable.mockResolvedValue({});
@@ -370,6 +374,6 @@ describe("EventEditTickets", () => {
     });
 
     expect(find(wrapper, "tickets-save-first").exists()).toBe(true);
-    expect(ApiBookablesService.getBookables).not.toHaveBeenCalled();
+    expect(ApiEventService.getTickets).not.toHaveBeenCalled();
   });
 });

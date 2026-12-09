@@ -7,7 +7,7 @@ vi.mock("@/services/api/ApiBookablesService", () => ({
   default: { getBookables: vi.fn() },
 }));
 vi.mock("@/services/api/ApiEventService", () => ({
-  default: { getEventBookings: vi.fn() },
+  default: { getEventBookings: vi.fn(), getTickets: vi.fn() },
 }));
 vi.mock("@/services/permissions/BookingPermissionService", () => ({
   default: { allowRead: vi.fn(() => true) },
@@ -51,10 +51,9 @@ async function mount() {
 describe("EventManagement", () => {
   beforeEach(() => {
     BookingPermissionService.allowRead.mockReturnValue(true);
-    ApiBookablesService.getBookables.mockResolvedValue({
+    ApiEventService.getTickets.mockResolvedValue({
       data: [
         { id: "t1", type: "ticket", eventId: "event-1", title: "Regulär" },
-        { id: "t2", type: "ticket", eventId: "other", title: "Fremd" },
       ],
     });
     ApiEventService.getEventBookings.mockResolvedValue({
@@ -86,7 +85,85 @@ describe("EventManagement", () => {
       "3 von 20 Plätzen belegt"
     );
     expect(find(wrapper, "manage-tickets").text()).toContain("Regulär");
-    expect(find(wrapper, "manage-tickets").text()).not.toContain("Fremd");
+  });
+
+  it("loads the event's tickets from the event, not from the bookable list", async () => {
+    await mount();
+
+    expect(ApiEventService.getTickets).toHaveBeenCalledWith("event-1");
+    expect(ApiBookablesService.getBookables).not.toHaveBeenCalled();
+  });
+
+  it("lists and counts a booking on a ticket another member owns", async () => {
+    ApiEventService.getTickets.mockResolvedValue({
+      data: [
+        {
+          id: "t3",
+          type: "ticket",
+          eventId: "event-1",
+          title: "Stehplatz",
+          ownerUserId: "someone-else",
+        },
+      ],
+    });
+    ApiEventService.getEventBookings.mockResolvedValue({
+      data: [
+        {
+          id: "b3",
+          status: "confirmed",
+          name: "Katherine Johnson",
+          timeCreated: 3000,
+          bookableItems: [{ bookableId: "t3", amount: 2 }],
+        },
+      ],
+    });
+    const { wrapper } = await mount();
+
+    const table = find(wrapper, "manage-participants").text();
+    expect(table).toContain("Katherine Johnson");
+    expect(table).toContain("Stehplatz");
+    expect(find(wrapper, "manage-headline").text()).toBe(
+      "2 von 20 Plätzen belegt"
+    );
+  });
+
+  it("keeps a booking whose ticket is gone, named as booked or as deleted", async () => {
+    ApiEventService.getEventBookings.mockResolvedValue({
+      data: [
+        {
+          id: "b4",
+          status: "confirmed",
+          name: "Dorothy Vaughan",
+          timeCreated: 4000,
+          bookableItems: [
+            {
+              bookableId: "gone",
+              amount: 1,
+              _bookableUsed: {
+                id: "gone",
+                type: "ticket",
+                eventId: "event-1",
+                title: "Frühbucher",
+              },
+            },
+          ],
+        },
+        {
+          id: "b5",
+          status: "confirmed",
+          name: "Mary Jackson",
+          timeCreated: 5000,
+          bookableItems: [{ bookableId: "gone-too", amount: 1 }],
+        },
+      ],
+    });
+    const { wrapper } = await mount();
+
+    const table = find(wrapper, "manage-participants").text();
+    expect(table).toContain("Dorothy Vaughan");
+    expect(table).toContain("Frühbucher");
+    expect(table).toContain("Mary Jackson");
+    expect(table).toContain("Ticket gelöscht");
   });
 
   it("lists every booking, whatever its state, until a state is picked", async () => {
@@ -159,7 +236,7 @@ describe("EventManagement", () => {
   });
 
   it("leads to the tickets while the event has none", async () => {
-    ApiBookablesService.getBookables.mockResolvedValue({ data: [] });
+    ApiEventService.getTickets.mockResolvedValue({ data: [] });
     const { wrapper } = await mount();
 
     await find(wrapper, "manage-to-tickets").trigger("click");
