@@ -3,10 +3,22 @@
     <div class="event-edit" ref="contentCol" @focusout="touch">
       <v-progress-linear :active="isLoading" indeterminate color="primary" />
 
+      <!-- An event that failed to load: its message instead of a form, so no
+           other event's data shows under this id and nothing can be saved. -->
+      <v-alert
+        v-if="loadFailed"
+        type="error"
+        text
+        class="mb-4"
+        data-test="event-load-failed"
+      >
+        {{ $t(`event.edit.loadFailed.${loadFailed}`) }}
+      </v-alert>
+
       <!-- The guided flow's bar stands in for the page title, the meta row
            and the publication band, as in the bookable editor. -->
       <FlowBar
-        v-if="flowMode"
+        v-else-if="flowMode"
         :type-label="$t('event.flow.type')"
         :name="form.information.name || ''"
         :new-label="$t('event.flow.new')"
@@ -104,7 +116,7 @@
         <!-- Details to edit, or where the event stands: only for a saved
              event, as only that has tickets and bookings. -->
         <v-tabs
-          v-if="eventId && !isLoading"
+          v-if="eventId && loaded"
           :value="viewIndex"
           class="mb-4 event-edit__views"
           :grow="$vuetify.breakpoint.xsOnly"
@@ -137,7 +149,7 @@
       </div>
 
       <EventFlow
-        v-else-if="flowMode && !isLoading"
+        v-else-if="flowMode && loaded"
         ref="flow"
         :is-new="!eventId"
         :issues="shownIssues"
@@ -152,7 +164,7 @@
       />
 
       <div
-        v-else-if="simple && !isLoading"
+        v-else-if="simple && loaded"
         class="event-edit__main"
         data-test="event-simple"
       >
@@ -179,7 +191,7 @@
         </div>
       </div>
 
-      <div v-else-if="!isLoading" class="event-edit__main">
+      <div v-else-if="loaded" class="event-edit__main">
         <div class="event-edit__nav">
           <EditorNav
             :tabs="navTabs"
@@ -210,7 +222,9 @@
 
       <!-- On „Veranstaltungsmanagement“ only while something is unsaved. -->
       <SaveBar
-        v-if="!flowMode && (!managementShown || hasUnsavedChanges)"
+        v-if="
+          !loadFailed && !flowMode && (!managementShown || hasUnsavedChanges)
+        "
         :anchor-el="$refs.contentCol"
         :scroll-root="scrollRoot"
         :active="hasUnsavedChanges"
@@ -318,6 +332,8 @@ export default {
       tabs: this.$route.meta?.simpleEvent ? SIMPLE_EVENT_TABS : EVENT_EDIT_TABS,
       views: EVENT_VIEWS,
       isLoading: false,
+      // Why the event failed to load (`not-found` or `error`), else `null`.
+      loadFailed: null,
       inProgress: false,
       originalSnapshot: null,
       allowPublic: true,
@@ -371,10 +387,12 @@ export default {
     viewIndex() {
       return this.views.findIndex((view) => view.key === this.activeView);
     },
+    /** The event is loaded (or new): its form may show. */
+    loaded() {
+      return !this.isLoading && !this.loadFailed;
+    },
     managementShown() {
-      return (
-        !this.flowMode && !this.isLoading && this.activeView === "management"
-      );
+      return !this.flowMode && this.loaded && this.activeView === "management";
     },
     pageTitle() {
       if (this.simple) return this.$t("event.edit.title.simple");
@@ -459,6 +477,7 @@ export default {
     },
     async init() {
       this.isLoading = true;
+      this.loadFailed = null;
       this.touched = [];
       this.saveTried = false;
       try {
@@ -477,6 +496,11 @@ export default {
             value: false,
           });
         }
+      } catch (error) {
+        // Never the event loaded before under this id: the form is emptied.
+        this.clearForm();
+        this.loadFailed =
+          error?.response?.status === 404 ? "not-found" : "error";
       } finally {
         this.isLoading = false;
       }
