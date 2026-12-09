@@ -9,6 +9,7 @@ vi.mock("@/services/api/ApiEventService", () => ({
     getEvents: vi.fn(),
     addEvent: vi.fn(),
     publicEventCountCheck: vi.fn(),
+    getFlags: vi.fn(),
   },
 }));
 vi.mock("@/services/api/ApiReviewService", () => ({
@@ -77,7 +78,7 @@ const STUBS = Object.fromEntries(
   ].map((name) => [name, stub(name)])
 );
 
-async function mountSimple(query = {}) {
+async function mountSimple(query = {}, stubs = STUBS) {
   const store = new Vuex.Store({
     modules: {
       events: { ...eventsModule, state: eventsModule.state },
@@ -98,7 +99,7 @@ async function mountSimple(query = {}) {
   };
   const wrapper = mountComponent(EventEdit, {
     store,
-    stubs: STUBS,
+    stubs,
     mocks: {
       $route: { query, meta: { simpleEvent: true } },
       $router: router,
@@ -126,6 +127,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   ApiEventService.addEvent.mockResolvedValue({});
   ApiEventService.publicEventCountCheck.mockResolvedValue(true);
+  ApiEventService.getFlags.mockResolvedValue({ data: [] });
 });
 
 describe("EventEdit: the simple page", () => {
@@ -214,5 +216,20 @@ describe("EventEdit: the simple page", () => {
     expect(wrapper.vm.issues.map((issue) => issue.field)).toEqual(["location"]);
     await wrapper.vm.save();
     expect(ApiEventService.addEvent).not.toHaveBeenCalled();
+  });
+
+  it("suggests the Merkmale of the tenant's events", async () => {
+    ApiEventService.getFlags.mockResolvedValue({ data: ["A", "B"] });
+    // The card „Allgemein“ itself, with its field of the Merkmale.
+    const stubs = { ...STUBS, Tiptap: true, MediaReferenceList: true };
+    delete stubs.EventEditBasics;
+    const { wrapper } = await mountSimple({}, stubs);
+
+    const flags = wrapper
+      .findAllComponents({ name: "ChipCombobox" })
+      .wrappers.find(
+        (field) => field.attributes("data-test") === "event-flags"
+      );
+    expect(flags.props("items")).toEqual(["A", "B"]);
   });
 });

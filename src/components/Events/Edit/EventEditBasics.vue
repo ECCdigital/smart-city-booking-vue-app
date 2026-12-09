@@ -5,12 +5,20 @@ import ChipCombobox from "@/components/commons/ChipCombobox.vue";
 import eventEditing from "@/mixins/eventEditing";
 import SectionCard from "@/components/commons/SectionCard.vue";
 import { eventImagesOf, eventImagesPatch } from "@/utils/eventEditing";
+import ApiEventService from "@/services/api/ApiEventService";
 
-/** The tab „Allgemein“: Grunddaten, Beschreibung and Merkmale. */
+/**
+ * The tab „Allgemein“: Grunddaten, Beschreibung and Merkmale. The Merkmale
+ * suggested are those the tenant's events already carry; a new one can
+ * still be typed.
+ */
 export default {
   name: "EventEditBasics",
   components: { Tiptap, MediaReferenceList, ChipCombobox, SectionCard },
   mixins: [eventEditing],
+  data() {
+    return { flagsAvailable: [] };
+  },
   computed: {
     info() {
       return this.form.information;
@@ -20,7 +28,19 @@ export default {
       return eventImagesOf(this.form);
     },
   },
+  created() {
+    this.fetchFlags();
+  },
   methods: {
+    // Without suggestions the field still takes any Merkmal typed.
+    async fetchFlags() {
+      try {
+        const response = await ApiEventService.getFlags();
+        this.flagsAvailable = (response?.data || []).filter(Boolean);
+      } catch (error) {
+        console.error(error);
+      }
+    },
     setImages(list) {
       const { teaserImage, images } = eventImagesPatch(list);
       this.update("information", "teaserImage", teaserImage);
@@ -99,6 +119,7 @@ export default {
     >
       <ChipCombobox
         :value="info.flags || []"
+        :items="flagsAvailable"
         :label="$t('event.edit.features.label')"
         :empty-text="$t('event.edit.features.empty')"
         data-test="event-flags"
