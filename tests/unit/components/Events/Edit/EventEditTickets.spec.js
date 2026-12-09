@@ -2,6 +2,7 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 import Vuex from "vuex";
 import { mountComponent } from "@tests/unit/support/mount";
 import { flushPromises } from "@tests/unit/support/api";
+import { deferred } from "@tests/unit/support/deferred";
 
 vi.mock("@/services/api/ApiBookablesService", () => ({
   default: {
@@ -14,10 +15,11 @@ vi.mock("@/services/api/ApiBookablesService", () => ({
 vi.mock("@/services/api/ApiEventService", () => ({
   default: { getTickets: vi.fn() },
 }));
-// The member changes and deletes their own tickets alone (`updateOwn`,
-// `deleteOwn`).
+// The member creates tickets and changes and deletes their own alone
+// (`create`, `updateOwn`, `deleteOwn`).
 vi.mock("@/services/permissions/BookablePermissionService", () => ({
   default: {
+    allowCreate: vi.fn(() => true),
     isOwner: vi.fn((ticket) => ticket.ownerUserId === "me"),
     allowUpdate: vi.fn((ticket) => ticket.ownerUserId === "me"),
     allowDelete: vi.fn((ticket) => ticket.ownerUserId === "me"),
@@ -49,7 +51,7 @@ const FOREIGN = {
   ownerUserId: "someone-else",
 };
 
-async function mount() {
+async function mount({ page } = {}) {
   const store = new Vuex.Store({
     modules: {
       events: { ...eventsModule, state: eventsModule.state },
@@ -63,6 +65,7 @@ async function mount() {
   const wrapper = mountComponent(EventEditTickets, {
     store,
     stubs: { EventTicketDialog: true },
+    provide: page ? { eventEditPage: page } : {},
   });
   await flushPromises();
   return wrapper;
@@ -74,6 +77,7 @@ describe("EventEditTickets: the tickets of the event", () => {
     const own = (ticket) => ticket.ownerUserId === "me";
     BookablePermissionService.allowUpdate.mockImplementation(own);
     BookablePermissionService.allowDelete.mockImplementation(own);
+    BookablePermissionService.allowCreate.mockReturnValue(true);
     ApiEventService.getTickets.mockResolvedValue({ data: [OWN, FOREIGN] });
   });
 
@@ -145,5 +149,78 @@ describe("EventEditTickets: the tickets of the event", () => {
     expect(del.attributes("disabled")).toBeDefined();
     expect(del.attributes("title")).toBe("Gehört jemand anderem");
     expect(find(wrapper, "ticket-locked-own").exists()).toBe(false);
+  });
+
+  it("labels a tiered price instead of showing its first tier", async () => {
+    const tiered = {
+      ...OWN,
+      priceType: "per-item",
+      priceCategories: [
+        { priceEur: 5, weekdays: [1, 2, 3, 4, 5] },
+        { priceEur: 8, weekdays: [0, 6] },
+      ],
+    };
+    ApiEventService.getTickets.mockResolvedValue({ data: [tiered] });
+
+    const wrapper = await mount();
+
+    const list = find(wrapper, "tickets-list").text();
+    expect(list).toContain("Gestaffelte Preise");
+    expect(list).not.toContain("5,00");
+  });
+
+  it("keeps the list of the latest refresh when an earlier one answers last", async () => {
+    const second = { ...OWN, id: "own-2", title: "Ermäßigt" };
+    ApiEventService.getTickets.mockResolvedValue({ data: [OWN, second] });
+    const wrapper = await mount();
+    const savedFirst = deferred();
+    const savedSecond = deferred();
+    ApiBookablesService.getBookable.mockImplementation(async (id) => ({
+      data: id === "own" ? OWN : second,
+    }));
+    ApiBookablesService.createOrUpdateBookable
+      .mockReturnValueOnce(savedFirst.promise)
+      .mockReturnValueOnce(savedSecond.promise);
+    const early = deferred();
+    const late = deferred();
+    ApiEventService.getTickets
+      .mockReturnValueOnce(early.promise)
+      .mockReturnValueOnce(late.promise);
+
+    // Both tickets hidden before either save is done; each save refreshes.
+    await find(wrapper, "ticket-toggle-own").trigger("click");
+    await find(wrapper, "ticket-toggle-own-2").trigger("click");
+    await flushPromises();
+    savedFirst.resolve({});
+    await flushPromises();
+    savedSecond.resolve({});
+    await flushPromises();
+    const hidden = { isBookable: false };
+    late.resolve({
+      data: [
+        { ...OWN, ...hidden },
+        { ...second, ...hidden },
+      ],
+    });
+    await flushPromises();
+    early.resolve({ data: [{ ...OWN, ...hidden }, second] });
+    await flushPromises();
+
+    expect(wrapper.findAll("[data-test^='ticket-toggle-']")).toHaveLength(2);
+    expect(find(wrapper, "tickets-none-bookable").exists()).toBe(true);
+  });
+
+  it("offers no new ticket without the right to create one", async () => {
+    BookablePermissionService.allowCreate.mockReturnValue(false);
+    const page = { isDirty: () => true, saveAndStay: vi.fn() };
+    const wrapper = await mount({ page });
+
+    const add = find(wrapper, "tickets-add");
+    expect(add.attributes("disabled")).toBeDefined();
+    await add.trigger("click");
+    expect(page.saveAndStay).not.toHaveBeenCalled();
+    expect(
+      document.querySelector("[data-test='tickets-save-dialog-save']")
+    ).toBe(null);
   });
 });

@@ -17,6 +17,10 @@ vi.mock("@/services/api/ApiReviewService", () => ({
 vi.mock("@/services/api/ApiBookablesService", () => ({
   default: { getBookables: vi.fn() },
 }));
+// The member may create tickets („Ticket hinzufügen“).
+vi.mock("@/services/permissions/BookablePermissionService", () => ({
+  default: { allowCreate: () => true },
+}));
 
 import ApiEventService from "@/services/api/ApiEventService";
 import ApiBookablesService from "@/services/api/ApiBookablesService";

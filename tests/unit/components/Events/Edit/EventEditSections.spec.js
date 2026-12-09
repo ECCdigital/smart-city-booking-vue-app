@@ -16,7 +16,11 @@ vi.mock("@/services/api/ApiEventService", () => ({
   default: { getTickets: vi.fn() },
 }));
 vi.mock("@/services/permissions/BookablePermissionService", () => ({
-  default: { allowUpdate: vi.fn(() => true), allowDelete: vi.fn(() => true) },
+  default: {
+    allowCreate: vi.fn(() => true),
+    allowUpdate: vi.fn(() => true),
+    allowDelete: vi.fn(() => true),
+  },
 }));
 
 import ApiBookablesService from "@/services/api/ApiBookablesService";

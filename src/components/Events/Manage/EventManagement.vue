@@ -38,6 +38,8 @@ export default {
     BookingExportButton,
     EventOccupancyRail,
   },
+  // The event as last saved, from the editing page (`EventEdit`).
+  inject: { eventEditPage: { default: null } },
   props: {
     eventId: { type: String, required: true },
   },
@@ -47,6 +49,8 @@ export default {
       bookings: [],
       loading: false,
       loadFailed: false,
+      // Counts the loads, so only the latest one's answer is taken.
+      loads: 0,
       search: "",
       // The states picked behind the funnel; none, every booking.
       statusFilter: [],
@@ -58,7 +62,11 @@ export default {
       form: "events/form",
       tenantId: "tenants/currentTenantId",
     }),
+    // The saved Teilnahmeplätze: an unsaved change counts once it is saved.
     maxAttendees() {
+      if (this.eventEditPage) {
+        return this.eventEditPage.stored("attendees.maxAttendees");
+      }
       return this.form.attendees?.maxAttendees;
     },
     ticketRows() {
@@ -153,20 +161,25 @@ export default {
     statusColor,
     statusIcon,
     statusLabel,
+    /** Loads tickets and bookings; only the latest load's answer is taken. */
     async load() {
+      const load = ++this.loads;
+      const current = () => load === this.loads;
+      const eventId = this.eventId;
       this.loading = true;
       this.loadFailed = false;
       try {
         const [tickets, bookings] = await Promise.all([
-          ApiEventService.getTickets(this.eventId),
-          ApiEventService.getEventBookings(this.eventId),
+          ApiEventService.getTickets(eventId),
+          ApiEventService.getEventBookings(eventId),
         ]);
+        if (!current()) return;
         this.tickets = tickets.data || [];
         this.bookings = bookings.data || [];
       } catch (error) {
-        this.loadFailed = true;
+        if (current()) this.loadFailed = true;
       } finally {
-        this.loading = false;
+        if (current()) this.loading = false;
       }
     },
     capacityLabel(row) {

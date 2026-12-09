@@ -36,6 +36,7 @@ describe("parsePrice", () => {
     ["", 0],
     ["-1", null],
     ["zwölf", null],
+    ["1e307", null],
   ])("reads %s as %s", (value, expected) => {
     expect(parsePrice(value)).toBe(expected);
   });

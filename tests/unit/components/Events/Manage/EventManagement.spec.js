@@ -2,6 +2,7 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 import Vuex from "vuex";
 import { mountComponent } from "@tests/unit/support/mount";
 import { flushPromises } from "@tests/unit/support/api";
+import { deferred } from "@tests/unit/support/deferred";
 
 vi.mock("@/services/api/ApiBookablesService", () => ({
   default: { getBookables: vi.fn() },
@@ -20,12 +21,12 @@ import EventManagement from "@/components/Events/Manage/EventManagement.vue";
 
 const find = (wrapper, name) => wrapper.find(`[data-test='${name}']`);
 
-function createStore() {
+function createStore(maxAttendees = 20) {
   return new Vuex.Store({
     modules: {
       events: {
         namespaced: true,
-        getters: { form: () => ({ attendees: { maxAttendees: 20 } }) },
+        getters: { form: () => ({ attendees: { maxAttendees } }) },
       },
       tenants: {
         namespaced: true,
@@ -260,5 +261,65 @@ describe("EventManagement", () => {
     const { wrapper } = await mount();
 
     expect(find(wrapper, "manage-load-failed").exists()).toBe(true);
+  });
+});
+
+describe("EventManagement: the stored event", () => {
+  const booking = (id, name) => ({
+    id,
+    status: "confirmed",
+    name,
+    timeCreated: 1000,
+    bookableItems: [{ bookableId: "t1", amount: 10 }],
+  });
+
+  beforeEach(() => {
+    ApiEventService.getTickets.mockResolvedValue({
+      data: [
+        { id: "t1", type: "ticket", eventId: "event-1", title: "Regulär" },
+      ],
+    });
+    ApiEventService.getEventBookings.mockResolvedValue({
+      data: [booking("b1", "Ada Lovelace")],
+    });
+  });
+
+  it("counts against the saved Teilnahmeplätze, not an unsaved change", async () => {
+    // Teilnahmeplätze changed from 20 to 100, not saved yet.
+    const wrapper = mountComponent(EventManagement, {
+      store: createStore(100),
+      propsData: { eventId: "event-1" },
+      mocks: { $router: { push: vi.fn() } },
+      stubs: { BookingExportButton: true },
+      provide: {
+        eventEditPage: {
+          stored: (path) =>
+            path === "attendees.maxAttendees" ? 20 : undefined,
+        },
+      },
+    });
+    await flushPromises();
+
+    expect(find(wrapper, "manage-headline").text()).toBe(
+      "10 von 20 Plätzen belegt"
+    );
+  });
+
+  it("keeps the bookings of the event shown when another one's answer comes last", async () => {
+    const first = deferred();
+    const second = deferred();
+    ApiEventService.getEventBookings.mockImplementation((id) =>
+      id === "event-1" ? first.promise : second.promise
+    );
+    const { wrapper } = await mount();
+
+    await wrapper.setProps({ eventId: "event-2" });
+    second.resolve({ data: [booking("b2", "Grace Hopper")] });
+    await flushPromises();
+    first.resolve({ data: [booking("b1", "Ada Lovelace")] });
+    await flushPromises();
+
+    expect(wrapper.text()).toContain("Grace Hopper");
+    expect(wrapper.text()).not.toContain("Ada Lovelace");
   });
 });

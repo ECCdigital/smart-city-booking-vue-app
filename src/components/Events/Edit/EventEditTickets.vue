@@ -5,6 +5,7 @@ import ApiEventService from "@/services/api/ApiEventService";
 import BookablePermissionService from "@/services/permissions/BookablePermissionService";
 import ToastService from "@/services/ToastService";
 import { normalizeBookable } from "@/utils/normalizeBookable";
+import { hasTieredPrice } from "@/utils/eventTickets";
 import FormatService from "@/services/FormatService";
 import eventEditing from "@/mixins/eventEditing";
 import { REGISTRATION } from "@/utils/eventEditing";
@@ -35,6 +36,8 @@ export default {
       tickets: [],
       loading: false,
       loadFailed: false,
+      // Counts the loads, so only the latest one's answer is taken.
+      loads: 0,
       // The ticket in the dialog: `null` for none, `""` for a new one.
       dialogTicket: null,
       askSave: false,
@@ -58,6 +61,10 @@ export default {
     maxAttendees() {
       return Number(this.form.attendees?.maxAttendees) || null;
     },
+    // A new ticket needs the right to create bookables.
+    mayCreate() {
+      return BookablePermissionService.allowCreate();
+    },
     noneBookable() {
       return !this.loading && !this.tickets.some((t) => t.isBookable === true);
     },
@@ -70,21 +77,32 @@ export default {
   },
   methods: {
     ...mapActions({ addToast: "toasts/add" }),
+    /**
+     * Loads the tickets of the event. Several loads may overlap - two
+     * tickets switched at once each refresh the list - so only the answer
+     * of the latest one is taken.
+     */
     async load() {
+      const load = ++this.loads;
+      const current = () => load === this.loads;
       this.tickets = [];
       this.loadFailed = false;
-      if (!this.eventId) return;
+      if (!this.eventId) {
+        this.loading = false;
+        return;
+      }
       this.loading = true;
       try {
         const response = await ApiEventService.getTickets(this.eventId);
-        this.tickets = response.data || [];
+        if (current()) this.tickets = response.data || [];
       } catch (error) {
-        this.loadFailed = true;
+        if (current()) this.loadFailed = true;
       } finally {
-        this.loading = false;
+        if (current()) this.loading = false;
       }
     },
     priceOf(ticket) {
+      if (hasTieredPrice(ticket)) return this.$t("event.edit.tickets.tiered");
       const price = ticket.priceCategories?.[0]?.priceEur;
       if (price === undefined || price === null || price === "") {
         return this.$t("event.edit.tickets.noPrice");
@@ -163,6 +181,7 @@ export default {
     },
     /** A new ticket: with something unsaved, the event is saved first. */
     addTicket() {
+      if (!this.mayCreate) return;
       if (!this.eventId || this.eventEditPage.isDirty()) {
         this.askSave = true;
         return;
@@ -335,6 +354,8 @@ export default {
         outlined
         color="primary"
         class="mt-3"
+        :disabled="!mayCreate"
+        :title="mayCreate ? null : $t('event.edit.tickets.noPermission')"
         data-test="tickets-add"
         @click="addTicket"
       >

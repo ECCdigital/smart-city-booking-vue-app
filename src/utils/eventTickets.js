@@ -23,9 +23,10 @@ export function defaultTicketTitle(eventName) {
 export function parsePrice(value) {
   if (value === null || value === undefined || value === "") return 0;
   const number = Number(String(value).trim().replace(",", "."));
-  return Number.isFinite(number) && number >= 0
-    ? Math.round(number * 100) / 100
-    : null;
+  if (!(number >= 0)) return null;
+  // A number too large for cents is none either.
+  const rounded = Math.round(number * 100) / 100;
+  return Number.isFinite(rounded) ? rounded : null;
 }
 
 /** Whether the ticket's price is more than one price per item. */

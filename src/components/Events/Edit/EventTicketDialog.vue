@@ -41,8 +41,12 @@ export default {
       ticket: null,
       template: null,
       loading: false,
+      // The ticket or template of this opening has loaded: only then a save.
+      loaded: false,
       saving: false,
       failed: false,
+      // Counts the loads, so only the latest one's answer is taken.
+      loads: 0,
     };
   },
   computed: {
@@ -76,6 +80,10 @@ export default {
             this.$t("event.edit.tickets.dialog.amountMin"),
           (v) =>
             isBlank(v) ||
+            Number.isInteger(Number(v)) ||
+            this.$t("event.edit.tickets.dialog.amountWhole"),
+          (v) =>
+            isBlank(v) ||
             !max ||
             Number(v) <= max ||
             this.$t("event.edit.tickets.dialog.amountMax", { max }),
@@ -97,35 +105,49 @@ export default {
     },
   },
   methods: {
+    /**
+     * Loads the ticket or the template of this opening. What an earlier
+     * opening loaded is dropped first, and its late answer is not taken.
+     */
     async load() {
+      const load = ++this.loads;
+      const current = () => load === this.loads;
       this.failed = false;
+      this.loaded = false;
+      this.ticket = null;
+      this.template = null;
+      this.form = { title: "", amount: null, price: "" };
       this.$refs.form?.resetValidation();
       this.loading = true;
       try {
         if (this.isNew) {
-          this.ticket = null;
-          this.template = (
+          const template = (
             await ApiBookablesService.getBookableTemplate(this.tenantId)
           ).data;
+          if (!current()) return;
+          this.template = template;
           this.form = {
             title: defaultTicketTitle(this.eventName),
             amount: null,
             price: "0,00",
           };
         } else {
-          this.ticket = normalizeBookable(
+          const ticket = normalizeBookable(
             (await ApiBookablesService.getBookable(this.ticketId)).data
           );
-          this.form = ticketFormOf(this.ticket);
+          if (!current()) return;
+          this.ticket = ticket;
+          this.form = ticketFormOf(ticket);
         }
+        this.loaded = true;
       } catch (error) {
-        this.failed = true;
+        if (current()) this.failed = true;
       } finally {
-        this.loading = false;
+        if (current()) this.loading = false;
       }
     },
     async save() {
-      if (!this.$refs.form.validate()) return;
+      if (!this.loaded || !this.$refs.form.validate()) return;
       this.saving = true;
       this.failed = false;
       try {
@@ -247,7 +269,7 @@ export default {
         color="primary"
         depressed
         :loading="saving"
-        :disabled="loading"
+        :disabled="loading || !loaded"
         data-test="ticket-save"
         @click="save"
       >
