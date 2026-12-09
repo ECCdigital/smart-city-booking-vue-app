@@ -244,7 +244,11 @@ import ApiEventService from "@/services/api/ApiEventService";
 import ApiReviewService from "@/services/api/ApiReviewService";
 import ToastService from "@/services/ToastService";
 import { OFFER_TYPES } from "@/utils/supervision";
-import { eventIssues, normalizedSchedules } from "@/utils/eventEditing";
+import {
+  eventIssues,
+  normalizedSchedules,
+  REGISTRATION,
+} from "@/utils/eventEditing";
 import EventEditPublication from "@/components/Events/Edit/EventEditPublication.vue";
 import EventEditOverview from "@/components/Events/Edit/EventEditOverview.vue";
 import EventFlow from "@/components/Events/Edit/EventFlow.vue";
@@ -556,7 +560,7 @@ export default {
           value: normalizedSchedules(this.form),
         });
         const before = isNew && stay ? await this.eventIds() : null;
-        await ApiEventService.addEvent();
+        await ApiEventService.addEvent(this.createsTicket({ isNew, stay }));
         if (isNew && stay) {
           const id = await this.savedNewEventId(before);
           if (id) {
@@ -604,6 +608,16 @@ export default {
       } finally {
         this.inProgress = false;
       }
+    },
+    /**
+     * Whether the save asks the backend for the automatic ticket
+     * (`withTickets`): free, without an amount of its own, bookable. A new
+     * event with registration in the portal gets it, unless the save is
+     * for a ticket of its own („Ticket hinzufügen“, `stay`). An existing
+     * event never does.
+     */
+    createsTicket({ isNew, stay }) {
+      return isNew && !stay && this.registrationMode === REGISTRATION.PORTAL;
     },
     async eventIds() {
       const response = await ApiEventService.getEvents();
