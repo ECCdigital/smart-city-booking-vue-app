@@ -236,11 +236,9 @@ describe("EventEdit: creating an event", () => {
   });
 
   it("opens the ticket dialog after „Ticket hinzufügen“ saved the event", async () => {
-    ApiEventService.getEvents
-      .mockResolvedValueOnce({ data: [] })
-      .mockResolvedValueOnce({
-        data: [{ id: "e-9", information: { name: "Konzert" } }],
-      });
+    ApiEventService.addEvent.mockResolvedValue({
+      data: { id: "e-9", information: { name: "Konzert" } },
+    });
     const { wrapper, store } = await mountPage({ tickets: true });
     await fill(store, REGISTRATION.PORTAL);
 
@@ -252,6 +250,49 @@ describe("EventEdit: creating an event", () => {
     const dialog = find(wrapper, "ticket-dialog");
     expect(dialog.attributes("data-open")).toBe("true");
     expect(dialog.attributes("data-event")).toBe("e-9");
+  });
+
+  describe.each([
+    ["the simple page", true],
+    ["the guided flow", false],
+  ])("on %s, the id of the event saved to stay", (_, simple) => {
+    it("is the one the backend answers, without reading the events", async () => {
+      ApiEventService.addEvent.mockResolvedValue({
+        data: { id: "e-9", information: { name: "Konzert" } },
+      });
+      const { wrapper, store, router } = await mountPage({ simple });
+      await fill(store, REGISTRATION.PORTAL);
+
+      expect(await wrapper.vm.save({ stay: true })).toBe(true);
+
+      expect(store.state.events.form.id).toBe("e-9");
+      expect(router.replace).toHaveBeenLastCalledWith({
+        query: expect.objectContaining({ id: "e-9" }),
+      });
+      expect(router.push).not.toHaveBeenCalled();
+      expect(ApiEventService.getEvents).not.toHaveBeenCalled();
+    });
+
+    it("is the right one beside another event of the same name", async () => {
+      ApiEventService.getEvents.mockResolvedValue({
+        data: [
+          { id: "e-1", information: { name: "Konzert" } },
+          { id: "e-2", information: { name: "Konzert" } },
+        ],
+      });
+      ApiEventService.addEvent.mockResolvedValue({
+        data: { id: "e-2", information: { name: "Konzert" } },
+      });
+      const { wrapper, store, router } = await mountPage({ simple });
+      await fill(store, REGISTRATION.PORTAL);
+
+      expect(await wrapper.vm.save({ stay: true })).toBe(true);
+
+      expect(store.state.events.form.id).toBe("e-2");
+      expect(router.replace).toHaveBeenLastCalledWith({
+        query: expect.objectContaining({ id: "e-2" }),
+      });
+    });
   });
 
   it("names the free ticket on the card „Tickets“ of a new event in the portal", async () => {

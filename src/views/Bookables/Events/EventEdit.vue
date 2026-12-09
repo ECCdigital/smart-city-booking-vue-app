@@ -539,7 +539,7 @@ export default {
     /**
      * Saves the event; `true` once it is saved. A new event leaves for the
      * event list - with `stay`, as the tab „Tickets“ asks before a ticket, it
-     * stays on the page with the id it got (`savedNewEventId`).
+     * stays on the page with the id the backend answers.
      */
     async save({ stay = false } = {}) {
       if (this.issues.length) {
@@ -559,10 +559,12 @@ export default {
           field: "schedules",
           value: normalizedSchedules(this.form),
         });
-        const before = isNew && stay ? await this.eventIds() : null;
-        await ApiEventService.addEvent(this.createsTicket({ isNew, stay }));
+        const response = await ApiEventService.addEvent(
+          this.createsTicket({ isNew, stay })
+        );
         if (isNew && stay) {
-          const id = await this.savedNewEventId(before);
+          // The backend answers a creation with the event it created.
+          const id = response?.data?.id;
           if (id) {
             this.updateForm({ field: "id", value: id });
             this.locationSaved(location);
@@ -618,28 +620,6 @@ export default {
      */
     createsTicket({ isNew, stay }) {
       return isNew && !stay && this.registrationMode === REGISTRATION.PORTAL;
-    },
-    async eventIds() {
-      const response = await ApiEventService.getEvents();
-      return new Set((response.data || []).map((event) => event.id));
-    },
-    /**
-     * The id of the event just created: the backend answers a creation
-     * without a body, so it is the one with this name that was not there
-     * before (`before`, the ids from just before the save).
-     */
-    async savedNewEventId(before) {
-      try {
-        const response = await ApiEventService.getEvents();
-        const created = (response.data || []).filter(
-          (event) =>
-            !before.has(event.id) &&
-            event.information?.name === this.form.information.name
-        );
-        return created.length === 1 ? created[0].id : null;
-      } catch (error) {
-        return null;
-      }
     },
     /**
      * A save can move the review (the first publication wish submits the
