@@ -167,7 +167,11 @@ import {
 export default {
   name: "WithdrawalRequestBox",
   props: {
-    /** As `openWithdrawalRequestOf()` reads it; nothing renders without. */
+    /**
+     * As `openWithdrawalRequestOf()` reads it, for a series as
+     * `groupWithdrawalRequestOf()` with the `ids` the acceptance names;
+     * nothing renders without.
+     */
     request: { type: Object, default: null },
     /** The booking whose request is decided, or `null` for a series. */
     bookingId: { type: String, default: null },
@@ -219,9 +223,11 @@ export default {
       this.$nextTick(() => this.$refs.form?.resetValidation());
     },
     accept() {
+      // The requests shown: one sent again meanwhile is a 409, not accepted.
+      const ids = this.request?.ids ?? [];
       return this.decide({
         call: () =>
-          ApiGroupBookingService.acceptWithdrawal(this.groupBookingId),
+          ApiGroupBookingService.acceptWithdrawal(this.groupBookingId, ids),
         doneKey: "booking.withdrawalRequest.accepted",
         failKey: "booking.withdrawalRequest.acceptError",
       });

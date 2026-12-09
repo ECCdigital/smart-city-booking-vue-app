@@ -1370,7 +1370,11 @@ describe("BookingTransitions", () => {
 
       await clickDialogButton(wrapper, "Widerruf akzeptieren");
 
-      expect(ApiBookingService.acceptWithdrawal).toHaveBeenCalledWith("bk-1");
+      // Withdrawn by mail: the staff saw no request.
+      expect(ApiBookingService.acceptWithdrawal).toHaveBeenCalledWith(
+        "bk-1",
+        null
+      );
       expect(wrapper.emitted("transitioned")).toEqual([
         [{ action: "acceptWithdrawal", bookingId: "bk-1" }],
       ]);
@@ -1378,6 +1382,24 @@ describe("BookingTransitions", () => {
         i18n.t("booking.acceptWithdrawal.success.message")
       );
       expect(document.querySelector(".v-dialog--active")).toBeNull();
+    });
+
+    it("names the withdrawal request the staff saw", async () => {
+      const { wrapper } = mountTransitions();
+      ApiBookingService.acceptWithdrawal.mockResolvedValue(OK);
+
+      await start(wrapper, "acceptWithdrawal", {
+        booking: booking({
+          status: "confirmed",
+          hooks: [{ id: "h-7", type: "WITHDRAWAL_REQUEST", payload: {} }],
+        }),
+      });
+      await clickDialogButton(wrapper, "Widerruf akzeptieren");
+
+      expect(ApiBookingService.acceptWithdrawal).toHaveBeenCalledWith(
+        "bk-1",
+        "h-7"
+      );
     });
 
     it.each([
@@ -1431,7 +1453,10 @@ describe("BookingTransitions", () => {
       await start(wrapper, "acceptWithdrawal", series());
       await clickDialogButton(wrapper, "Widerruf akzeptieren");
 
-      expect(ApiBookingService.acceptWithdrawal).toHaveBeenCalledWith("bk-1");
+      expect(ApiBookingService.acceptWithdrawal).toHaveBeenCalledWith(
+        "bk-1",
+        null
+      );
       expect(ApiGroupBookingService.rejectGroupBooking).not.toHaveBeenCalled();
     });
 

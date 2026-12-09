@@ -272,6 +272,7 @@ import {
 } from "@/services/api/apiErrorMessage";
 import FormatService from "@/services/FormatService";
 import { openProofCountOf } from "@/utils/customerUploads";
+import { openWithdrawalRequestOf } from "@/utils/withdrawalRequest";
 import { bookingPageRoute } from "@/utils/bookingPageRoutes";
 
 /**
@@ -608,9 +609,11 @@ export default {
 
     async acceptWithdrawal() {
       const booking = this.booking;
+      // The request the staff saw, `null` for a withdrawal by mail.
+      const requestId = openWithdrawalRequestOf(booking)?.id ?? null;
       return this.run(BOOKING_ACTION.ACCEPT_WITHDRAWAL, {
         overlay: "Widerruf wird akzeptiert...",
-        call: () => ApiBookingService.acceptWithdrawal(booking.id),
+        call: () => ApiBookingService.acceptWithdrawal(booking.id, requestId),
         successKey: "booking.acceptWithdrawal.success",
         errorKey: "booking.acceptWithdrawal.error",
         result: { bookingId: booking.id },

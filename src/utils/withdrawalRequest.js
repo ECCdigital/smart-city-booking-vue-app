@@ -36,9 +36,10 @@ const LIVE_STATUSES = [
  * no longer live - its hook would be history, not an open request.
  *
  * `paid` is the booking's state now: a payment marked after the request
- * leaves the request without a refund although money came in.
+ * leaves the request without a refund although money came in. `id` is the
+ * hook's: the acceptance names the request the staff saw by it.
  *
- * @returns {{ timeCreated: number|null, refundMethod: string|null, ibanMasked: string, message: string, paid: boolean }|null}
+ * @returns {{ id: string|null, timeCreated: number|null, refundMethod: string|null, ibanMasked: string, message: string, paid: boolean }|null}
  */
 export function openWithdrawalRequestOf(booking) {
   if (!booking || !LIVE_STATUSES.includes(booking.status)) return null;
@@ -49,6 +50,7 @@ export function openWithdrawalRequestOf(booking) {
   const payload = hook.payload || {};
   const timeCreated = Number(hook.timeCreated);
   return {
+    id: typeof hook.id === "string" ? hook.id : null,
     timeCreated: Number.isFinite(timeCreated) ? timeCreated : null,
     refundMethod: Object.values(REFUND_METHOD).includes(payload.refundMethod)
       ? payload.refundMethod
@@ -66,7 +68,8 @@ export function openWithdrawalRequestOf(booking) {
 /**
  * The open requests of a series: the first member's, paid where any member
  * is, with `count` the dates that have one - each date may be withdrawn on
- * its own, so not necessarily all.
+ * its own, so not necessarily all - and `ids` their hooks, which the
+ * acceptance names.
  */
 export function groupWithdrawalRequestOf(members = []) {
   const open = (members || []).filter((member) =>
@@ -77,6 +80,7 @@ export function groupWithdrawalRequestOf(members = []) {
     ...openWithdrawalRequestOf(open[0]),
     paid: members.some(isPaid),
     count: open.length,
+    ids: open.map((member) => openWithdrawalRequestOf(member).id),
   };
 }
 

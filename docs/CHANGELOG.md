@@ -64,6 +64,7 @@ Every release `v<major>.<minor>.<patch>` is tagged on its branch `version/<major
 
 ### Fixed
 
+-   Accepting a withdrawal names the request seen ([ECCdigital/tickets#1559](https://github.com/ECCdigital/tickets/issues/1559)): „Widerruf akzeptieren“ of a booking sends the hook id of its open withdrawal request (`null` for a withdrawal by mail), the card of a series the ids of every date's request. A request rejected and sent again meanwhile is no longer taken over unseen: the backend answers „Die Widerrufsanfrage hat sich inzwischen geändert.“ and the page reloads. Needs the backend of the same release
 -   The checkout asks for the upload fields "in the checkout" of the add-ons booked with an offer, mandatory or chosen, beside the offer's own: the backend asks for the fields of every offer of a booking, so a required field of an add-on refused every checkout without a field to hand it in. A refusal names the field of an add-on too
 -   „Instanz verwalten“ reloads the public instance as soon as the instance is saved, so the rest of the Admin UI sees a clearance of proofs even where the catalog's write fails after it
 -   Proof mails go out once: „Nachreichen anfordern“ in the section „Nachweise“ is held while its request runs, so a double click sends one mail. The hint „Nachweise anfordern“ at a release keeps „angefordert“ while the dialog renders the same bookings again (it showed the button anew, for instance after ticking „Nicht mehr fragen“), and a retry after a failure in a series mails only the bookings not mailed yet

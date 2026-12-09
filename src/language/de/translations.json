@@ -154,7 +154,8 @@
       "report_target_already_blacklisted": "Die Adresse steht bereits auf der Sperrliste. Es entstand keine Meldung.",
       "customer_upload_already_reviewed": "Dieser Nachweis wurde inzwischen schon geprüft. Bitte laden Sie die Seite neu.",
       "customer_upload_field_not_reviewed": "Dieses Feld ist nicht geprüft oder hat noch ungeprüfte Nachweise.",
-      "customer_upload_nothing_missing": "Für diese Buchung fehlt kein Pflicht-Nachweis mehr."
+      "customer_upload_nothing_missing": "Für diese Buchung fehlt kein Pflicht-Nachweis mehr.",
+      "withdrawal_request_changed": "Die Widerrufsanfrage hat sich inzwischen geändert. Bitte prüfen Sie die aktuelle Anfrage."
     },
     "not-found-codes": {
       "booking_not_found": "Die Buchung existiert nicht mehr.",
