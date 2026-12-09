@@ -140,9 +140,7 @@ describe("BookableEdit - loading", () => {
 describe("BookableEdit - the areas without a step", () => {
   /** The links below the open tab in the navigation, in order. */
   const subNav = (wrapper) =>
-    wrapper
-      .findAll(".editor-nav__section")
-      .wrappers.map((link) => link.text());
+    wrapper.findAll(".editor-nav__section").wrappers.map((link) => link.text());
   const cardTitles = (wrapper) =>
     wrapper
       .findAll(".page-content__editor .section-card .section-header")
@@ -365,9 +363,7 @@ describe("BookableEdit - the price in both modes", () => {
 
 describe("BookableEdit - Grunddaten", () => {
   const subNav = (wrapper) =>
-    wrapper
-      .findAll(".editor-nav__section")
-      .wrappers.map((link) => link.text());
+    wrapper.findAll(".editor-nav__section").wrappers.map((link) => link.text());
   const cardTitles = (wrapper) =>
     wrapper
       .findAll(".page-content__editor .section-card .section-header")
@@ -481,9 +477,7 @@ describe("BookableEdit - the Buchungsart", () => {
 
 describe("BookableEdit - Wer darf buchen?", () => {
   const subNav = (wrapper) =>
-    wrapper
-      .findAll(".editor-nav__section")
-      .wrappers.map((link) => link.text());
+    wrapper.findAll(".editor-nav__section").wrappers.map((link) => link.text());
   const cardTitles = (wrapper) =>
     wrapper
       .findAll(".page-content__editor .section-card .section-header")
