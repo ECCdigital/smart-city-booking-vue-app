@@ -13,6 +13,17 @@
         data-test="event-load-failed"
       >
         {{ $t(`event.edit.loadFailed.${loadError}`) }}
+        <template v-if="loadError === 'error'" #append>
+          <v-btn
+            small
+            text
+            color="error"
+            data-test="event-load-retry"
+            @click="init()"
+          >
+            {{ $t("event.edit.loadFailed.retry") }}
+          </v-btn>
+        </template>
       </v-alert>
 
       <!-- The guided flow's bar stands in for the page title, the meta row

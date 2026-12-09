@@ -1312,7 +1312,8 @@
       "untitled": "Ohne Namen",
       "loadFailed": {
         "out-of-reach": "Diese Veranstaltung gibt es nicht, oder Sie haben keinen Zugriff auf sie.",
-        "error": "Die Veranstaltung konnte nicht geladen werden. Bitte versuchen Sie es später erneut."
+        "error": "Die Veranstaltung konnte nicht geladen werden. Bitte versuchen Sie es später erneut.",
+        "retry": "Erneut laden"
       },
       "id": "ID: {id}",
       "required": "Pflicht",

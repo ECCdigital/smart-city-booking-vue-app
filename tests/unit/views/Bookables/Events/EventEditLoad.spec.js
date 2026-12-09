@@ -121,10 +121,33 @@ describe("EventEdit: loading the event", () => {
     const { wrapper, store } = await openB();
 
     expect(store.getters["events/form"].id).toBe(null);
-    expect(find(wrapper, "event-load-failed").text()).toBe(
+    expect(find(wrapper, "event-load-failed").text()).toContain(
       "Die Veranstaltung konnte nicht geladen werden. Bitte versuchen Sie es später erneut."
     );
     expect(find(wrapper, "stub-SaveBar").exists()).toBe(false);
+  });
+
+  it("loads the event again from the retry of a failed load", async () => {
+    ApiEventService.getEvent.mockRejectedValueOnce(new Error("Network Error"));
+    ApiEventService.getEvent.mockResolvedValueOnce({ data: { ...EVENT_B } });
+
+    const { wrapper, store } = await openB();
+    await find(wrapper, "event-load-retry").trigger("click");
+    await flushPromises();
+
+    expect(ApiEventService.getEvent).toHaveBeenCalledTimes(2);
+    expect(ApiEventService.getEvent).toHaveBeenLastCalledWith("B");
+    expect(store.getters["events/form"].information.name).toBe("Lesung B");
+    expect(find(wrapper, "event-load-failed").exists()).toBe(false);
+    expect(find(wrapper, "stub-SaveBar").exists()).toBe(true);
+  });
+
+  it("offers no retry for an event out of reach", async () => {
+    ApiEventService.getEvent.mockRejectedValue({ response: { status: 404 } });
+
+    const { wrapper } = await openB();
+
+    expect(find(wrapper, "event-load-retry").exists()).toBe(false);
   });
 
   it("offers neither the flow nor its save when the load fails in the flow", async () => {
