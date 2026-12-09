@@ -37,6 +37,7 @@ const BANK = {
 describe("openWithdrawalRequestOf", () => {
   it("reads the hook: when it came in, the refund and the masked IBAN", () => {
     expect(openWithdrawalRequestOf(booking({ hooks: [hook(BANK)] }))).toEqual({
+      id: "h-1",
       timeCreated: TIME,
       refundMethod: "BANK_TRANSFER",
       ibanMasked: "****3000",
@@ -62,6 +63,7 @@ describe("openWithdrawalRequestOf", () => {
         })
       )
     ).toEqual({
+      id: "h-1",
       timeCreated: TIME,
       refundMethod: null,
       ibanMasked: "",
@@ -110,6 +112,15 @@ describe("groupWithdrawalRequestOf", () => {
       booking({ id: "B-3", hooks: [hook(BANK)] }),
     ];
     expect(groupWithdrawalRequestOf(members)?.count).toBe(2);
+  });
+
+  it("names the hook of every date with a request open, for the acceptance", () => {
+    const members = [
+      booking({ id: "B-1", hooks: [{ ...hook(BANK), id: "h-1" }] }),
+      booking({ id: "B-2" }),
+      booking({ id: "B-3", hooks: [{ ...hook(BANK), id: "h-3" }] }),
+    ];
+    expect(groupWithdrawalRequestOf(members)?.ids).toEqual(["h-1", "h-3"]);
   });
 
   it("counts the series paid where a member is", () => {

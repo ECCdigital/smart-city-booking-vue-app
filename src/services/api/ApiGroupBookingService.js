@@ -41,11 +41,15 @@ export default {
     );
     return response.data;
   },
-  /** Accepts every open withdrawal request of a series at once. */
-  async acceptWithdrawal(groupBookingId) {
+  /**
+   * Accepts every open withdrawal request of a series at once, naming the
+   * hooks of the requests the staff saw; others open by now are a 409.
+   */
+  async acceptWithdrawal(groupBookingId, withdrawalRequestIds) {
     const t = store.getters["tenants/currentTenantId"];
     const response = await ApiClient.post(
-      `api/${t}/group-bookings/${groupBookingId}/accept-withdrawal`
+      `api/${t}/group-bookings/${groupBookingId}/accept-withdrawal`,
+      { withdrawalRequestIds }
     );
     return response.data;
   },

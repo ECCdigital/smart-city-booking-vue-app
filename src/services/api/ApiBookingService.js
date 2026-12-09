@@ -98,11 +98,15 @@ export default {
     );
     return response.data;
   },
-  /** Widerruf akzeptieren: a live booking to `withdrawn`, for good. */
-  async acceptWithdrawal(id) {
+  /**
+   * Widerruf akzeptieren: a live booking to `withdrawn`, for good. Names
+   * the hook of the withdrawal request the staff saw, `null` for a
+   * withdrawal by mail; another request open by now is a 409.
+   */
+  async acceptWithdrawal(id, withdrawalRequestId) {
     const response = await ApiClient.post(
       `api/${store.getters["tenants/currentTenantId"]}/bookings/${id}/accept-withdrawal`,
-      {}
+      { withdrawalRequestId }
     );
     return response.data;
   },
