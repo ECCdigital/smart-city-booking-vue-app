@@ -186,6 +186,17 @@ describe("the settlement table in the three layouts", () => {
     expect(withdrawalPreview().coupon.discountLabel).toBe("+10,00 €");
   });
 
+  it.each(["compact", "detailed"])(
+    "keeps the coupon row in layout %s out of the reach of coupon styles",
+    (layout) => {
+      const html = settlementTable("cancellation", layout);
+
+      // Older templates right-align `.booked-items .coupon td:last-child`.
+      expect(html).toContain('<tr class="position position-coupon">');
+      expect(html).not.toMatch(/class="(?:[^"]* )?coupon(?: [^"]*)?"/);
+    }
+  );
+
   it("leaves the positions out of the summary", () => {
     expect(settlementTable("cancellation", "summary")).not.toContain(
       'class="position"'

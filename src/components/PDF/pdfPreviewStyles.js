@@ -94,6 +94,7 @@ export const PDF_ITEMS_PREVIEW_CSS = `
   }
   table.pdf-items tr.position td.sub {
     padding-left: 18px;
+    text-align: left;
     border-bottom: none;
     background: none;
   }
