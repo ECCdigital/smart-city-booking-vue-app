@@ -755,12 +755,13 @@ const SAMPLE_CANCELLATION_MAIN_CONTENT =
   "  </tbody>\n" +
   "</table>";
 
-// Strukturierte Beispieldaten für die Browser-Vorschau, gleich dem
+// Strukturierte Beispieldaten für die Browser-Vorschau, gebaut wie das
 // Backend-Sample (src/commons/pdf-service/pdf-sample-data.js: buildSampleItems,
-// buildTotals): 60 Positionen, damit Seitenumbrüche sichtbar werden;
-// Beträge positiv, bei Storno und Widerruf nur negativ formatiert; die
-// Preise sind brutto, die enthaltene MwSt. ist 19/119 davon, in Cent.
-const PDF_SAMPLE_ITEM_COUNT = 60;
+// buildTotals), aber nur mit den ersten 6 Positionen: Seitenumbrüche zeigt
+// erst die PDF-Vorschau mit ihren 60. Beträge positiv, bei Storno und
+// Widerruf nur negativ formatiert; die Preise sind brutto, die enthaltene
+// MwSt. ist 19/119 davon, in Cent.
+const PDF_SAMPLE_ITEM_COUNT = 6;
 
 function buildPdfSampleItems({ negative = false } = {}) {
   const format = negative ? pdfFormatNegativeCurrency : pdfFormatCurrency;

@@ -131,12 +131,12 @@ describe("the live preview of the withdrawal receipt", () => {
     expect(sample.settlement.remaining.vatEur).toBe(-original.vatEur);
   });
 
-  it("shows the amounts of the backend's PDF preview", () => {
+  it("settles the six sample positions to the cent", () => {
     expect(text(withdrawalPreview().mainContent)).toContain(
-      "Ursprünglicher Rechnungsbetrag 2.722,69 € 517,31 € 3.240,00 € " +
-        "Widerruf -2.722,69 € -517,31 € -3.240,00 € " +
-        "Bezahlter Betrag -2.722,69 € -517,31 € -3.240,00 € " +
-        "Verbleibende Erstattung -2.722,69 € -517,31 € -3.240,00 €"
+      "Ursprünglicher Rechnungsbetrag 241,81 € 45,94 € 287,75 € " +
+        "Widerruf -241,81 € -45,94 € -287,75 € " +
+        "Bezahlter Betrag -241,81 € -45,94 € -287,75 € " +
+        "Verbleibende Erstattung -241,81 € -45,94 € -287,75 €"
     );
   });
 
@@ -155,21 +155,24 @@ describe("the live preview of the withdrawal receipt", () => {
   });
 });
 
-/** The sample positions of the backend's PDF preview (pdf-sample-data.js). */
+/**
+ * The sample positions of the live preview: the first six of the backend's
+ * PDF preview (pdf-sample-data.js), which alone shows page breaks with 60.
+ */
 describe("the sample positions of the live preview", () => {
-  it("are the backend's: 60 positions, 3.240,00 € gross, 19/119 of it VAT", () => {
+  it("are six, priced as the backend's, with 19/119 of the gross as VAT", () => {
     const { items, totals } = buildPdfPreviewSampleData(
-      "invoice",
+      "receipt",
       "detailed",
       previewHandlebars()
     );
 
-    expect(items).toHaveLength(60);
-    expect(items[59].title).toBe("Marktstand Wochenmarkt – Position 60");
+    expect(items).toHaveLength(6);
+    expect(items[5].title).toBe("Marktstand Wochenmarkt – Position 6");
     expect([items[4].amount, items[4].unitPriceEur]).toEqual([2, 41.5]);
-    expect(text(totals.brutto)).toBe("3.240,00 €");
-    expect(text(totals.vat)).toBe("517,31 €");
-    expect(text(totals.netto)).toBe("2.722,69 €");
+    expect(text(totals.brutto)).toBe("287,75 €");
+    expect(text(totals.vat)).toBe("45,94 €");
+    expect(text(totals.netto)).toBe("241,81 €");
   });
 });
 
