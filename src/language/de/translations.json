@@ -1292,6 +1292,7 @@
         "none": "Noch keine Buchungen. Sobald jemand ein Ticket bucht, steht die Person hier.",
         "noMatch": "Keine Buchung passt zu Suche und Filter.",
         "open": "Zur Buchung",
+        "ticketDeleted": "Ticket gelöscht",
         "perPage": "Buchungen pro Seite",
         "all": "Alle"
       }
@@ -1497,6 +1498,7 @@
         "hide": "Ticket verbergen: danach nicht mehr buchbar",
         "show": "Ticket wieder buchbar machen",
         "delete": "Ticket löschen",
+        "foreign": "Gehört jemand anderem",
         "deleteDialog": {
           "title": "Ticket löschen",
           "question": "Sind Sie sicher, dass Sie das Ticket {title} löschen wollen?",

@@ -3,7 +3,7 @@ import { mapActions } from "vuex";
 import eventEditing from "@/mixins/eventEditing";
 import { REGISTRATION, registrationPatch } from "@/utils/eventEditing";
 import SectionCard from "@/components/commons/SectionCard.vue";
-import ApiBookablesService from "@/services/api/ApiBookablesService";
+import ApiEventService from "@/services/api/ApiEventService";
 
 /**
  * The tab „Teilnahme“: one question - how people register - and what the
@@ -59,12 +59,9 @@ export default {
         return;
       }
       try {
-        const response = await ApiBookablesService.getBookables();
+        const response = await ApiEventService.getTickets(this.form.id);
         this.ticketsLimited = (response.data || []).some(
-          (b) =>
-            b.type === "ticket" &&
-            b.eventId === this.form.id &&
-            Number(b.amount) > 0
+          (ticket) => Number(ticket.amount) > 0
         );
       } catch (error) {
         this.ticketsLimited = false;

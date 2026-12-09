@@ -1,6 +1,8 @@
 <script>
 import { mapActions } from "vuex";
 import ApiBookablesService from "@/services/api/ApiBookablesService";
+import ApiEventService from "@/services/api/ApiEventService";
+import BookablePermissionService from "@/services/permissions/BookablePermissionService";
 import ToastService from "@/services/ToastService";
 import { normalizeBookable } from "@/utils/normalizeBookable";
 import FormatService from "@/services/FormatService";
@@ -14,8 +16,9 @@ import EventTicketDialog from "./EventTicketDialog.vue";
  * The tab „Tickets“: how the event becomes bookable. An event is not booked
  * itself; bookers book a ticket - a bookable of the type „Ticket“ that names
  * the event in `eventId`. The tab explains that, lists the tickets of the
- * event and creates and edits them in short (`EventTicketDialog`). A ticket
- * needs a saved event: with something unsaved, „Veranstaltung speichern“
+ * event - also those another member owns, changed or deleted only where the
+ * user may - and creates and edits them in short (`EventTicketDialog`). A
+ * ticket needs a saved event: with something unsaved, „Veranstaltung speichern“
  * asks first and saves the page (`eventEditPage`).
  */
 export default {
@@ -73,10 +76,8 @@ export default {
       if (!this.eventId) return;
       this.loading = true;
       try {
-        const response = await ApiBookablesService.getBookables();
-        this.tickets = (response.data || []).filter(
-          (b) => b.type === "ticket" && b.eventId === this.eventId
-        );
+        const response = await ApiEventService.getTickets(this.eventId);
+        this.tickets = response.data || [];
       } catch (error) {
         this.loadFailed = true;
       } finally {
@@ -91,6 +92,12 @@ export default {
       const amount = Number(String(price).replace(",", "."));
       if (!amount) return this.$t("event.edit.tickets.free");
       return FormatService.currency(amount);
+    },
+    mayUpdate(ticket) {
+      return BookablePermissionService.allowUpdate(ticket);
+    },
+    mayDelete(ticket) {
+      return BookablePermissionService.allowDelete(ticket);
     },
     editTicket(ticket) {
       this.dialogTicket = ticket.id;
@@ -229,6 +236,14 @@ export default {
               <span class="text-caption text--secondary">
                 {{ priceOf(ticket) }}
               </span>
+              <span
+                v-if="!mayUpdate(ticket) || !mayDelete(ticket)"
+                class="text-caption text--secondary"
+                :data-test="`ticket-locked-${ticket.id}`"
+              >
+                <v-icon x-small>mdi-lock-outline</v-icon>
+                {{ $t("event.edit.tickets.foreign") }}
+              </span>
             </div>
             <v-chip
               x-small
@@ -246,6 +261,7 @@ export default {
               small
               text
               color="primary"
+              :disabled="!mayUpdate(ticket)"
               :data-test="`ticket-edit-${ticket.id}`"
               @click="editTicket(ticket)"
             >
@@ -256,6 +272,7 @@ export default {
               icon
               small
               :loading="busyTicket === ticket.id"
+              :disabled="!mayUpdate(ticket)"
               :title="toggleLabel(ticket)"
               :aria-label="toggleLabel(ticket)"
               :data-test="`ticket-toggle-${ticket.id}`"
@@ -274,6 +291,7 @@ export default {
               small
               :title="$t('event.edit.tickets.delete')"
               :aria-label="$t('event.edit.tickets.delete')"
+              :disabled="!mayDelete(ticket)"
               :data-test="`ticket-delete-${ticket.id}`"
               @click="deleteTicket = ticket"
             >

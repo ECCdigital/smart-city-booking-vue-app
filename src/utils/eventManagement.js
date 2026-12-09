@@ -83,16 +83,31 @@ export function eventOccupancy(rows, maxAttendees) {
 }
 
 /**
- * The participants: one row per booking with this event's tickets, newest
- * first, with what was booked as `{ title, amount }`.
+ * The items of a booking that are tickets of the event: a ticket listed,
+ * or one no longer listed - deleted, say - that the booking names as a
+ * ticket of this event when booked, or without saying what it was.
  */
-export function participants(tickets, bookings) {
+function eventItems(booking, ticketIds, eventId) {
+  return (booking?.bookableItems || []).filter((item) => {
+    if (ticketIds.has(item.bookableId)) return true;
+    const used = item._bookableUsed;
+    return !used || (used.type === "ticket" && used.eventId === eventId);
+  });
+}
+
+/**
+ * The participants: one row per booking of the event, newest first, with
+ * what was booked as `{ title, amount }`. Every booking stays, also one on
+ * a ticket no longer listed; its title is then the one booked, or empty
+ * where that is unknown too.
+ */
+export function participants(tickets, bookings, eventId) {
   const titles = new Map(tickets.map((ticket) => [ticket.id, ticket.title]));
   const ticketIds = new Set(titles.keys());
 
   return bookings
     .map((booking) => {
-      const items = ticketItems(booking, ticketIds).map((item) => ({
+      const items = eventItems(booking, ticketIds, eventId).map((item) => ({
         id: item.bookableId,
         title: titles.get(item.bookableId) || item._bookableUsed?.title || "",
         amount: positive(item.amount) || 1,
@@ -109,7 +124,6 @@ export function participants(tickets, bookings) {
         ticketCount: items.reduce((sum, item) => sum + item.amount, 0),
       };
     })
-    .filter((row) => row.items.length)
     .sort((a, b) => timeOf(b) - timeOf(a));
 }
 

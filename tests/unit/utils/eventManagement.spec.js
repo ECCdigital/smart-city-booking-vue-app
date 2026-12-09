@@ -83,9 +83,9 @@ describe("eventOccupancy", () => {
 
 describe("participants", () => {
   it("lists one row per booking of the event, newest first", () => {
-    const rows = participants(tickets, bookings);
+    const rows = participants(tickets, bookings, "event-1");
 
-    expect(rows.map((row) => row.id)).toEqual(["d", "b", "c", "a"]);
+    expect(rows.map((row) => row.id)).toEqual(["d", "b", "c", "a", "e"]);
     expect(rows[1].items).toEqual([
       { id: "regular", title: "Regulär", amount: 1 },
       { id: "reduced", title: "Ermäßigt", amount: 3 },
@@ -93,5 +93,40 @@ describe("participants", () => {
     expect(rows[1].ticketCount).toBe(4);
     expect(rows[0].holds).toBe(false);
     expect(rows[1].holds).toBe(true);
+  });
+
+  it("keeps a booking on a ticket no longer listed, with the title booked", () => {
+    const gone = booking("g", "confirmed", [["gone", 2]]);
+    gone.bookableItems[0]._bookableUsed = {
+      type: "ticket",
+      eventId: "event-1",
+      title: "Frühbucher",
+    };
+    const unknown = booking("u", "confirmed", [["unknown", 1]]);
+
+    const rows = participants(tickets, [gone, unknown], "event-1");
+
+    expect(rows.map((row) => row.items)).toEqual([
+      [{ id: "gone", title: "Frühbucher", amount: 2 }],
+      [{ id: "unknown", title: "", amount: 1 }],
+    ]);
+  });
+
+  it("leaves out an item booked as something other than a ticket of the event", () => {
+    const mixed = booking("m", "confirmed", [
+      ["regular", 1],
+      ["parking", 1],
+      ["elsewhere", 1],
+    ]);
+    mixed.bookableItems[1]._bookableUsed = { type: "resource", title: "P" };
+    mixed.bookableItems[2]._bookableUsed = {
+      type: "ticket",
+      eventId: "event-2",
+      title: "Anderswo",
+    };
+
+    const [row] = participants(tickets, [mixed], "event-1");
+
+    expect(row.items.map((item) => item.id)).toEqual(["regular"]);
   });
 });
