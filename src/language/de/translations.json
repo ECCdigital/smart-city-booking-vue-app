@@ -1516,6 +1516,7 @@
           "price": "Preis pro Ticket",
           "priceHint": "0,00 € heißt kostenfrei.",
           "priceTiered": "Dieses Ticket hat gestaffelte Preise. Sie lassen sich im Detail-Modus ändern.",
+          "priceOther": "Dieser Preis gilt nicht pro Ticket. Preis und Preisart lassen sich im Detail-Modus ändern.",
           "priceInvalid": "Bitte einen Preis wie 12,50 eintragen.",
           "failed": "Das hat nicht geklappt. Bitte versuchen Sie es erneut.",
           "detail": "Detail-Modus öffnen"

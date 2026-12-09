@@ -33,6 +33,20 @@ export function hasTieredPrice(bookable) {
   return priceModeOf(bookable) === "tiers";
 }
 
+/**
+ * Whether the ticket's price is one plain price per ticket - per item,
+ * not fixed, not tiered - the only price the short form edits. A ticket
+ * without a Preisart yet counts as one.
+ */
+export function hasPricePerTicket(bookable) {
+  const [first] = bookable?.priceCategories || [];
+  return (
+    !hasTieredPrice(bookable) &&
+    (!bookable?.priceType || bookable.priceType === "per-item") &&
+    !first?.fixedPrice
+  );
+}
+
 /** The short form of a stored ticket. */
 export function ticketFormOf(bookable) {
   const price = Number(bookable?.priceCategories?.[0]?.priceEur) || 0;
@@ -44,15 +58,15 @@ export function ticketFormOf(bookable) {
 }
 
 /**
- * The form on a ticket: its name, its number and - unless it has tiered
- * prices, which only the detail mode edits - its price per item. Returns a
- * new bookable; the one handed in stays as it is.
+ * The form on a ticket: its name, its number and - if it has a price per
+ * ticket; tiered prices and other Preisarten only the detail mode edits -
+ * its price. Returns a new bookable; the one handed in stays as it is.
  */
 export function applyTicketForm(bookable, form) {
   const next = JSON.parse(JSON.stringify(bookable));
   next.title = form.title.trim();
   next.amount = Number(form.amount) || null;
-  if (!hasTieredPrice(next)) {
+  if (hasPricePerTicket(next)) {
     applyPriceType(next, "per-item");
     const [first] = next.priceCategories || [];
     next.priceCategories = [
@@ -72,7 +86,8 @@ export function applyTicketForm(bookable, form) {
 /**
  * A new ticket of the event from the tenant's bookable template: bookable
  * without a time, bookable and shown at once, as the tickets the backend
- * creates with an event (`withTickets`), and confirmed without a review.
+ * creates with an event (`withTickets`), confirmed without a review and
+ * priced per item.
  */
 export function newTicket(template, eventId, form) {
   const bookable = normalizeBookable({
@@ -84,6 +99,7 @@ export function newTicket(template, eventId, form) {
     autoCommitBooking: true,
   });
   applyBookingMode(bookable, "independent");
+  applyPriceType(bookable, "per-item");
   bookable.priceCategories = [];
   return applyTicketForm(bookable, form);
 }

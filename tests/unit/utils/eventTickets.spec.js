@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   applyTicketForm,
   defaultTicketTitle,
+  hasPricePerTicket,
   hasTieredPrice,
   newTicket,
   parsePrice,
@@ -60,6 +61,21 @@ describe("newTicket", () => {
     expect(ticket.priceCategories[0].priceEur).toBe(12.5);
   });
 
+  it("is priced per item without a fixed price, whatever the template says", () => {
+    const fromDayTemplate = newTicket(
+      {
+        priceType: "per-day",
+        priceCategories: [{ priceEur: 30, fixedPrice: true }],
+      },
+      "e-1",
+      form()
+    );
+    expect(fromDayTemplate.priceType).toBe("per-item");
+    expect(fromDayTemplate.priceCategories).toHaveLength(1);
+    expect(fromDayTemplate.priceCategories[0].priceEur).toBe(12.5);
+    expect(fromDayTemplate.priceCategories[0].fixedPrice).toBe(false);
+  });
+
   it("leaves the number open without one: the event's places limit it", () => {
     expect(newTicket({}, "e-1", form({ amount: "" })).amount).toBe(null);
   });
@@ -100,6 +116,64 @@ describe("applyTicketForm", () => {
     expect(hasTieredPrice(tiered)).toBe(true);
     const next = applyTicketForm(tiered, form());
     expect(next.priceCategories).toEqual(tiered.priceCategories);
+  });
+
+  it("keeps a Preisart other than per item and its fixed price", () => {
+    const perDay = {
+      ...stored,
+      priceType: "per-day",
+      priceCategories: [{ priceEur: 30, fixedPrice: true, interval: {} }],
+    };
+    const next = applyTicketForm(perDay, form({ title: "Neu" }));
+    expect(next.title).toBe("Neu");
+    expect(next.priceType).toBe("per-day");
+    expect(next.priceCategories).toEqual([
+      { priceEur: 30, fixedPrice: true, interval: {} },
+    ]);
+  });
+});
+
+describe("hasPricePerTicket", () => {
+  it.each([
+    [
+      "a price per item",
+      {
+        priceType: "per-item",
+        priceCategories: [{ priceEur: 5, fixedPrice: false }],
+      },
+      true,
+    ],
+    ["no price yet", { priceType: "per-item", priceCategories: [] }, true],
+    ["no Preisart yet", { priceCategories: [{ priceEur: 5 }] }, true],
+    [
+      "a day price",
+      {
+        priceType: "per-day",
+        priceCategories: [{ priceEur: 5, fixedPrice: false }],
+      },
+      false,
+    ],
+    [
+      "a price once per booking",
+      {
+        priceType: "per-item",
+        priceCategories: [{ priceEur: 5, fixedPrice: true }],
+      },
+      false,
+    ],
+    [
+      "tiered prices",
+      {
+        priceType: "per-item",
+        priceCategories: [
+          { priceEur: 5, weekdays: [1] },
+          { priceEur: 8, weekdays: [6] },
+        ],
+      },
+      false,
+    ],
+  ])("knows %s", (_, bookable, expected) => {
+    expect(hasPricePerTicket(bookable)).toBe(expected);
   });
 });
 
