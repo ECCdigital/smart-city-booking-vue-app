@@ -6,6 +6,7 @@ import { normalizeBookable } from "@/utils/normalizeBookable";
 import {
   applyTicketForm,
   defaultTicketTitle,
+  hasPricePerTicket,
   hasTieredPrice,
   newTicket,
   parsePrice,
@@ -20,7 +21,7 @@ const isBlank = (value) =>
  * are - none given, the event's Teilnahmeplätze are the limit - and the
  * price per ticket. Without `ticketId` it creates one, named
  * after the event; with it, it edits that ticket and leaves everything else
- * of it as it is. „Detail-Modus öffnen“ leads to the ticket's editing page.
+ * of it as it is - a price that is not one per ticket it only shows. „Detail-Modus öffnen“ leads to the ticket's editing page.
  * Emits `saved` and `close`.
  */
 export default {
@@ -51,6 +52,17 @@ export default {
     },
     tiered() {
       return !!this.ticket && hasTieredPrice(this.ticket);
+    },
+    // Tiered prices and other Preisarten only the detail mode edits.
+    priceLocked() {
+      return !!this.ticket && !hasPricePerTicket(this.ticket);
+    },
+    priceHint() {
+      if (this.tiered) return this.$t("event.edit.tickets.dialog.priceTiered");
+      if (this.priceLocked) {
+        return this.$t("event.edit.tickets.dialog.priceOther");
+      }
+      return this.$t("event.edit.tickets.dialog.priceHint");
     },
     rules() {
       const max = this.maxAttendees;
@@ -190,13 +202,9 @@ export default {
           <v-text-field
             v-model="form.price"
             :label="$t('event.edit.tickets.dialog.price')"
-            :hint="
-              tiered
-                ? $t('event.edit.tickets.dialog.priceTiered')
-                : $t('event.edit.tickets.dialog.priceHint')
-            "
-            :rules="tiered ? [] : rules.price"
-            :disabled="tiered"
+            :hint="priceHint"
+            :rules="priceLocked ? [] : rules.price"
+            :disabled="priceLocked"
             suffix="€"
             inputmode="decimal"
             persistent-hint
