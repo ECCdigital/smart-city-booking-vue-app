@@ -457,6 +457,7 @@ export default {
       };
     },
     refundRangeHint() {
+      if (this.hasDuplicateDeadline(this.editingHours)) return "";
       const { min, max } = this.allowedRefundRange;
       if (min === 0 && max === 100) return "";
       return this.$t("tenant.cancellationRefundTiers.refundRangeHint", {
@@ -480,7 +481,11 @@ export default {
     refundRules() {
       return [
         ...this.percentageRules,
-        () => this.isCandidateMonotonic || this.refundRangeMessage,
+        // A taken deadline has no range of its own: only the deadline says so.
+        () =>
+          this.hasDuplicateDeadline(this.editingHours) ||
+          this.isCandidateMonotonic ||
+          this.refundRangeMessage,
       ];
     },
     candidateTiers() {

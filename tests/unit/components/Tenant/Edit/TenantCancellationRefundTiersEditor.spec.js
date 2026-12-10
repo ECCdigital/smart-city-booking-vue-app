@@ -153,4 +153,54 @@ describe("TenantCancellationRefundTiersEditor — the refund a tier may name", (
     expect(wrapper.vm.allowedRefundRange).toMatchObject({ min: 0, max: 100 });
     expect(wrapper.vm.isCandidateMonotonic).toBe(true);
   });
+
+  it("is not named while the deadline is taken, only the deadline says so", async () => {
+    const wrapper = mountComponent(TenantCancellationRefundTiersEditor, {
+      propsData: { tiers: [{ hoursBeforeStart: 24, refundPercentage: 50 }] },
+    });
+    wrapper.vm.openCreate();
+    await wrapper.setData({
+      editingTier: { amount: 24, unit: "hours", refundPercentage: 80 },
+    });
+    await flushPromises();
+
+    expect(wrapper.vm.refundRangeHint).toBe("");
+    expect(wrapper.vm.refundRules.map((rule) => rule(80))).toEqual([
+      true,
+      true,
+      true,
+      true,
+    ]);
+    expect(wrapper.vm.deadlineRules.map((rule) => rule(24))).toContain(
+      "Für diese Frist existiert bereits eine Stufe, auch 1 Tag und 24 Stunden sind dieselbe Frist"
+    );
+    expect(wrapper.vm.canSave).toBe(false);
+  });
+
+  it("is not hinted while the deadline is taken among several tiers", async () => {
+    const wrapper = await editing({
+      amount: 48,
+      unit: "hours",
+      refundPercentage: 100,
+    });
+
+    expect(wrapper.vm.refundRangeHint).toBe("");
+  });
+
+  it("is named again once the deadline is no longer taken", async () => {
+    const wrapper = await editing({
+      amount: 48,
+      unit: "hours",
+      refundPercentage: 100,
+    });
+    await wrapper.setData({
+      editingTier: { amount: 24, unit: "hours", refundPercentage: 40 },
+    });
+    await flushPromises();
+
+    expect(wrapper.vm.refundRangeHint).toBe("Möglich: 50 bis 100 %");
+    expect(wrapper.vm.refundRules.map((rule) => rule(40))).toContain(
+      "Für diese Frist sind 50 bis 100 % möglich. Nicht mehr als bei „bis 2 Tage vor Beginn“ und nicht weniger als bei „bis 12 Stunden vor Beginn“."
+    );
+  });
 });
