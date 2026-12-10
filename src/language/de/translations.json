@@ -5043,5 +5043,8 @@
     "remove": "Gespeicherten Wert entfernen",
     "show": "Eingabe anzeigen",
     "hide": "Eingabe verbergen"
+  },
+  "pdf-template-editor": {
+    "blocking-missing": "Ohne diese Platzhalter lehnt der Server die Vorlage ab:"
   }
 }

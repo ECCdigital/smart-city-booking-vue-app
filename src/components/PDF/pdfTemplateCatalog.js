@@ -473,7 +473,7 @@ export const PDF_TEMPLATE_CATALOG = {
     key: "receipt",
     title: "Zahlungsbeleg-Vorlage",
     description:
-      "Vorlage für Einzel- und Sammelbelege. Pflichtvariablen: {{receiptNumber}}, {{bookingDate}}, {{{receiptAddress}}} sowie {{{bookingEntries}}} oder ein Tabellen-Partial ({{> pdfBookingItemsTable}} / {{> pdfAggregatedReceiptTable}}).",
+      "Vorlage für Einzel- und Sammelbelege. Pflichtvariablen: {{receiptNumber}}, {{bookingDate}}, {{{receiptAddress}}} sowie {{{bookingEntries}}}, ein Tabellen-Partial ({{> pdfBookingItemsTable}} / {{> pdfAggregatedReceiptTable}}) oder {{{bookingItemsTable}}} zusammen mit {{booking.id}}, {{booking.period}}, {{booking.paymentDate}} und {{booking.paymentMethod}}.",
     icon: "mdi-receipt-text-outline",
     variables: RECEIPT_VARIABLES,
     sampleData: SAMPLE_DATA.receipt,
@@ -482,6 +482,20 @@ export const PDF_TEMPLATE_CATALOG = {
         label: "{{{bookingEntries}}}",
         variables: ["bookingEntries"],
         partials: ["pdfBookingItemsTable", "pdfAggregatedReceiptTable"],
+        // The backend refuses a receipt template without its table
+        // (validateTemplate), so the editor does not take it over either.
+        blocking: true,
+        combinations: [
+          {
+            variables: ["bookingItemsTable"],
+            requires: [
+              "booking.id",
+              "booking.period",
+              "booking.paymentDate",
+              "booking.paymentMethod",
+            ],
+          },
+        ],
       },
       { label: "{{{receiptAddress}}}", variables: ["receiptAddress"] },
     ],
@@ -627,23 +641,36 @@ function partialRegex(name) {
 
 export function findMissingRequiredVariables(html, requiredVariables) {
   const text = String(html || "");
+  const has = (name) => variableRegex(name).test(text);
   const result = [];
   (requiredVariables || []).forEach((requirement) => {
     // Legacy-Format: einfacher Platzhalter-String wie "{{{bookingEntries}}}"
     if (typeof requirement === "string") {
       const name = requirement.replace(/^[{\s]+|[}\s]+$/g, "").trim();
       if (!name) return;
-      if (!variableRegex(name).test(text)) result.push(requirement);
+      if (!has(name)) result.push(requirement);
       return;
     }
     const satisfied =
-      (requirement.variables || []).some((name) =>
-        variableRegex(name).test(text)
-      ) ||
+      (requirement.variables || []).some(has) ||
       (requirement.partials || []).some((name) =>
         partialRegex(name).test(text)
       );
-    if (!satisfied) result.push(requirement.label);
+    if (satisfied) return;
+    // Eine Kombination gilt, wenn ihre Variablen samt allen `requires` im
+    // Template stehen. Ist sie begonnen, nennt die Meldung, was ihr fehlt.
+    const started = (requirement.combinations || []).filter((combination) =>
+      combination.variables.every(has)
+    );
+    if (!started.length) {
+      result.push(requirement.label);
+      return;
+    }
+    const missingPerCombination = started.map((combination) =>
+      (combination.requires || []).filter((name) => !has(name))
+    );
+    if (missingPerCombination.some((missing) => !missing.length)) return;
+    missingPerCombination[0].forEach((name) => result.push(`{{${name}}}`));
   });
   return result;
 }
@@ -679,6 +706,19 @@ export function stripVariableChips(html) {
   return String(html || "").replace(
     /<span[^>]*\bdata-variable\b[^>]*>([\s\S]*?)<\/span>/gi,
     "$1"
+  );
+}
+
+/**
+ * The required parts without which the backend refuses the template, those
+ * marked `blocking`; the editor does not take the template over without them.
+ */
+export function findBlockingMissingVariables(html, requiredVariables) {
+  return findMissingRequiredVariables(
+    html,
+    (requiredVariables || []).filter(
+      (requirement) => requirement && requirement.blocking
+    )
   );
 }
 
