@@ -115,6 +115,12 @@ export default {
     MailTemplateStatus,
     BaseSection,
   },
+  /**
+   * The page that saves may provide `secretsSaved` (`TenantOverview.vue`):
+   * after a save the password fields hand on the marker, and the page takes
+   * its snapshot a tick later.
+   */
+  inject: { secretsSaved: { default: null } },
   props: { tenant: Object },
   data: () => ({
     valid: false,
@@ -181,6 +187,17 @@ export default {
       const value = this.tenant.mailBookingPeriodFormat;
       return BOOKING_PERIOD_FORMATS.includes(value) ? value : "default";
     },
+    saves() {
+      return this.secretsSaved?.count || 0;
+    },
+  },
+  watch: {
+    saves() {
+      // The password fields hand on the marker in this same flush, after
+      // this watcher. On the next tick, still before the page's snapshot,
+      // the change goes to the page at once instead of after the debounce.
+      this.$nextTick(() => this._emitDebounced.flush());
+    },
   },
   methods: {
     async fetchDefaultMailTemplates() {
@@ -196,9 +213,6 @@ export default {
     },
     updateMailConfig(cfg) {
       this.model = { ...this.tenant, ...cfg };
-      // At once: after a save the password field hands on the marker, and
-      // the page takes its snapshot a tick later.
-      this._emitDebounced.flush();
     },
     onSubmitLayoutTemplate(newTemplate) {
       this.model = {
