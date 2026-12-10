@@ -63,24 +63,35 @@ describe("the receipt template's table blocks taking the template over", () => {
    * Exercised with a stand-in context, as in PdfTemplateEditorDialog.spec.js:
    * the dialog's palette, preview and block editor do not decide this.
    */
-  it("the editor in expert mode names what is missing and does not submit", () => {
-    const context = {
-      catalog: receipt,
-      mode: "expert",
-      expertHtml:
-        "{{{bookingItemsTable}}} {{booking.id}} {{booking.period}} {{booking.paymentDate}}",
-    };
+  it("the editor names what the submitted document lacks and does not submit", () => {
+    const composedOutput =
+      "{{{bookingItemsTable}}} {{booking.id}} {{booking.period}} {{booking.paymentDate}}";
     const blockingMissing =
-      PdfTemplateEditorDialog.computed.blockingMissing.call(context);
+      PdfTemplateEditorDialog.computed.blockingMissing.call({
+        catalog: receipt,
+        composedOutput,
+      });
     expect(blockingMissing).toEqual(["{{booking.paymentMethod}}"]);
 
     const $emit = vi.fn();
     PdfTemplateEditorDialog.methods.onSave.call({
       blockingMissing,
       $emit,
-      composeOutput: () => context.expertHtml,
+      composeOutput: () => composedOutput,
     });
     expect($emit).not.toHaveBeenCalled();
+  });
+
+  it("the editor counts a field in the footer, as the backend does", () => {
+    const composedOutput =
+      "{{{bookingItemsTable}}} {{booking.id}} {{booking.period}} {{booking.paymentDate}}" +
+      "<template data-pdf-footer>{{booking.paymentMethod}}</template>";
+    expect(
+      PdfTemplateEditorDialog.computed.blockingMissing.call({
+        catalog: receipt,
+        composedOutput,
+      })
+    ).toEqual([]);
   });
 });
 

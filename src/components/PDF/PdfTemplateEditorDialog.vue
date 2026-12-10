@@ -406,7 +406,7 @@
         dense
         class="mx-6 mt-4 mb-0"
       >
-        Ohne diese Platzhalter lehnt der Server die Vorlage ab:
+        {{ $t("pdf-template-editor.blocking-missing") }}
         <code>{{ blockingMissing.join(", ") }}</code
         >.
       </v-alert>
@@ -547,13 +547,14 @@ export default {
         this.catalog.requiredVariables
       );
     },
+    // Checked is the document „Übernehmen“ submits, header and footer
+    // included, as the backend checks it.
     blockingMissing() {
       if (!this.catalog) return [];
-      const html =
-        this.mode === "expert"
-          ? this.expertHtml
-          : this.normalizeBlockHtml(renderBlocksToHtml(this.blocks || []));
-      return findBlockingMissingVariables(html, this.catalog.requiredVariables);
+      return findBlockingMissingVariables(
+        this.composedOutput,
+        this.catalog.requiredVariables
+      );
     },
     previewDeviceClass() {
       return `preview-${this.previewDevice}`;
