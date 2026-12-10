@@ -171,6 +171,28 @@ describe("filterVariablesForSnippet", () => {
       names(filterVariablesForSnippet(catalog, "booking-cancel__after"))
     ).toEqual(["tenantName", "refundAmountEur"]);
   });
+
+  it("offers appliedTierLabel in the cancellation mail once the backend lists it", () => {
+    const withTier = [
+      entry("tenantName", "text"),
+      entry("timeBeforeStartLabel", "text", { snippets: ["booking-cancel"] }),
+      entry("appliedTierLabel", "text", {
+        label: "Angewandte Erstattungsstufe",
+        sample: "bis 14 Tage vor Beginn",
+        snippets: ["booking-cancel"],
+      }),
+    ];
+
+    expect(
+      names(filterVariablesForSnippet(withTier, "booking-cancel"))
+    ).toContain("appliedTierLabel");
+    expect(
+      names(filterVariablesForSnippet(withTier, "booking-cancel__after"))
+    ).toContain("appliedTierLabel");
+    expect(
+      names(filterVariablesForSnippet(withTier, "booking-confirmation"))
+    ).not.toContain("appliedTierLabel");
+  });
 });
 
 describe("isCatalogLoadable", () => {
