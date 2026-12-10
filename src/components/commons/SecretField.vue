@@ -45,6 +45,8 @@
 </template>
 
 <script>
+import { STORED_SECRET } from "@/utilities/stored-secret";
+
 /** The same dots for every stored secret, so they tell nothing of its length. */
 export const SECRET_MASK = "••••••••";
 
@@ -89,9 +91,12 @@ export default {
   },
   watch: {
     saves() {
-      this.stored = this.emitted;
+      // What was handed on is stored now and stands for the marker from here
+      // on, as after loading the page: the typed secret leaves the page.
+      this.stored = this.emitted ? STORED_SECRET : "";
       this.draft = "";
       this.visible = false;
+      if (this.emitted !== this.stored) this.emit(this.stored);
     },
     value(v) {
       // A value this field did not hand on is another stored secret, e.g.

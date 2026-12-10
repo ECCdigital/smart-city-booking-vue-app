@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import Vuex from "vuex";
 import { mountComponent } from "@tests/unit/support/mount";
 import { flushPromises } from "@tests/unit/support/api";
@@ -8,6 +8,7 @@ import ApiCatalogService from "@/services/api/ApiCatalogService";
 import ApiRolesService from "@/services/api/ApiRolesService";
 import ApiUsersService from "@/services/api/ApiUsersService";
 import ApiTenantService from "@/services/api/ApiTenantService";
+import { STORED_SECRET } from "@/utilities/stored-secret";
 
 vi.mock("@/layouts/Admin.vue", () => ({
   default: {
@@ -299,6 +300,69 @@ describe("Instances save in „Single Sign-On“", () => {
       message: "Fehler beim Aktualisieren der Instanz",
       type: "error",
     });
+  });
+});
+
+describe("Instances save the client secret of Keycloak write only", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    ApiInstanceService.updateInstance.mockResolvedValue({});
+    ApiCatalogService.updateCatalog.mockResolvedValue({});
+  });
+
+  const field = (wrapper, label) =>
+    wrapper
+      .findAll(".v-text-field")
+      .wrappers.find((f) => f.find("label").text() === label)
+      .find("input");
+
+  async function save(wrapper) {
+    await wrapper.find(".save-bar-btn--primary").trigger("click");
+    await flushPromises();
+    await wrapper.vm.$nextTick();
+  }
+
+  const unsavedChip = (wrapper) =>
+    wrapper
+      .findAll(".v-chip")
+      .wrappers.find((chip) => chip.text() === "Ungespeicherte Änderungen");
+
+  const savedSecret = () =>
+    ApiInstanceService.updateInstance.mock.calls
+      .at(-1)[0]
+      .applications.find((app) => app.id === "keycloak").privateClientSecret;
+
+  async function savedTypedSecret() {
+    const { wrapper } = await mountView(
+      { tab: "sso" },
+      {
+        applications: [
+          { id: "keycloak", type: "auth", privateClientSecret: STORED_SECRET },
+        ],
+      }
+    );
+    await field(wrapper, "Client Secret").setValue("neu");
+    await save(wrapper);
+    return wrapper;
+  }
+
+  it("reports no unsaved changes after saving a typed secret", async () => {
+    const wrapper = await savedTypedSecret();
+
+    expect(savedSecret()).toBe("neu");
+    expect(unsavedChip(wrapper).attributes("style")).toContain(
+      "visibility: hidden"
+    );
+  });
+
+  it("hands the marker back, not the typed secret, with the next save", async () => {
+    const wrapper = await savedTypedSecret();
+
+    await field(wrapper, "Realm").setValue("biletado");
+    await save(wrapper);
+
+    expect(ApiInstanceService.updateInstance).toHaveBeenCalledTimes(2);
+    expect(savedSecret()).toBe(STORED_SECRET);
   });
 });
 
