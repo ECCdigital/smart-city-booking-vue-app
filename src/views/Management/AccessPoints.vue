@@ -7,6 +7,7 @@ import AccessPointManagement from "@/components/AccessPoint/AccessPointManagemen
 import TenantEditAccessLocks from "@/components/Tenant/Edit/TenantEditAccessLocks.vue";
 import AccessPointPermissionService from "@/services/permissions/AccessPointPermissionService";
 import ToastService from "@/services/ToastService";
+import { handOnStoredSecrets } from "@/utilities/stored-secret";
 import {
   createLockAndAccessAppDefaults,
   findTenantApp,
@@ -158,10 +159,8 @@ export default {
 
       try {
         await ApiTenantService.submitTenant({ ...this.tenant, applications });
-        // The secret fields hand on the marker for what is now stored; the
-        // tenant and the snapshot take it in.
-        this.secretsSaved.count += 1;
-        await this.$nextTick();
+        await handOnStoredSecrets(this.secretsSaved);
+        // The tenant takes in the marker of what is stored now.
         this.tenant.applications = this.mergedApps();
         this.originalSnapshot = JSON.stringify({
           tenant: this.tenant,

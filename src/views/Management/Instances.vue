@@ -105,6 +105,7 @@ import { catalogForSave } from "@/utils/instanceCatalog";
 import { legalDocumentsForSave } from "@/utils/instanceLegalDocuments";
 import i18n from "@/language/index";
 import { getApiErrorMessage } from "@/services/api/apiErrorMessage";
+import { handOnStoredSecrets } from "@/utilities/stored-secret";
 
 export default {
   name: "Instances",
@@ -482,10 +483,7 @@ export default {
         // whatever the catalog's write answers.
         await this.refreshPublicInstance();
         await ApiCatalogService.updateCatalog(this.catalogPayload());
-        // The secret fields hand on the marker for what is now stored; the
-        // snapshot takes it in.
-        this.secretsSaved.count += 1;
-        await this.$nextTick();
+        await handOnStoredSecrets(this.secretsSaved);
         this.originalSnapshot = JSON.stringify({
           instance: this.instance,
           catalog: this.catalog,

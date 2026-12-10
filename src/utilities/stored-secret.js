@@ -1,3 +1,5 @@
+import Vue from "vue";
+
 /**
  * Stored secrets are write only: the backend answers with this marker where a
  * secret is stored, never the secret itself. Handed back, the marker keeps
@@ -15,4 +17,18 @@ export const STORED_SECRET = "__stored_secret__";
  */
 export function isStoredSecret(value) {
   return value === STORED_SECRET;
+}
+
+/**
+ * Tells the secret fields of a page that it saved (`count` of the
+ * `secretsSaved` it provides goes up) and settles once they handed on the
+ * marker for what is now stored, so a snapshot taken after it holds the
+ * marker.
+ *
+ * @param {{ count: number }} secretsSaved
+ * @returns {Promise<void>}
+ */
+export function handOnStoredSecrets(secretsSaved) {
+  secretsSaved.count += 1;
+  return Vue.nextTick();
 }

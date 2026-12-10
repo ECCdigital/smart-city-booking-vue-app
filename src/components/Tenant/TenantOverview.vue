@@ -171,6 +171,7 @@ import CancellationTemplateDialog from "@/components/Tenant/CancellationTemplate
 import WithdrawalTemplateDialog from "@/components/Tenant/WithdrawalTemplateDialog.vue";
 import { DEFAULT_PDF_BOOKING_LAYOUT } from "@/components/PDF/pdfBookingLayoutConstants.js";
 import TenantPermissionService from "@/services/permissions/TenantPermissionService";
+import { handOnStoredSecrets } from "@/utilities/stored-secret";
 import {
   createLockAndAccessAppDefaults,
   findTenantApp,
@@ -644,10 +645,7 @@ export default {
           }
         }
 
-        // The secret fields hand on the marker for what is now stored; the
-        // snapshot takes it in.
-        this.secretsSaved.count += 1;
-        await this.$nextTick();
+        await handOnStoredSecrets(this.secretsSaved);
         this.originalSnapshot = JSON.stringify({
           tenant: this.tenant,
           apps: this.apps,
