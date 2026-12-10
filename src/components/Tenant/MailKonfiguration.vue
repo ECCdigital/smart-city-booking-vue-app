@@ -104,9 +104,10 @@
             background-color="accent"
             filled
             dense
-            hide-details
+            hide-details="auto"
             label="Passwort"
             :disabled="disabled"
+            :error-messages="secretError('noreplyPassword')"
             v-model="selectedMailConfig.noreplyPassword"
             @input="changeData"
           />
@@ -176,6 +177,7 @@
             dense
             label="Client Secret"
             :disabled="disabled"
+            :error-messages="secretError('noreplyGraphClientSecret')"
             v-model="selectedMailConfig.noreplyGraphClientSecret"
             @input="changeData"
           />
@@ -193,6 +195,12 @@ import SecretField from "@/components/commons/SecretField.vue";
 export default {
   name: "MailKonfiguration",
   components: { MailTemplateStatus, AppPanel, SecretField },
+  /**
+   * The page that saves may provide `secretError(field)`: the message of a
+   * secret its last save was refused for (`TenantOverview.vue`). Elsewhere
+   * no field is marked.
+   */
+  inject: { secretError: { default: () => () => [] } },
   props: {
     mailConfig: {
       type: Object,

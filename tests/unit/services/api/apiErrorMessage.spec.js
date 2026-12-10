@@ -100,6 +100,75 @@ describe("getApiErrorMessage", () => {
         "In diesem Zustand kann keine Buchung angelegt werden."
       );
     });
+
+    describe("`secret_required`", () => {
+      const secretRequired = (...missing) =>
+        lifecycleError(400, "secret_required", { missing });
+
+      it("names the field and why its stored secret no longer holds", () => {
+        const error = secretRequired({
+          field: "noreplyPassword",
+          reason: "noreply_host_changed",
+        });
+        expect(getApiErrorMessage(error, FALLBACK)).toBe(
+          "Der SMTP-Server ist neu. Geben Sie das Passwort erneut ein."
+        );
+      });
+
+      it("names every secret it asks for", () => {
+        const error = secretRequired(
+          { field: "noreplyPassword", reason: "noreply_user_changed" },
+          {
+            field: "noreplyGraphClientSecret",
+            reason: "noreply_graph_client_id_changed",
+          }
+        );
+        expect(getApiErrorMessage(error, FALLBACK)).toBe(
+          "Der SMTP-Benutzername ist neu. Geben Sie das Passwort erneut ein. " +
+            "Die Client ID der Graph API ist neu. Geben Sie das Client Secret erneut ein."
+        );
+      });
+
+      it("asks for the field's secret alone on a reason without its own text", () => {
+        const error = secretRequired({
+          field: "noreplyPassword",
+          reason: "foo_changed",
+        });
+        expect(getApiErrorMessage(error, FALLBACK)).toBe(
+          "Geben Sie das Passwort erneut ein."
+        );
+      });
+
+      it("names the payment provider of an application's secret", () => {
+        const error = secretRequired({
+          type: "payment",
+          id: "ePayBL",
+          field: "certPassphrase",
+          reason: "merchant_id_changed",
+        });
+        expect(getApiErrorMessage(error, FALLBACK)).toBe(
+          "ePayBL: Die Mandantennummer ist neu. Geben Sie das Zertifikat-Passwort erneut ein."
+        );
+      });
+
+      it("asks for a stored secret in general when it names none", () => {
+        expect(getApiErrorMessage(secretRequired(), FALLBACK)).toBe(
+          "Ein gespeichertes Geheimnis passt nicht mehr zu den geänderten Angaben. Geben Sie es erneut ein."
+        );
+      });
+
+      it("asks for a stored secret in general on a field without its own text", () => {
+        const error = secretRequired({
+          type: "lock",
+          id: "nuki",
+          field: "apiToken",
+          reason: "api_base_url_changed",
+        });
+        expect(getApiErrorMessage(error, FALLBACK)).toBe(
+          "Ein gespeichertes Geheimnis passt nicht mehr zu den geänderten Angaben. Geben Sie es erneut ein."
+        );
+      });
+    });
   });
 
   describe("on a 403 response", () => {

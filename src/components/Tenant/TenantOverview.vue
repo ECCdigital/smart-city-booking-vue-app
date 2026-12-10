@@ -137,7 +137,10 @@
 
 <script>
 import ApiTenantService from "@/services/api/ApiTenantService";
-import { getApiErrorMessage } from "@/services/api/apiErrorMessage";
+import {
+  getApiErrorMessage,
+  getMissingSecrets,
+} from "@/services/api/apiErrorMessage";
 import ApiWorkflowService from "@/services/api/ApiWorkflowService";
 import { mapActions, mapGetters } from "vuex";
 
@@ -197,13 +200,16 @@ export default {
   },
   mixins: [unsavedChangesGuard],
   provide() {
-    return { secretsSaved: this.secretsSaved };
+    return { secretsSaved: this.secretsSaved, secretError: this.secretError };
   },
   data() {
     return {
       isLoading: false,
       inProgress: false,
       secretsSaved: { count: 0 },
+      // The secrets the last save was refused for (`secret_required`), each
+      // with the value its field had then.
+      missingSecrets: [],
       validRoot: true,
       defaultPdfBookingLayout: DEFAULT_PDF_BOOKING_LAYOUT,
       activeTab: 0,
@@ -461,6 +467,7 @@ export default {
         this.isLoading = true;
         const response = await ApiTenantService.getTenant(this.tenantId);
         this.tenant = response.data || {};
+        this.missingSecrets = [];
         this.initializeApps();
         await this.fetchWorkflow();
         await this.fetchChallenges();
@@ -555,6 +562,7 @@ export default {
 
       this.replaceApps();
       this.inProgress = true;
+      this.missingSecrets = [];
 
       try {
         if (
@@ -634,6 +642,10 @@ export default {
           type: "success",
         });
       } catch (e) {
+        this.missingSecrets = getMissingSecrets(e).map((secret) => ({
+          ...secret,
+          value: this.secretValue(secret),
+        }));
         await this.addToast({
           message: getApiErrorMessage(
             e,
@@ -644,6 +656,32 @@ export default {
       } finally {
         this.inProgress = false;
       }
+    },
+    /** The value of a secret's field: the tenant's own, or its app's. */
+    secretValue({ type, id, field }) {
+      const owner = type
+        ? Object.values(this.apps).find(
+            (app) => app?.type === type && app?.id === id
+          )
+        : this.tenant;
+      return owner?.[field];
+    },
+    /**
+     * The `error-messages` of a secret's field, provided to the tabs: the
+     * message of the last refused save while the field still holds the value
+     * it was refused with, none once something else is typed. `app` is the
+     * application the secret belongs to, none for the tenant's own.
+     */
+    secretError(field, app = null) {
+      const secret = this.missingSecrets.find(
+        (s) =>
+          s.field === field &&
+          (s.type || null) === (app?.type || null) &&
+          (s.id || null) === (app?.id || null)
+      );
+      return secret && this.secretValue(secret) === secret.value
+        ? [secret.message]
+        : [];
     },
     openReceiptTemplate() {
       this.showEditTemplateDialog = true;

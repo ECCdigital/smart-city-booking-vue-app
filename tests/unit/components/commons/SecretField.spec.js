@@ -43,6 +43,18 @@ describe("SecretField", () => {
     expect(wrapper.html()).not.toContain("mdi-eye");
   });
 
+  it("shows the error the page hands it, e.g. a secret a save asks for again", () => {
+    const message =
+      "Der SMTP-Server ist neu. Geben Sie das Passwort erneut ein.";
+    const wrapper = mountField(
+      { value: "geheim-123" },
+      { "error-messages": [message] }
+    );
+
+    expect(wrapper.find(".v-input").classes()).toContain("error--text");
+    expect(wrapper.find(".v-messages").text()).toBe(message);
+  });
+
   it("lets the admin show a value while typing it", async () => {
     const wrapper = mountField({ value: "alt" });
     await input(wrapper).setValue("neu");

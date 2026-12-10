@@ -199,7 +199,53 @@
       "report_rejection_reason_required": "Für eine Ablehnung ist eine Begründung nötig.",
       "report_target_without_account": "Der Bucher hat kein Konto. Gäste lassen sich hier nicht melden.",
       "report_address_invalid": "Bitte geben Sie eine vollständige Mailadresse ein, etwa max@firma.de.",
-      "report_address_of_account": "Zu dieser Adresse gibt es ein Konto. Bitte melden Sie den User mit „Benutzer melden“."
+      "report_address_of_account": "Zu dieser Adresse gibt es ein Konto. Bitte melden Sie den User mit „Benutzer melden“.",
+      "secret_required": {
+        "noreplyPassword": {
+          "noreply_host_changed": "Der SMTP-Server ist neu. Geben Sie das Passwort erneut ein.",
+          "noreply_user_changed": "Der SMTP-Benutzername ist neu. Geben Sie das Passwort erneut ein.",
+          "fallback": "Geben Sie das Passwort erneut ein."
+        },
+        "noreplyGraphClientSecret": {
+          "noreply_graph_tenant_id_changed": "Die Tenant ID der Graph API ist neu. Geben Sie das Client Secret erneut ein.",
+          "noreply_graph_client_id_changed": "Die Client ID der Graph API ist neu. Geben Sie das Client Secret erneut ein.",
+          "fallback": "Geben Sie das Client Secret erneut ein."
+        },
+        "payment": {
+          "giroCockpit": {
+            "paymentSecret": {
+              "payment_merchant_id_changed": "GiroCockpit: Die Kundennummer ist neu. Geben Sie den Schlüssel erneut ein.",
+              "payment_project_id_changed": "GiroCockpit: Die Projektnummer ist neu. Geben Sie den Schlüssel erneut ein.",
+              "fallback": "GiroCockpit: Geben Sie den Schlüssel erneut ein."
+            }
+          },
+          "pmPayment": {
+            "paymentSecret": {
+              "payment_merchant_id_changed": "pmPayment: Der Amtliche Gemeindeschlüssel ist neu. Geben Sie das Salt Passwort erneut ein.",
+              "payment_project_id_changed": "pmPayment: Das Verfahren ist neu. Geben Sie das Salt Passwort erneut ein.",
+              "fallback": "pmPayment: Geben Sie das Salt Passwort erneut ein."
+            }
+          },
+          "ePayBL": {
+            "certPassphrase": {
+              "base_url_changed": "ePayBL: Die Base URL ist neu. Geben Sie das Zertifikat-Passwort erneut ein.",
+              "merchant_id_changed": "ePayBL: Die Mandantennummer ist neu. Geben Sie das Zertifikat-Passwort erneut ein.",
+              "fallback": "ePayBL: Geben Sie das Zertifikat-Passwort erneut ein."
+            },
+            "notificationSecret": {
+              "base_url_changed": "ePayBL: Die Base URL ist neu. Geben Sie das Benachrichtigungs-Geheimnis erneut ein.",
+              "merchant_id_changed": "ePayBL: Die Mandantennummer ist neu. Geben Sie das Benachrichtigungs-Geheimnis erneut ein.",
+              "fallback": "ePayBL: Geben Sie das Benachrichtigungs-Geheimnis erneut ein."
+            },
+            "clientP12": {
+              "base_url_changed": "ePayBL: Die Base URL ist neu. Laden Sie das Client-Zertifikat erneut hoch.",
+              "merchant_id_changed": "ePayBL: Die Mandantennummer ist neu. Laden Sie das Client-Zertifikat erneut hoch.",
+              "fallback": "ePayBL: Laden Sie das Client-Zertifikat erneut hoch."
+            }
+          }
+        },
+        "fallback": "Ein gespeichertes Geheimnis passt nicht mehr zu den geänderten Angaben. Geben Sie es erneut ein."
+      }
     },
     "bad-gateway-codes": {
       "bad_gateway": "Ein angebundener Dienst hat die Anfrage abgelehnt. Bitte später erneut versuchen.",
