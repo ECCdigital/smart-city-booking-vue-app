@@ -366,6 +366,179 @@ describe("Instances save the client secret of Keycloak write only", () => {
   });
 });
 
+describe("Instances save the API token of a card authentication write only", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    ApiInstanceService.updateInstance.mockResolvedValue({});
+    ApiCatalogService.updateCatalog.mockResolvedValue({});
+  });
+
+  function cardAuth(apiToken) {
+    return {
+      id: "card-1",
+      type: "card-auth",
+      label: "Ehrenamtskarte",
+      enabled: true,
+      serviceUrl: "https://karten.example.de",
+      apiToken,
+      cardType: "ehrenamt",
+      publicIdField: { label: "Kartennummer" },
+      secretField: { label: "PIN" },
+    };
+  }
+
+  /** The edit dialog detaches into the `data-app` container. */
+  const inDialog = (selector) =>
+    document.querySelector(`.v-dialog--active ${selector}`);
+  const dialogButton = (text) =>
+    [...document.querySelectorAll(".v-dialog--active button")].find(
+      (button) => button.textContent.trim() === text
+    );
+  const dialogTab = (text) =>
+    [...document.querySelectorAll(".v-dialog--active .v-tab")].find(
+      (tab) => tab.textContent.trim() === text
+    );
+  /** The only secret in the dialog, its placeholder the mask once stored. */
+  const tokenInput = () => inDialog("input[autocomplete='new-password']");
+
+  async function settle(wrapper) {
+    await flushPromises();
+    await wrapper.vm.$nextTick();
+  }
+
+  /** Opens the dialog of the card authentication on its tab „Service“. */
+  async function openService(wrapper) {
+    await wrapper.find(".mdi-pencil").trigger("click");
+    await settle(wrapper);
+    dialogTab("Service").click();
+    await settle(wrapper);
+  }
+
+  async function takeOver(wrapper) {
+    dialogButton("Übernehmen").click();
+    await settle(wrapper);
+  }
+
+  async function save(wrapper) {
+    await wrapper.find(".save-bar-btn--primary").trigger("click");
+    await settle(wrapper);
+  }
+
+  const savedToken = () =>
+    ApiInstanceService.updateInstance.mock.calls
+      .at(-1)[0]
+      .applications.find((app) => app.id === "card-1").apiToken;
+
+  const unsavedChip = (wrapper) =>
+    wrapper
+      .findAll(".v-chip")
+      .wrappers.find((chip) => chip.text() === "Ungespeicherte Änderungen");
+
+  async function mountCards(apiToken = "") {
+    const { wrapper } = await mountView(
+      { tab: "cards" },
+      { applications: [cardAuth(apiToken)] }
+    );
+    return wrapper;
+  }
+
+  async function typeToken(wrapper, token) {
+    await openService(wrapper);
+    const input = tokenInput();
+    input.value = token;
+    input.dispatchEvent(new Event("input"));
+    await settle(wrapper);
+    await takeOver(wrapper);
+  }
+
+  /** Changes the realm in „Single Sign-On“, not the card authentication. */
+  async function changeSomethingElse(wrapper) {
+    await wrapper
+      .findAll(".v-tab")
+      .wrappers.find((tab) => tab.text() === "Single Sign-On")
+      .trigger("click");
+    await settle(wrapper);
+    await wrapper
+      .findAll(".v-text-field")
+      .wrappers.find((f) => f.find("label").text() === "Realm")
+      .find("input")
+      .setValue("biletado");
+    await settle(wrapper);
+  }
+
+  it("hands the marker back, not the typed token, with the next save", async () => {
+    const wrapper = await mountCards();
+    await typeToken(wrapper, "neu");
+    await save(wrapper);
+
+    expect(savedToken()).toBe("neu");
+
+    await changeSomethingElse(wrapper);
+    await save(wrapper);
+
+    expect(ApiInstanceService.updateInstance).toHaveBeenCalledTimes(2);
+    expect(savedToken()).toBe(STORED_SECRET);
+  });
+
+  it("keeps a token removed through the cross empty after the save", async () => {
+    const wrapper = await mountCards(STORED_SECRET);
+    await openService(wrapper);
+    inDialog("[data-test='secret-remove']").click();
+    await settle(wrapper);
+    await takeOver(wrapper);
+    await save(wrapper);
+
+    expect(savedToken()).toBe("");
+
+    await changeSomethingElse(wrapper);
+    await save(wrapper);
+
+    expect(ApiInstanceService.updateInstance).toHaveBeenCalledTimes(2);
+    expect(savedToken()).toBe("");
+  });
+
+  it("reports no unsaved changes after saving a typed token", async () => {
+    const wrapper = await mountCards();
+    await typeToken(wrapper, "neu");
+
+    expect(unsavedChip(wrapper).attributes("style")).toContain(
+      "visibility: visible"
+    );
+
+    await save(wrapper);
+
+    expect(unsavedChip(wrapper).attributes("style")).toContain(
+      "visibility: hidden"
+    );
+  });
+
+  it("shows a stored token, not the typed one, when the dialog opens again", async () => {
+    const wrapper = await mountCards();
+    await typeToken(wrapper, "neu");
+    await save(wrapper);
+
+    await openService(wrapper);
+
+    expect(tokenInput().value).toBe("");
+    expect(tokenInput().placeholder).toBe("••••••••");
+    expect(inDialog("[data-test='secret-remove']")).not.toBeNull();
+  });
+
+  it("sends the typed token again after a failed save", async () => {
+    ApiInstanceService.updateInstance.mockRejectedValueOnce(new Error("down"));
+    const wrapper = await mountCards();
+    await typeToken(wrapper, "neu");
+    await save(wrapper);
+
+    expect(savedToken()).toBe("neu");
+
+    await save(wrapper);
+
+    expect(ApiInstanceService.updateInstance).toHaveBeenCalledTimes(2);
+    expect(savedToken()).toBe("neu");
+  });
+});
+
 describe("Instances save in „Admin“", () => {
   it("keeps the save back without an admin and toasts the missing admin beside the banner", async () => {
     ApiInstanceService.updateInstance.mockClear();
