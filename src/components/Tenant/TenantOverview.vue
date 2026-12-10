@@ -621,13 +621,16 @@ export default {
           }
         }
 
+        // The secret fields hand on the marker for what is now stored; the
+        // snapshot takes it in.
+        this.secretsSaved.count += 1;
+        await this.$nextTick();
         this.originalSnapshot = JSON.stringify({
           tenant: this.tenant,
           apps: this.apps,
           workflow: this.workflow,
           verificationChallenges: this.verificationChallenges,
         });
-        this.secretsSaved.count += 1;
 
         await this.addToast({
           message: "Änderungen wurden erfolgreich gespeichert.",

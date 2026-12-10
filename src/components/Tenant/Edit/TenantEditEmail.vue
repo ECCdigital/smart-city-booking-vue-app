@@ -196,6 +196,9 @@ export default {
     },
     updateMailConfig(cfg) {
       this.model = { ...this.tenant, ...cfg };
+      // At once: after a save the password field hands on the marker, and
+      // the page takes its snapshot a tick later.
+      this._emitDebounced.flush();
     },
     onSubmitLayoutTemplate(newTemplate) {
       this.model = {
