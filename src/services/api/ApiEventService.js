@@ -72,8 +72,12 @@ export default {
           event.information.name = `${event.information.name} (Kopie)`;
 
           if (event) {
+            // Naming the original lets the backend keep its stored location,
+            // also an old one without a point (tickets#1610).
             ApiClient.post(
-              `api/${store.getters["tenants/currentTenantId"]}/events`,
+              `api/${
+                store.getters["tenants/currentTenantId"]
+              }/events?duplicateOf=${encodeURIComponent(eventId)}`,
               event
             )
               .then((putEventResponse) => {

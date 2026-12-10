@@ -87,7 +87,9 @@ describe("ApiEventService", () => {
     expect(body).not.toHaveProperty("review");
   });
 
-  it("duplicates over POST, without the id of the original", async () => {
+  // The original is named as `duplicateOf`, not in the body: the backend
+  // compares the copy's location with the original's (tickets#1610).
+  it("duplicates over POST, naming the original only as duplicateOf", async () => {
     global.ApiClient.get.mockResolvedValue({
       data: { id: "e1", _id: "x", information: { name: "Fest" } },
     });
@@ -95,9 +97,12 @@ describe("ApiEventService", () => {
     await ApiEventService.duplicateEvent("e1");
 
     expect(global.ApiClient.get).toHaveBeenCalledWith("api/t1/events/e1");
-    expect(global.ApiClient.post).toHaveBeenCalledWith("api/t1/events", {
-      information: { name: "Fest (Kopie)" },
-    });
+    expect(global.ApiClient.post).toHaveBeenCalledWith(
+      "api/t1/events?duplicateOf=e1",
+      {
+        information: { name: "Fest (Kopie)" },
+      }
+    );
     expect(global.ApiClient.put).not.toHaveBeenCalled();
   });
 
