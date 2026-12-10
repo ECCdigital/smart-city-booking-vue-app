@@ -210,6 +210,97 @@ describe("BookableEditIdentity - Typ and Veranstaltung", () => {
     await chooseOption(wrapper, "Veranstaltung", "Sommerfest");
     expect(patches).toEqual([{ eventId: "e1" }]);
   });
+
+  it.each([
+    [
+      true,
+      true,
+      "Die Veranstaltung wird auf Webseiten und im Katalog angezeigt.",
+    ],
+    [
+      true,
+      false,
+      "Die Veranstaltung wird nur auf Webseiten angezeigt, nicht im Katalog.",
+    ],
+    [
+      false,
+      true,
+      "Die Veranstaltung wird nur im Katalog angezeigt, nicht auf Webseiten.",
+    ],
+    [
+      false,
+      false,
+      "Die Veranstaltung wird weder auf Webseiten noch im Katalog angezeigt.",
+    ],
+  ])(
+    "says where the chosen event is listed (Webseiten %s, Katalog %s)",
+    async (isPublic, isListedInCatalog, text) => {
+      ApiEventService.getEvents.mockResolvedValue({
+        data: [
+          {
+            id: "e1",
+            information: { name: "Sommerfest" },
+            isPublic,
+            isListedInCatalog,
+          },
+        ],
+      });
+      const { wrapper } = mountBasics({ type: "ticket", eventId: "e1" });
+      await flushPromises();
+
+      const hint = find(wrapper, "flow-event-listing");
+      expect(hint.text()).toContain("Wo ist die Veranstaltung sichtbar?");
+      expect(find(wrapper, "flow-event-listing-text").text()).toBe(text);
+      // Inside a live region, so a screen reader reads it on a new choice.
+      expect(hint.element.parentElement.getAttribute("aria-live")).toBe(
+        "polite"
+      );
+    }
+  );
+
+  it("shows the ticket's own switches beside it, as icons with a text", async () => {
+    ApiEventService.getEvents.mockResolvedValue({
+      data: [{ id: "e1", information: { name: "Sommerfest" }, isPublic: true }],
+    });
+    const { wrapper } = mountBasics({
+      type: "ticket",
+      eventId: "e1",
+      isPublic: false,
+      isListedInCatalog: true,
+    });
+    await flushPromises();
+
+    expect(find(wrapper, "flow-ticket-listing").text()).toContain(
+      "Sichtbarkeit dieses Tickets:"
+    );
+    const channel = (field) => find(wrapper, `flow-ticket-listing-${field}`);
+    const icon = (field) => channel(field).find(".v-icon");
+    expect(icon("isPublic").classes()).toContain("mdi-checkbox-blank-outline");
+    expect(icon("isListedInCatalog").classes()).toContain(
+      "mdi-checkbox-marked-outline"
+    );
+    // The icon is decoration; the hidden text says the state.
+    expect(channel("isPublic").find(".v-icon").attributes("aria-hidden")).toBe(
+      "true"
+    );
+    expect(channel("isPublic").find(".d-sr-only").text()).toBe(
+      "nicht angezeigt"
+    );
+    expect(channel("isListedInCatalog").find(".d-sr-only").text()).toBe(
+      "angezeigt"
+    );
+    // Nothing to click: shown only, set in „Veröffentlichung“.
+    expect(find(wrapper, "flow-ticket-listing").find("input").exists()).toBe(
+      false
+    );
+  });
+
+  it("says nothing while no event is chosen", async () => {
+    const { wrapper } = mountBasics({ type: "ticket" });
+    await flushPromises();
+
+    expect(find(wrapper, "flow-event-listing").exists()).toBe(false);
+  });
 });
 
 describe("BookableEditIdentity - Merkmale and Interne Tags", () => {

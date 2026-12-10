@@ -510,6 +510,18 @@
       "type-fixed": "Wird beim Anlegen festgelegt.",
       "event": "Veranstaltung",
       "event-hint": "Verknüpft das Ticket mit einer Veranstaltung des Mandanten, dem das Ticket gehört.",
+      "event-listing": {
+        "title": "Wo ist die Veranstaltung sichtbar?",
+        "ticket": "Sichtbarkeit dieses Tickets:",
+        "websites-label": "Webseiten",
+        "catalog-label": "Katalog",
+        "shown": "angezeigt",
+        "not-shown": "nicht angezeigt",
+        "both": "Die Veranstaltung wird auf Webseiten und im Katalog angezeigt.",
+        "websites": "Die Veranstaltung wird nur auf Webseiten angezeigt, nicht im Katalog.",
+        "catalog": "Die Veranstaltung wird nur im Katalog angezeigt, nicht auf Webseiten.",
+        "none": "Die Veranstaltung wird weder auf Webseiten noch im Katalog angezeigt."
+      },
       "tags": "Interne Tags",
       "tags-hint": "Zum Filtern und Gruppieren in der Verwaltung. Buchende sehen sie nicht."
     },
@@ -1086,8 +1098,22 @@
         "hint": "Buchende können es im Checkout buchen."
       },
       "public": {
-        "label": "Öffentlich anzeigen",
-        "hint": "Erscheint im Katalog und auf eingebundenen Webseiten."
+        "label": "Auf Webseiten anzeigen",
+        "hint": "Erscheint auf eingebundenen Webseiten und in Feeds."
+      },
+      "catalog": {
+        "label": "Im Katalog anzeigen",
+        "hint": "Erscheint im Katalog.",
+        "unavailable": {
+          "inactive": "Nicht verfügbar: Der Katalog ist nicht aktiv. Die Einstellung bleibt gespeichert.",
+          "excluded": "Nicht verfügbar: Ihr Mandant ist vom Katalog ausgeschlossen. Die Einstellung bleibt gespeichert.",
+          "participation": "Nicht verfügbar: Ihr Mandant nimmt nicht am Katalog teil. Die Einstellung bleibt gespeichert."
+        }
+      },
+      "listing": {
+        "hidden": "Nicht öffentlich sichtbar",
+        "not-on-websites": "Nicht auf Webseiten",
+        "not-in-catalog": "Nicht im Katalog"
       },
       "submits-on-save": "Beim Speichern wird das Angebot zur Prüfung eingereicht.",
       "effect": {
@@ -1101,7 +1127,7 @@
           "listed-not-bookable": "Nach der Freigabe durch den Betreiber wird das Buchungsobjekt öffentlich angezeigt, ist aber nicht buchbar. Bis dahin wird es nicht angezeigt."
         },
         "pending": "Ihr Mandant wartet auf die Freigabe durch den Betreiber: Bis dahin wird das Buchungsobjekt nicht öffentlich angezeigt und ist nicht buchbar.",
-        "unsubmitted": "Ohne Freigabe durch den Betreiber ist das Buchungsobjekt nicht per Direktlink buchbar. Zur Prüfung eingereicht wird es beim Speichern nur mit „Öffentlich anzeigen“.",
+        "unsubmitted": "Ohne Freigabe durch den Betreiber ist das Buchungsobjekt nicht per Direktlink buchbar. Zur Prüfung eingereicht wird es beim Speichern nur mit „Auf Webseiten anzeigen“ oder „Im Katalog anzeigen“.",
         "rejected": "Der Betreiber hat das Angebot abgelehnt: Das Buchungsobjekt wird nicht öffentlich angezeigt und ist nicht buchbar.",
         "declined": "Der Mandant ist abgewiesen: Das Buchungsobjekt wird nicht öffentlich angezeigt und ist nicht buchbar.",
         "missing-checkout-bookable": "Das Buchungsobjekt ist nicht buchbar, weil ein Pflicht-Zusatz unter „Zusatzobjekte“ nicht mehr erreichbar ist."

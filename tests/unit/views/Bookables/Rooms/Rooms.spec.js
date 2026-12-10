@@ -154,7 +154,14 @@ describe("Rooms - sorted by priority", () => {
       search(wrapper)
         .props("sortOptions")
         .map((o) => o.text)
-    ).toEqual(["Priorität", "Titel", "Erstellt", "Öffentlich", "Buchbar"]);
+    ).toEqual([
+      "Priorität",
+      "Titel",
+      "Erstellt",
+      "Auf Webseiten",
+      "Im Katalog",
+      "Buchbar",
+    ]);
     // Only Priorität reads its direction the other way round.
     expect(
       search(wrapper)

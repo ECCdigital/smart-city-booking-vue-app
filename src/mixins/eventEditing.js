@@ -1,4 +1,5 @@
 import { mapActions, mapGetters } from "vuex";
+import { wantsPublication } from "@/utils/bookablePublication";
 
 /**
  * What every card of the event editing page (`EventEdit`) shares: the event
@@ -26,9 +27,11 @@ export default {
     simple() {
       return this.eventEditSimple() === true;
     },
-    // A publicly listed event carries public media only.
-    isPublic() {
-      return Boolean(this.form.isPublic);
+    // An event that wants publication (either listing switch) carries
+    // public media only - the backend's reference guard refuses the save
+    // otherwise.
+    wantsPublication() {
+      return wantsPublication(this.form);
     },
   },
   methods: {

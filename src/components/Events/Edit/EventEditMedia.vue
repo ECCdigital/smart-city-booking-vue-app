@@ -31,7 +31,7 @@ export default {
       ref="attachments"
       :value="form.attachments || []"
       plain
-      :public-only="isPublic"
+      :public-only="wantsPublication"
       :public-only-reason="$t('event.edit.basics.publicOnly')"
       @input="update(null, 'attachments', $event)"
     />

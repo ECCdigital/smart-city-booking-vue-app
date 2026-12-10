@@ -111,7 +111,8 @@ export default {
         sortPriorityOption(this.$t("bookable.list.sort-priority")),
         { text: "Titel", value: "title" },
         { text: "Erstellt", value: "timeCreated" },
-        { text: "Öffentlich", value: "isPublic" },
+        { text: "Auf Webseiten", value: "isPublic" },
+        { text: "Im Katalog", value: "isListedInCatalog" },
         { text: "Buchbar", value: "isBookable" },
       ],
     };

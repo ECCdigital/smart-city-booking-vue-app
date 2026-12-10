@@ -1,4 +1,5 @@
 <script>
+import OfferListingSwitches from "@/components/Publication/OfferListingSwitches.vue";
 import OfferReviewPanel from "@/components/Supervision/OfferReviewPanel.vue";
 import eventEditing from "@/mixins/eventEditing";
 import { publicationWishHintKey } from "@/utils/offerReview";
@@ -6,12 +7,13 @@ import { OFFER_TYPES } from "@/utils/supervision";
 
 /**
  * The band over the event editing page, as the bookable editor's
- * „Veröffentlichung“: who can find the event, the switch and what it does,
- * and the review status beside it.
+ * „Veröffentlichung“: who can find the event, the two listing switches
+ * „Auf Webseiten anzeigen“ and „Im Katalog anzeigen“ and what they do, and
+ * the review status beside it. Either switch is the Veröffentlichungswunsch.
  */
 export default {
   name: "EventEditPublication",
-  components: { OfferReviewPanel },
+  components: { OfferListingSwitches, OfferReviewPanel },
   mixins: [eventEditing],
   props: {
     // Whether the event may be listed: the tenant's limit of public events.
@@ -27,6 +29,19 @@ export default {
     wishHint() {
       return publicationWishHintKey(this.supervisionLevel);
     },
+    // At the limit an event that already wants publication may still change
+    // its switches; one that does not, may not start to.
+    locked() {
+      return !this.allowPublic && !this.wantsPublication;
+    },
+  },
+  methods: {
+    /** A listing switch changed: `{ isPublic }` or `{ isListedInCatalog }`. */
+    patchListing(change) {
+      Object.entries(change).forEach(([field, value]) =>
+        this.update(null, field, value)
+      );
+    },
   },
 };
 </script>
@@ -37,35 +52,24 @@ export default {
     <h3 v-if="!simple" class="event-publication__question">
       {{ $t("bookable.publication.question") }}
     </h3>
-    <v-switch
-      :input-value="isPublic"
-      :disabled="!allowPublic && !isPublic"
-      hide-details
-      color="primary"
-      class="mt-0 pt-0"
-      data-test="event-public"
-      @change="update(null, 'isPublic', $event === true)"
-    >
-      <template #label>
-        <div>
-          <div class="font-weight-medium">
-            {{ $t("bookable.publication.public.label") }}
-          </div>
-          <div class="text-caption text--secondary">
-            {{ $t("bookable.publication.public.hint") }}
-          </div>
-        </div>
-      </template>
-    </v-switch>
+    <div class="event-publication__switches" data-test="event-listing">
+      <OfferListingSwitches
+        :is-public="form.isPublic === true"
+        :is-listed-in-catalog="form.isListedInCatalog === true"
+        :tenant-id="form.tenantId || tenantId || null"
+        :disabled="locked"
+        @patch="patchListing"
+      />
+    </div>
     <p class="event-publication__effect">
       <v-icon small>mdi-information-outline</v-icon>
       <span>
         {{
-          isPublic
+          wantsPublication
             ? $t("event.edit.publication.effect.public")
             : $t("event.edit.publication.effect.hidden")
         }}
-        <template v-if="!allowPublic && !isPublic">
+        <template v-if="locked">
           {{ $t("event.edit.publication.limit") }}
         </template>
         <template v-if="wishHint">{{ $t(wishHint) }}</template>
@@ -76,7 +80,7 @@ export default {
       :offer-type="offerType"
       :offer-id="form.id"
       :review="review"
-      :is-public="isPublic"
+      :is-public="wantsPublication"
       :supervision-level="supervisionLevel"
       :show-effect="false"
       @update:review="$emit('update:review', $event)"
@@ -88,6 +92,13 @@ export default {
 .event-publication {
   display: grid;
   gap: var(--scb-space-3);
+}
+
+/* The two listing switches side by side where there is room. */
+.event-publication__switches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--scb-space-6);
 }
 
 .event-publication__question {

@@ -82,7 +82,7 @@ export default {
         <MediaReferenceList
           :value="images"
           :intro="$t('event.edit.basics.imagesHint')"
-          :public-only="isPublic"
+          :public-only="wantsPublication"
           :public-only-reason="$t('event.edit.basics.publicOnly')"
           @input="setImages"
         />

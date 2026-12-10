@@ -5,7 +5,7 @@
       'fill-height',
       'd-flex',
       'flex-column',
-      { 'event-card--unavailable': !item.isPublic },
+      { 'event-card--unavailable': !wantsPublication(item) },
     ]"
     hover
     @click="navigateToEdit()"
@@ -95,32 +95,16 @@
         class="event-image"
         :height="200"
       >
-        <div v-if="!item.isPublic" class="status-badges pa-3">
-          <v-tooltip bottom>
-            <template v-slot:activator="{ on }">
-              <v-chip small color="warning" class="elevation-2" v-on="on">
-                <v-icon small left>mdi-eye-off</v-icon>
-                Nicht gelistet
-              </v-chip>
-            </template>
-            <span>Nicht öffentlich sichtbar</span>
-          </v-tooltip>
+        <div v-if="listingBadge" class="status-badges pa-3">
+          <OfferListingChip :offer="item" :catalog-locked="catalogLocked" />
         </div>
       </MediaReferenceImage>
 
       <div v-else class="placeholder-container">
         <PlaceholderPattern variant="poly" :theme="isDark ? 'dark' : 'light'" />
 
-        <div v-if="!item.isPublic" class="status-badges pa-3">
-          <v-tooltip bottom>
-            <template v-slot:activator="{ on }">
-              <v-chip small color="warning" class="elevation-2" v-on="on">
-                <v-icon small left>mdi-eye-off</v-icon>
-                Nicht gelistet
-              </v-chip>
-            </template>
-            <span>Nicht öffentlich sichtbar</span>
-          </v-tooltip>
+        <div v-if="listingBadge" class="status-badges pa-3">
+          <OfferListingChip :offer="item" :catalog-locked="catalogLocked" />
         </div>
       </div>
     </div>
@@ -279,9 +263,17 @@ import PlaceholderPattern from "@/components/commons/PlaceholderPattern.vue";
 import MediaReferenceImage from "@/components/Media/MediaReferenceImage.vue";
 import { mapGetters } from "vuex";
 import ReviewStatusChip from "@/components/Supervision/ReviewStatusChip.vue";
+import OfferListingChip from "@/components/Publication/OfferListingChip.vue";
+import { listingBadgeKey, wantsPublication } from "@/utils/bookablePublication";
+import CatalogAbsenceService from "@/services/CatalogAbsenceService";
 
 export default {
-  components: { MediaReferenceImage, PlaceholderPattern, ReviewStatusChip },
+  components: {
+    MediaReferenceImage,
+    OfferListingChip,
+    PlaceholderPattern,
+    ReviewStatusChip,
+  },
   props: {
     fromRoute: String,
     item: {
@@ -292,12 +284,17 @@ export default {
   data() {
     return {
       isDuplicateAllowed: true,
+      // The tenant has no catalog: the card does not miss it.
+      catalogLocked: false,
       seatsBooked: null,
       feedCopied: false,
       feedCopiedTimeout: null,
     };
   },
   computed: {
+    listingBadge() {
+      return listingBadgeKey(this.item, { catalogLocked: this.catalogLocked });
+    },
     ...mapGetters({
       supervisionLevel: "tenants/currentSupervisionLevel",
     }),
@@ -327,6 +324,11 @@ export default {
     },
   },
   methods: {
+    async loadCatalogLocked() {
+      const reason = await CatalogAbsenceService.reasonOf(this.item.tenantId);
+      this.catalogLocked = reason !== null;
+    },
+    wantsPublication,
     emitDeleteAction() {
       this.$emit("delete");
     },
@@ -400,7 +402,7 @@ export default {
     },
     async setAllowDuplicate() {
       const eventCountCheck = await ApiEventService.publicEventCountCheck();
-      this.isDuplicateAllowed = eventCountCheck || !this.item.isPublic;
+      this.isDuplicateAllowed = eventCountCheck || !wantsPublication(this.item);
     },
     async fetchBookedSeats() {
       const result = await ApiEventService.getBookedSeatsCount(this.item.id);
@@ -412,6 +414,7 @@ export default {
     },
   },
   async mounted() {
+    this.loadCatalogLocked();
     await this.fetchBookedSeats();
     await this.setAllowDuplicate();
   },

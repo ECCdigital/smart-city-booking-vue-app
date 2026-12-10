@@ -1,5 +1,6 @@
 import Vue from "vue";
 import { locationRefusal } from "@/utils/locationLogic";
+import { wantsPublication } from "@/utils/bookablePublication";
 import { registrationModeOf } from "@/utils/eventEditing";
 
 const namespaced = true;
@@ -66,6 +67,7 @@ const defaultState = {
   images: [],
   format: 0,
   isPublic: false,
+  isListedInCatalog: false,
 };
 const state = () => ({
   form: JSON.parse(JSON.stringify(defaultState)),
@@ -221,6 +223,12 @@ const getters = {
   /** Why the location may not be saved (`location.reason.*`), or `null`. */
   locationRefusal: (state) =>
     locationRefusal(state.form.location, state.storedLocation),
+  /**
+   * The Veröffentlichungswunsch: listed on websites or in the catalog. Such an
+   * event carries public media only - the backend's reference guard refuses
+   * the save otherwise (§4.3).
+   */
+  wantsPublication: (state) => wantsPublication(state.form),
   speakers: (state) => state.form.eventOrganizer.speakers,
   priceCategories: (state) => state.form.attendees.priceCategories,
   schedules: (state) => state.form.schedules,
