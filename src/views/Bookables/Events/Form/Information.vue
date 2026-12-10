@@ -173,6 +173,7 @@ import {
 } from "vee-validate";
 import Pager from "@/components/Events/Form/Pager";
 import ApiEventService from "@/services/api/ApiEventService";
+import { loadEventFlags } from "@/utils/eventFlags";
 import Tiptap from "@/components/Tiptap";
 import MediaReferenceField from "@/components/Media/MediaReferenceField.vue";
 
@@ -220,14 +221,8 @@ export default {
     removeTags(item) {
       this.eventTags.splice(this.eventTags.indexOf(item), 1);
     },
-    fetchFlags() {
-      ApiEventService.getFlags()
-        .then((response) => {
-          this.api.flags = (response?.data || []).filter(Boolean);
-        })
-        .catch((error) => {
-          console.error(error);
-        });
+    async fetchFlags() {
+      this.api.flags = await loadEventFlags();
     },
     fetchTags() {
       ApiEventService.getTags()

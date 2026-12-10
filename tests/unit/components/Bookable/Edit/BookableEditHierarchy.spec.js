@@ -109,4 +109,11 @@ describe("BookableEditHierarchy (Hierarchie)", () => {
       "Keine Auswahl möglich – Sie haben keinen Zugriff auf Buchungsobjekte."
     );
   });
+
+  it("still hides a child whose bookable is gone", async () => {
+    const { wrapper } = await mountArea(["gone", "b2"]);
+
+    expect(wrapper.text()).toContain("Hallenteil A");
+    expect(wrapper.text()).not.toContain("Buchungsobjekt nicht vorhanden");
+  });
 });

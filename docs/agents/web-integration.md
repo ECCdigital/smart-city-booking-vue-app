@@ -32,15 +32,15 @@ bm.init(); // load libraries, fetch data, bind placeholders
 
 The manager fills DOM elements by CSS class / `id` and `data-*` attributes:
 
-| Element                     | Attributes                   | Renders                |
-| --------------------------- | ---------------------------- | ---------------------- |
-| `.bm-bookable-list`         | `data-type`, `data-ids`      | List of bookables      |
-| `.bm-bookable-item`         | `data-id` or `data-id-param` | Single bookable detail |
-| `.bm-event-list`            | `data-ids`                   | List of events         |
-| `.bm-event-item`            | `data-id` or `data-id-param` | Single event detail    |
-| `.bm-calendar`              | `data-view`                  | Event calendar         |
-| `.bm-occupancy-calendar`    | `data-id`, `data-view`       | Occupancy calendar     |
-| `.bm-availability-calendar` | `data-id`, `data-view`       | Availability calendar  |
+| Element                     | Attributes                           | Renders                |
+| --------------------------- | ------------------------------------ | ---------------------- |
+| `.bm-bookable-list`         | `data-type`, `data-ids`, `data-sort` | List of bookables      |
+| `.bm-bookable-item`         | `data-id` or `data-id-param`         | Single bookable detail |
+| `.bm-event-list`            | `data-ids`                           | List of events         |
+| `.bm-event-item`            | `data-id` or `data-id-param`         | Single event detail    |
+| `.bm-calendar`              | `data-view`                          | Event calendar         |
+| `.bm-occupancy-calendar`    | `data-id`, `data-view`               | Occupancy calendar     |
+| `.bm-availability-calendar` | `data-id`, `data-view`               | Availability calendar  |
 
 ### Customization
 

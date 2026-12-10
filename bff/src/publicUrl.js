@@ -122,28 +122,17 @@ function getSsoCallbackUri(origin) {
   return `${getBffPublicBase(origin)}/auth/sso/callback`;
 }
 
-/** BFF SSO sign-in; „Benutzer wechseln“ returns here with a query. */
-function getSsoLoginUri(origin) {
-  return `${getBffPublicBase(origin)}/auth/sso/login`;
-}
-
 /** Rücksprungadresse after sign-out: the Admin UI sign-in page, no query. */
 function getPostLogoutRedirectUri(origin) {
   return `${origin}${spaPath("/login")}`;
 }
 
-/**
- * The Rücksprungadressen the BFF hands to Keycloak under one Adresse. The
- * switch-user one carries a query, so Keycloak lists it with a trailing `*`.
- */
+/** The Rücksprungadressen the BFF hands to Keycloak under one Adresse. */
 function getRedirectUris(origin) {
   return {
     origin,
     redirectUris: [getSsoCallbackUri(origin)],
-    postLogoutRedirectUris: [
-      getPostLogoutRedirectUri(origin),
-      `${getSsoLoginUri(origin)}*`,
-    ],
+    postLogoutRedirectUris: [getPostLogoutRedirectUri(origin)],
   };
 }
 
@@ -156,6 +145,19 @@ function spaPath(pathname = "/") {
   return `${base}${path}`;
 }
 
+/**
+ * An in-app path as the SPA's router names it, without the SPA base (e.g.
+ * `/admin/bookings?x=1` → `/bookings?x=1`); `null` for a path outside the
+ * base.
+ */
+function routerPath(path) {
+  const base = spaBasePath.replace(/\/$/, "");
+  if (!base) return path;
+  const rest = path.slice(base.length);
+  if (!path.startsWith(base) || (rest && !/^[/?#]/.test(rest))) return null;
+  return rest.startsWith("/") ? rest : `/${rest}`;
+}
+
 module.exports = {
   deriveOrigin,
   isOwnOrigin,
@@ -164,8 +166,8 @@ module.exports = {
   requireRequestOrigin,
   getBffPublicBase,
   getSsoCallbackUri,
-  getSsoLoginUri,
   getPostLogoutRedirectUri,
   getRedirectUris,
   spaPath,
+  routerPath,
 };

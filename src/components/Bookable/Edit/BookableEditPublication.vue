@@ -44,6 +44,18 @@
       </v-icon>
       <span>{{ $t(effectKey) }}</span>
     </p>
+    <p
+      v-if="missingCheckoutBookable"
+      class="publication__effect publication__effect--warning"
+      data-test="publication-missing-checkout-bookable"
+    >
+      <v-icon small color="warning" class="publication__effect-icon">
+        mdi-alert
+      </v-icon>
+      <span>
+        {{ $t("bookable.publication.effect.missing-checkout-bookable") }}
+      </span>
+    </p>
 
     <p
       v-if="submits"
@@ -108,6 +120,11 @@ export default {
   props: {
     /** The tenant's Aufsichtsstufe; unknown reads as free. */
     level: { type: String, default: null },
+    /**
+     * A Pflicht-Zusatz is gone, so the checkout refuses the bookable whatever
+     * the switches say; named right below their effect.
+     */
+    missingCheckoutBookable: { type: Boolean, default: false },
   },
   data() {
     return { offerType: OFFER_TYPES.BOOKABLE };
@@ -172,8 +189,17 @@ export default {
   border-radius: var(--scb-radius-control);
 }
 
+/* As high as one line of the text, the glyph centred in it: the icon stands
+   level with the first line, also when the text wraps. */
 .publication__effect-icon {
-  margin-top: 2px;
+  flex: 0 0 auto;
+  height: calc(var(--scb-font-size-sm) * var(--scb-line-height-base));
+  align-items: center;
+}
+
+.publication__effect--warning {
+  margin-top: var(--scb-space-2);
+  background-color: var(--scb-warning-tint);
 }
 
 .publication__note {

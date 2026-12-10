@@ -11,6 +11,23 @@ export default {
     const t = tenant || store.getters["tenants/currentTenantId"];
     return ApiClient.get(`api/${t}/events/${id}`);
   },
+  /**
+   * The bookings of the event's tickets, all of them, for whoever may change
+   * the event (the backend's `event.bookings`, as the attendee list).
+   */
+  getEventBookings(id, tenant) {
+    const t = tenant || store.getters["tenants/currentTenantId"];
+    return ApiClient.get(`api/${t}/events/${id}/bookings`);
+  },
+  /**
+   * The tickets of the event, all of them, also those another member owns,
+   * for whoever may change the event (the backend's `event.tickets`): the
+   * public fields of each and its `ownerUserId`.
+   */
+  getTickets(id, tenant) {
+    const t = tenant || store.getters["tenants/currentTenantId"];
+    return ApiClient.get(`api/${t}/events/${id}/tickets`);
+  },
   getTags(tenant) {
     const t = tenant || store.getters["tenants/currentTenantId"];
     return ApiClient.get(`api/${t}/events/_meta/tags`);

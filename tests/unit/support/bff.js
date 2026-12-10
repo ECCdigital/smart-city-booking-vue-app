@@ -79,6 +79,29 @@ export const RESET_TOKEN = "hook-aus-der-mail";
  */
 export const BLACKLISTED_SSO_TOKEN = "blacklisted-sso-token";
 
+/**
+ * The Keycloak token of an account Biletado knows: the stub backend's
+ * `POST /auth/sso/signin` signs it in, every other token answers 404 (no
+ * account). The stub's Keycloak hands out the code of a callback as the
+ * access token, so a callback with this code signs in an account.
+ */
+export const SSO_ACCOUNT_TOKEN = "sso-token-of-an-account";
+
+/**
+ * The Keycloak token of a person whose e-mail belongs to an account, but the
+ * identity provider did not confirm it: the stub backend's
+ * `POST /auth/sso/signin` and `POST /auth/sso/signup` refuse it with 403
+ * `EMAIL_NOT_VERIFIED`, as the backend does (ECCdigital/tickets#1478).
+ */
+export const UNVERIFIED_SSO_TOKEN = "sso-token-email-not-verified";
+
+/** The backend's refusal of `UNVERIFIED_SSO_TOKEN`. */
+const EMAIL_NOT_VERIFIED = {
+  success: false,
+  message: "Email address not verified by the identity provider",
+  code: "EMAIL_NOT_VERIFIED",
+};
+
 /** Keycloak as the stub backend's public instance config names it. */
 export const KEYCLOAK = {
   realm: "biletado",
@@ -124,7 +147,7 @@ function close(server) {
   });
 }
 
-async function startBackendStub() {
+async function startBackendStub({ keycloak = {} } = {}) {
   const express = bffRequire("express");
   const app = express();
   let url = "";
@@ -172,6 +195,7 @@ async function startBackendStub() {
           active: true,
           serverUrl: `${url}/keycloak`,
           ...KEYCLOAK,
+          ...keycloak,
         },
       ],
     });
@@ -238,8 +262,34 @@ async function startBackendStub() {
         params: { mailAddress: "betrieb@example.test" },
       });
     }
+    if (req.body?.token === UNVERIFIED_SSO_TOKEN) {
+      return res.status(403).json(EMAIL_NOT_VERIFIED);
+    }
     return res.status(201).json({ message: "Registered" });
   });
+
+  // The SSO sign-in: an account only for `SSO_ACCOUNT_TOKEN`, a refusal of
+  // `UNVERIFIED_SSO_TOKEN`, 404 otherwise.
+  app.post("/auth/sso/signin", express.json(), (req, res) => {
+    if (req.body?.token === UNVERIFIED_SSO_TOKEN) {
+      return res.status(403).json(EMAIL_NOT_VERIFIED);
+    }
+    if (req.body?.token !== SSO_ACCOUNT_TOKEN) {
+      return res.status(404).json({ message: "User not found" });
+    }
+    return res.json({ user: { id: "owner@example.de" }, permissions: {} });
+  });
+
+  // Keycloak's token endpoint: the code of the callback is the access token.
+  app.post(
+    `/keycloak/realms/${KEYCLOAK.realm}/protocol/openid-connect/token`,
+    express.urlencoded({ extended: false }),
+    (req, res) =>
+      res.json({
+        access_token: req.body.code,
+        refresh_token: `refresh-${req.body.code}`,
+      })
+  );
 
   app.post(
     `/keycloak/realms/${KEYCLOAK.realm}/protocol/openid-connect/logout`,
@@ -286,9 +336,12 @@ function loadBff(destination) {
  * `lines()` are the BFF's log lines so far, `backendRequests` what the stub
  * API saw of each request (`method`, `path`, `requestId`, and `closed` once
  * its connection is gone).
+ *
+ * `keycloak` adds to or overrides the fields of the Keycloak application in
+ * the stub's public instance, e.g. `{ kcIdpHint: "staff" }`.
  */
-export async function startBff(env = {}) {
-  const backend = await startBackendStub();
+export async function startBff(env = {}, { keycloak } = {}) {
+  const backend = await startBackendStub({ keycloak });
   const merged = { ...NEUTRAL_ENV, API_BASE_URL: backend.url, ...env };
   for (const [key, value] of Object.entries(merged)) {
     vi.stubEnv(key, value);
@@ -308,4 +361,52 @@ export async function startBff(env = {}) {
       checkLines(capture.lines);
     },
   };
+}
+
+/** Headers the edge proxy adds for a browser at `origin`. */
+export function behindEdge(origin = "http://localhost:8080") {
+  const { protocol, host } = new URL(origin);
+  return {
+    "X-Forwarded-Proto": protocol.replace(":", ""),
+    "X-Forwarded-Host": host,
+  };
+}
+
+/**
+ * A login through `bff` up to Keycloak's answer, behind the edge of
+ * `http://localhost:8080`: `start` (`login` by hand or `silent-check`) for
+ * `target` hands out the state, Keycloak leads back to the callback with
+ * `code`. Answers the callback's response, not followed.
+ */
+export async function ssoCallback(bff, { start = "login", target, code }) {
+  const login = await fetch(
+    `${bff.url}/auth/sso/${start}?redirect=${encodeURIComponent(target)}`,
+    { headers: behindEdge(), redirect: "manual" }
+  );
+  const state = new URL(login.headers.get("location")).searchParams.get(
+    "state"
+  );
+  return fetch(
+    `${bff.url}/auth/sso/callback?code=${encodeURIComponent(
+      code
+    )}&state=${encodeURIComponent(state)}`,
+    { headers: behindEdge(), redirect: "manual" }
+  );
+}
+
+/**
+ * The cookies a response sets with a value, by name; a cookie it clears is
+ * left out.
+ */
+export function cookiesSet(response) {
+  return Object.fromEntries(
+    response.headers
+      .getSetCookie()
+      .map((line) => {
+        const [pair] = line.split(";");
+        const at = pair.indexOf("=");
+        return [pair.slice(0, at), decodeURIComponent(pair.slice(at + 1))];
+      })
+      .filter(([, value]) => value !== "")
+  );
 }

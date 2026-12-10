@@ -159,6 +159,7 @@ import {
   isRejectedOrCancelled,
 } from "@/utils/bookingStatus";
 import documentProduction from "@/mixins/documentProduction";
+import { groupInvoiceSpec, singleInvoiceSpec } from "@/utils/invoiceProduction";
 
 /**
  * The Dokumente block of a Buchungsseite with its producing actions beside
@@ -325,29 +326,16 @@ export default {
       this.createSingleInvoice(sendEmail);
     },
     async createSingleInvoice(sendEmail) {
-      await this.produce("invoice", {
-        call: () =>
-          ApiBookingService.generateInvoice(
-            this.booking.id,
-            sendEmail === true
-          ),
-        successKey: "invoice.create.success",
-        errorKey: "invoice.create.error",
-        errorMessage: getBookingErrorMessage,
-      });
+      await this.produce(
+        "invoice",
+        singleInvoiceSpec(this.booking.id, sendEmail)
+      );
     },
     async createGroupInvoice(sendEmail) {
-      await this.produce("invoice", {
-        call: () =>
-          ApiGroupBookingService.generateGroupInvoice(
-            undefined,
-            this.groupBooking.id,
-            sendEmail === true
-          ),
-        successKey: "group-booking.invoice.success",
-        errorKey: "group-booking.invoice.error",
-        errorMessage: getGroupBookingErrorMessage,
-      });
+      await this.produce(
+        "invoice",
+        groupInvoiceSpec(this.groupBooking.id, sendEmail)
+      );
     },
     closeAggregatedInvoice() {
       this.openAggregatedInvoice = false;

@@ -169,6 +169,11 @@ import {
   refundStateOf,
 } from "@/utils/cancellationRefund";
 import {
+  WITHDRAWAL_FILTER_OPEN,
+  WITHDRAWAL_REQUEST_ICON,
+  filterBookingsByWithdrawalRequest,
+} from "@/utils/withdrawalRequest";
+import {
   BOOKED_VIA,
   bookedViaLabel,
   bookedViaTitle,
@@ -243,6 +248,8 @@ export default {
       // The refund filter (glossary „Erstattungsstand“), like the status
       // filter: nothing selected means no filter.
       refundFilter: [],
+      // „Widerruf offen“, like the refund filter.
+      withdrawalFilter: [],
       // The filter of the remaining payment („Restzahlung“), the same way.
       paymentFilter: [],
       // The Buchungsweg filter, like the status filter.
@@ -403,6 +410,20 @@ export default {
           })),
         });
       }
+      // The open withdrawal requests: every reach
+      // reads the bookings' hooks, so this one is always offered.
+      sections.push({
+        key: "withdrawal",
+        label: this.$t("booking.withdrawalRequest.filter"),
+        selected: this.withdrawalFilter,
+        options: [
+          {
+            value: WITHDRAWAL_FILTER_OPEN,
+            label: this.$t("booking.withdrawalRequest.marker"),
+            icon: WITHDRAWAL_REQUEST_ICON,
+          },
+        ],
+      });
       return sections;
     },
     /** The selected series' members; one that is not loaded is `undefined`. */
@@ -505,6 +526,9 @@ export default {
       if (this.refundFilter.length > 0) {
         bookings = filterBookingsByRefundState(bookings, this.refundFilter);
       }
+      if (this.withdrawalFilter.length > 0) {
+        bookings = filterBookingsByWithdrawalRequest(bookings);
+      }
       if (this.paymentFilter.length > 0) {
         bookings = filterBookingsByPaymentState(bookings, this.paymentFilter);
       }
@@ -553,6 +577,7 @@ export default {
       if (key === "type") this.bookingTypeFilter = selection;
       if (key === "status") this.statusFilter = selection;
       if (key === "refund") this.refundFilter = selection;
+      if (key === "withdrawal") this.withdrawalFilter = selection;
       if (key === "payment") this.paymentFilter = selection;
       if (key === "bookedVia") this.bookedViaFilter = selection;
       if (key === "proof") this.proofFilter = selection;

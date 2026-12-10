@@ -153,9 +153,6 @@ export default {
     name() {
       return this.data;
     },
-    isSimpleEvent() {
-      return this.$route.name === "simple-event-creator";
-    },
   },
   watch: {
     form: {
@@ -256,8 +253,7 @@ export default {
     },
     async allowSetPublic() {
       const eventCountCheck = await ApiEventService.publicEventCountCheck();
-      this.allowPublic =
-        (eventCountCheck || this.wantsPublication) && !this.isSimpleEvent;
+      this.allowPublic = eventCountCheck || this.wantsPublication;
     },
   },
 

@@ -1,6 +1,9 @@
 import { normalizeBookingDiscounts } from "@/utils/bookingDiscounts";
 import { defaultAccessPointDetails } from "@/utilities/access-points";
 
+/** The Sortierpriorität of a new bookable, the middle of 0 to 100. */
+export const DEFAULT_SORT_PRIORITY = 50;
+
 export default class Bookable {
   constructor(overrides = {}) {
     this.id = "";
@@ -17,6 +20,8 @@ export default class Bookable {
     this.flags = [];
     this.tags = [];
     this.location = "";
+    // Higher stands further ahead in lists and embeds without a fixed order.
+    this.sortPriority = DEFAULT_SORT_PRIORITY;
 
     this.isBookable = false;
     this.amount = null;

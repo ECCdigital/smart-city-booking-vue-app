@@ -90,6 +90,21 @@
           </template>
         </BookingStatusPath>
 
+        <!-- A series' withdrawal request is accepted per member, rejected here. -->
+        <WithdrawalRequestBox
+          class="mb-4"
+          series
+          :request="withdrawalRequest"
+          :group-booking-id="groupBooking.id"
+          :can-decide="canTransition"
+          @decided="reload"
+        />
+        <BookingInvoiceNotice :group-booking="groupBooking" @reload="reload" />
+        <BookingPaymentLinkNotice
+          :group-booking="groupBooking"
+          @reload="reload"
+        />
+
         <v-card outlined class="group-booking-page__members section-card">
           <v-card-title class="section-header">
             <v-icon>mdi-calendar-multiple</v-icon>
@@ -136,6 +151,20 @@
                       class="ml-2"
                     >
                       {{ freeChip.label }}
+                    </v-chip>
+                    <!-- The dates the withdrawal request names. -->
+                    <v-chip
+                      v-if="withdrawalMarker(item)"
+                      x-small
+                      label
+                      :color="withdrawalMarker(item).color"
+                      :text-color="withdrawalMarker(item).textColor"
+                      class="ml-2 group-booking-page__member-withdrawal"
+                    >
+                      <v-icon left x-small>{{
+                        withdrawalMarker(item).icon
+                      }}</v-icon>
+                      {{ withdrawalMarker(item).label }}
                     </v-chip>
                     <v-chip
                       v-for="marker in settlementMarkers(item)"
@@ -469,11 +498,18 @@
 </template>
 
 <script>
+import WithdrawalRequestBox from "@/components/Booking/WithdrawalRequestBox.vue";
+import {
+  groupWithdrawalRequestOf,
+  withdrawalRequestMarker,
+} from "@/utils/withdrawalRequest";
 import AdminLayout from "@/layouts/Admin.vue";
 import BookingPageEmptyState from "@/components/Booking/BookingPageEmptyState.vue";
 import BookingPageToolbar from "@/components/Booking/BookingPageToolbar.vue";
 import BookingStatusPath from "@/components/Booking/BookingStatusPath.vue";
 import GroupBookingDocumentActions from "@/components/Booking/GroupBookingDocumentActions.vue";
+import BookingInvoiceNotice from "@/components/Booking/BookingInvoiceNotice.vue";
+import BookingPaymentLinkNotice from "@/components/Booking/BookingPaymentLinkNotice.vue";
 import BookingProofs from "@/components/Booking/BookingProofs.vue";
 import BookingProofReviewDialog from "@/components/Booking/BookingProofReviewDialog.vue";
 import BookingProofViewer from "@/components/Booking/BookingProofViewer.vue";
@@ -538,6 +574,9 @@ export default {
     BookingStatusPath,
     BookingTransitions,
     GroupBookingDocumentActions,
+    WithdrawalRequestBox,
+    BookingInvoiceNotice,
+    BookingPaymentLinkNotice,
     BookingProofs,
     BookingProofReviewDialog,
     BookingProofViewer,
@@ -561,6 +600,10 @@ export default {
     },
     pageTitle() {
       return this.$t("group-booking.page.title", { id: this.groupBookingId });
+    },
+    /** The series' open withdrawal request, read off its members. */
+    withdrawalRequest() {
+      return groupWithdrawalRequestOf(this.members);
     },
     /** The members from the populated `bookings`. */
     members() {
@@ -703,6 +746,7 @@ export default {
     actionLabel,
     displayStatus,
     isFree,
+    withdrawalMarker: withdrawalRequestMarker,
     statusColor,
     statusIcon,
     statusLabel,

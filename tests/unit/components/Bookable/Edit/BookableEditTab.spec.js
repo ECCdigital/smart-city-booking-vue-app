@@ -37,6 +37,7 @@ const AREAS = [
   "BookableEditRequiredFields",
   "BookableEditBookingNotes",
   "BookableEditUploadFields",
+  "BookableEditSortPriority",
 ];
 const stubs = Object.fromEntries(AREAS.map((name) => [name, area(name)]));
 
@@ -136,6 +137,7 @@ describe("BookableEditTab - a tab of the editing page made of cards", () => {
       "Eigene Felder",
       "Pflichtfelder",
       "Buchungshinweise",
+      "Sortierpriorität",
     ]);
   });
 
@@ -229,6 +231,16 @@ describe("BookableEditTab - without expert mode", () => {
       "Serienbuchung",
     ]);
     expect(shown("additional")).toEqual(["Buchungshinweise"]);
+  });
+
+  it("shows the Sortierpriorität in Sonstiges only while it is not 50", () => {
+    expect(shown("additional", { sortPriority: 50 })).toEqual([
+      "Buchungshinweise",
+    ]);
+    expect(shown("additional", { sortPriority: 70 })).toEqual([
+      "Buchungshinweise",
+      "Sortierpriorität",
+    ]);
   });
 
   it("shows an expert area in use on its own", () => {
