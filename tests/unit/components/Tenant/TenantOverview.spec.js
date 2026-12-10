@@ -299,3 +299,52 @@ describe("TenantOverview, after saving a typed SMTP password", () => {
     expect(next.noreplyPassword).toBe(STORED_SECRET);
   });
 });
+
+describe("TenantOverview, a secret entered again after a refused save", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    ApiTenantService.getTenant.mockResolvedValue({ data: storedTenant() });
+    ApiTenantService.getDefaultMailTempaltes.mockResolvedValue({});
+    ApiTenantService.submitTenant
+      .mockRejectedValueOnce(
+        lifecycleError(400, "secret_required", {
+          missing: [
+            { field: "noreplyPassword", reason: "noreply_host_changed" },
+          ],
+        })
+      )
+      .mockResolvedValue({ data: {} });
+  });
+
+  /**
+   * The field was marked while it held the marker. Once saved, it holds the
+   * marker again: the mark must not come back with it.
+   */
+  it("holds the marker, without the mark and without unsaved changes", async () => {
+    const wrapper = await mountPage("email");
+    await openPanel(wrapper, "SMTP");
+    await field(wrapper, "SMTP-Server")
+      .find("input")
+      .setValue("smtp.neu.example");
+    await settle();
+    await save(wrapper);
+    expect(field(wrapper, "Passwort").classes()).toContain("error--text");
+
+    await field(wrapper, "Passwort").find("input").setValue("neu-geheim");
+    await settle();
+    await save(wrapper);
+    await settle();
+
+    expect(ApiTenantService.submitTenant).toHaveBeenCalledTimes(2);
+    expect(ApiTenantService.submitTenant.mock.calls[1][0]).toMatchObject({
+      noreplyHost: "smtp.neu.example",
+      noreplyPassword: "neu-geheim",
+    });
+    expect(wrapper.vm.tenant.noreplyPassword).toBe(STORED_SECRET);
+    const password = field(wrapper, "Passwort");
+    expect(password.classes()).not.toContain("error--text");
+    expect(password.text()).not.toContain("Geben Sie das Passwort");
+    expect(wrapper.vm.hasUnsavedChanges).toBe(false);
+    expect(unsavedChip(wrapper)).toBe(false);
+  });
+});
