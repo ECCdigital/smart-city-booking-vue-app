@@ -325,6 +325,61 @@ describe("TenantOverview, after saving a typed SMTP password", () => {
   });
 });
 
+describe("TenantOverview, a typed SMTP password saved from another tab", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    ApiTenantService.getTenant.mockResolvedValue({
+      data: { ...storedTenant(), pdfBookingLayout: "detailed" },
+    });
+    ApiTenantService.getDefaultMailTempaltes.mockResolvedValue({});
+    ApiTenantService.submitTenant.mockResolvedValue({ data: {} });
+  });
+
+  /** Picks the layout of the receipts titled `title` on „Zahlungen“. */
+  async function chooseLayout(wrapper, title) {
+    await wrapper
+      .findAll(".pdf-layout-picker__card")
+      .filter((card) => card.find(".subtitle-2").text() === title)
+      .at(0)
+      .trigger("click");
+    await settle();
+  }
+
+  /**
+   * The tab „E-Mail“ stays alive but hidden while „Zahlungen“ is open. Its
+   * password field hands on the marker after the save: that must not bring
+   * back what the tab last saw of the rest of the tenant.
+   */
+  it("keeps the layout changed on „Zahlungen“ after the save", async () => {
+    const wrapper = await mountPage("email");
+    await openPanel(wrapper, "SMTP");
+    await field(wrapper, "Passwort").find("input").setValue("neu");
+    await settle();
+    await openTab(wrapper, "Zahlungen");
+    await chooseLayout(wrapper, "Kompakt");
+    await save(wrapper);
+    await settle();
+
+    expect(ApiTenantService.submitTenant.mock.calls[0][0]).toMatchObject({
+      noreplyPassword: "neu",
+      pdfBookingLayout: "compact",
+    });
+    expect(unsavedChip(wrapper)).toBe(false);
+
+    await openTab(wrapper, "Allgemein");
+    await field(wrapper, "Name").find("input").setValue("Neuer Name");
+    await settle();
+    await save(wrapper);
+
+    expect(ApiTenantService.submitTenant).toHaveBeenCalledTimes(2);
+    expect(ApiTenantService.submitTenant.mock.calls[1][0]).toMatchObject({
+      name: "Neuer Name",
+      noreplyPassword: STORED_SECRET,
+      pdfBookingLayout: "compact",
+    });
+  });
+});
+
 describe("TenantOverview, a secret entered again after a refused save", () => {
   beforeEach(() => {
     vi.clearAllMocks();
