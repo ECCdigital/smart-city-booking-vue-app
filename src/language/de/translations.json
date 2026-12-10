@@ -2051,7 +2051,7 @@
     },
     "description": {
       "label": "Kurzbeschreibung (optional)",
-      "hint": "Beschreiben Sie den Mandanten für Buchende. Die Beschreibung bespielsweise erscheint im Katalog oder auf eingebundenen Webseiten.",
+      "hint": "Beschreiben Sie den Mandanten für Buchende. Die Beschreibung erscheint beispielsweise im Katalog oder auf eingebundenen Webseiten.",
       "too-long": "Höchstens {max} Zeichen."
     },
     "home": {
