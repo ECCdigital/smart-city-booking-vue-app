@@ -1,0 +1,242 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import Vuex from "vuex";
+import { mountComponent } from "@tests/unit/support/mount";
+import { flushPromises, lifecycleError } from "@tests/unit/support/api";
+import TenantOverview from "@/components/Tenant/TenantOverview.vue";
+import ApiTenantService from "@/services/api/ApiTenantService";
+
+vi.mock("@/services/api/ApiTenantService", () => ({
+  default: {
+    getTenant: vi.fn(),
+    submitTenant: vi.fn(),
+    getDefaultMailTempaltes: vi.fn(),
+  },
+}));
+vi.mock("@/services/api/ApiWorkflowService", () => ({
+  default: { getWorkflow: vi.fn().mockResolvedValue({}) },
+}));
+vi.mock("@/services/api/ApiChallengeService", () => ({
+  default: { getChallenges: vi.fn().mockResolvedValue({ data: [] }) },
+}));
+vi.mock("@/services/api/ApiRolesService", () => ({
+  default: { getTenantRoles: vi.fn().mockResolvedValue({ data: [] }) },
+}));
+vi.mock("@/services/api/ApiInstanceService", () => ({
+  default: { getBookableCustomFields: vi.fn().mockResolvedValue([]) },
+}));
+vi.mock("@/services/api/ApiPaymentService", () => ({ default: {} }));
+vi.mock("@/services/permissions/TenantPermissionService", () => ({
+  default: {
+    isInstanceOwner: () => false,
+    isTenantOwner: () => true,
+    allowUpdate: () => true,
+    allowReadiness: () => false,
+    allowSupervisionHistory: () => false,
+  },
+}));
+
+const STORED_SECRET = "__stored_secret__";
+
+/** The tenant as the backend answers it: its secrets as the marker. */
+function storedTenant() {
+  return {
+    id: "t1",
+    name: "Musterstadt",
+    noreplyMail: "buchung@musterstadt.example",
+    noreplyHost: "smtp.alt.example",
+    noreplyUser: "buchung",
+    noreplyPassword: STORED_SECRET,
+    applications: [],
+  };
+}
+
+const toasts = vi.fn();
+
+function store() {
+  return new Vuex.Store({
+    modules: {
+      tenants: {
+        namespaced: true,
+        getters: { currentTenantId: () => "t1" },
+      },
+      toasts: {
+        namespaced: true,
+        actions: { add: (_, toast) => toasts(toast) },
+      },
+    },
+  });
+}
+
+/** Lets the debounced hand-over of a tab (200 ms) reach the page. */
+async function settle() {
+  await new Promise((resolve) => setTimeout(resolve, 250));
+  await flushPromises();
+}
+
+async function mountPage(tab) {
+  const wrapper = mountComponent(TenantOverview, {
+    store: store(),
+    mocks: {
+      $route: { query: { tab } },
+      $router: { beforeEach: () => () => {}, replace: vi.fn() },
+    },
+    // The mail texts and the layout load on their own; they are not under
+    // test here.
+    stubs: { SnippetList: true, MailTemplateStatus: true },
+  });
+  await settle();
+  return wrapper;
+}
+
+/** The text field labelled `label`, as the admin finds it. */
+function field(wrapper, label) {
+  return wrapper
+    .findAll(".v-input")
+    .filter((input) => {
+      const caption = input.find("label");
+      return caption.exists() && caption.text() === label;
+    })
+    .at(0);
+}
+
+/** Opens the panel titled `title`, as by a click on its header. */
+async function openPanel(wrapper, title) {
+  await wrapper
+    .findAllComponents({ name: "AppPanel" })
+    .filter((panel) => panel.props("title") === title)
+    .at(0)
+    .find(".v-expansion-panel-header")
+    .trigger("click");
+  await flushPromises();
+}
+
+/**
+ * Clicks the button reading `label`, on the page or in a dialog: both are
+ * attached to the document.
+ */
+async function clickButton(label) {
+  [...document.body.querySelectorAll("button")]
+    .find((button) => button.textContent.trim() === label)
+    .click();
+  await flushPromises();
+}
+
+async function save(wrapper) {
+  await wrapper.find(".save-bar-btn--primary").trigger("click");
+  await flushPromises();
+}
+
+describe("TenantOverview, a save refused for a stored secret", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    ApiTenantService.getTenant.mockResolvedValue({ data: storedTenant() });
+    ApiTenantService.getDefaultMailTempaltes.mockResolvedValue({});
+    ApiTenantService.submitTenant.mockRejectedValue(
+      lifecycleError(400, "secret_required", {
+        missing: [{ field: "noreplyPassword", reason: "noreply_host_changed" }],
+      })
+    );
+  });
+
+  async function saveNewSmtpServer() {
+    const wrapper = await mountPage("email");
+    await openPanel(wrapper, "SMTP");
+    await field(wrapper, "SMTP-Server")
+      .find("input")
+      .setValue("smtp.neu.example");
+    await settle();
+    await save(wrapper);
+    return wrapper;
+  }
+
+  it("says which secret to enter again and why", async () => {
+    await saveNewSmtpServer();
+
+    expect(toasts).toHaveBeenCalledWith({
+      message: "Der SMTP-Server ist neu. Geben Sie das Passwort erneut ein.",
+      type: "error",
+    });
+  });
+
+  it("marks the field of that secret", async () => {
+    const wrapper = await saveNewSmtpServer();
+
+    const password = field(wrapper, "Passwort");
+    expect(password.classes()).toContain("error--text");
+    expect(password.text()).toContain(
+      "Der SMTP-Server ist neu. Geben Sie das Passwort erneut ein."
+    );
+  });
+
+  it("drops the mark once a new secret is typed into the field", async () => {
+    const wrapper = await saveNewSmtpServer();
+
+    await field(wrapper, "Passwort").find("input").setValue("neu-geheim");
+    await settle();
+
+    const password = field(wrapper, "Passwort");
+    expect(password.classes()).not.toContain("error--text");
+    expect(password.text()).not.toContain("Geben Sie das Passwort");
+  });
+
+  it("drops the mark once the changes are discarded", async () => {
+    const wrapper = await saveNewSmtpServer();
+
+    await clickButton("Änderungen zurücksetzen");
+    await clickButton("Änderungen verwerfen");
+    await settle();
+    await openPanel(wrapper, "SMTP");
+
+    const password = field(wrapper, "Passwort");
+    expect(password.classes()).not.toContain("error--text");
+    expect(password.text()).not.toContain("Geben Sie das Passwort");
+  });
+});
+
+describe("TenantOverview, a save refused for an application's secret", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    ApiTenantService.getTenant.mockResolvedValue({
+      data: {
+        ...storedTenant(),
+        applications: [
+          {
+            type: "payment",
+            id: "ePayBL",
+            title: "ePayBL",
+            baseUrl: "https://epaybl.example/api",
+            merchantId: "4711",
+            certPassphrase: STORED_SECRET,
+            active: true,
+          },
+        ],
+      },
+    });
+    ApiTenantService.submitTenant.mockRejectedValue(
+      lifecycleError(400, "secret_required", {
+        missing: [
+          {
+            type: "payment",
+            id: "ePayBL",
+            field: "certPassphrase",
+            reason: "merchant_id_changed",
+          },
+        ],
+      })
+    );
+  });
+
+  it("marks the field of that secret on the provider's panel", async () => {
+    const wrapper = await mountPage("payments");
+    await openPanel(wrapper, "ePayBL");
+    await field(wrapper, "Mandantennummer").find("input").setValue("4712");
+    await settle();
+    await save(wrapper);
+
+    const passphrase = field(wrapper, "Zertifikat-Passwort");
+    expect(passphrase.classes()).toContain("error--text");
+    expect(passphrase.text()).toContain(
+      "ePayBL: Die Mandantennummer ist neu. Geben Sie das Zertifikat-Passwort erneut ein."
+    );
+  });
+});
