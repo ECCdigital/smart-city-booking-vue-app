@@ -140,6 +140,7 @@ import ApiTenantService from "@/services/api/ApiTenantService";
 import {
   getApiErrorMessage,
   getMissingSecrets,
+  isMissingSecretOf,
 } from "@/services/api/apiErrorMessage";
 import ApiWorkflowService from "@/services/api/ApiWorkflowService";
 import { mapActions, mapGetters } from "vuex";
@@ -674,14 +675,13 @@ export default {
         this.inProgress = false;
       }
     },
-    /** The value of a secret's field: the tenant's own, or its app's. */
-    secretValue({ type, id, field }) {
-      const owner = type
-        ? Object.values(this.apps).find(
-            (app) => app?.type === type && app?.id === id
+    secretValue(secret) {
+      const owner = secret.type
+        ? Object.values(this.apps).find((app) =>
+            isMissingSecretOf(secret, secret.field, app)
           )
         : this.tenant;
-      return owner?.[field];
+      return owner?.[secret.field];
     },
     /**
      * The `error-messages` of a secret's field, provided to the tabs: the
@@ -689,11 +689,8 @@ export default {
      * application the secret belongs to, none for the tenant's own.
      */
     secretError(field, app = null) {
-      const secret = this.missingSecrets.find(
-        (s) =>
-          s.field === field &&
-          (s.type || null) === (app?.type || null) &&
-          (s.id || null) === (app?.id || null)
+      const secret = this.missingSecrets.find((s) =>
+        isMissingSecretOf(s, field, app)
       );
       return secret ? [secret.message] : [];
     },

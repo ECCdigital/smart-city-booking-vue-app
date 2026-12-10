@@ -12,6 +12,7 @@ import {
   getReinstatementConflicts,
   isForbiddenError,
   isLockBusyError,
+  isMissingSecretOf,
   isOutOfReach,
   shouldRefetch,
   unpackBlobErrorBody,
@@ -886,5 +887,33 @@ describe("getGroupReinstatementConflicts", () => {
     ).toBeNull();
     expect(getGroupReinstatementConflicts(serverError())).toBeNull();
     expect(getGroupReinstatementConflicts(undefined)).toBeNull();
+  });
+});
+
+describe("isMissingSecretOf", () => {
+  const ePayBL = { type: "payment", id: "ePayBL" };
+
+  it("matches the tenant's own secret without an app", () => {
+    const entry = { field: "noreplyPassword", reason: "noreply_host_changed" };
+    expect(isMissingSecretOf(entry, "noreplyPassword")).toBe(true);
+    expect(isMissingSecretOf(entry, "noreplyPassword", ePayBL)).toBe(false);
+  });
+
+  it("matches an app's secret by its type and id", () => {
+    const entry = {
+      type: "payment",
+      id: "ePayBL",
+      field: "certPassphrase",
+      reason: "merchant_id_changed",
+    };
+    expect(isMissingSecretOf(entry, "certPassphrase", ePayBL)).toBe(true);
+    expect(isMissingSecretOf(entry, "certPassphrase")).toBe(false);
+    expect(
+      isMissingSecretOf(entry, "certPassphrase", {
+        type: "payment",
+        id: "pmPayment",
+      })
+    ).toBe(false);
+    expect(isMissingSecretOf(entry, "clientP12", ePayBL)).toBe(false);
   });
 });

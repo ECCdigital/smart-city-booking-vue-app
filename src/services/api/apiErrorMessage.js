@@ -142,6 +142,18 @@ export function getMissingSecrets(error) {
   }));
 }
 
+/**
+ * Whether an entry of `getMissingSecrets` asks for the secret `field` of
+ * `app` (`{ type, id }`), or of the tenant itself without an app.
+ */
+export function isMissingSecretOf(entry, field, app = null) {
+  return (
+    entry.field === field &&
+    (entry.type || null) === (app?.type || null) &&
+    (entry.id || null) === (app?.id || null)
+  );
+}
+
 /** The table entry for `code` under `prefix`, or `null` when there is none. */
 function getCodedMessage(data, status, prefix) {
   const code = getErrorCode(data, status);
