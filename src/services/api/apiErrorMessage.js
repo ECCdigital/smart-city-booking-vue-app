@@ -327,7 +327,9 @@ export function getApiErrorMessage(error, fallback) {
   if (error?.response?.status === 400) {
     const data = error.response.data;
     if (getErrorCode(data, 400) === SECRET_REQUIRED_CODE) {
-      const messages = getMissingSecrets(error).map(({ message }) => message);
+      const messages = [
+        ...new Set(getMissingSecrets(error).map(({ message }) => message)),
+      ];
       return messages.length > 0
         ? messages.join(" ")
         : i18n.t(`${SECRET_REQUIRED_PREFIX}.fallback`);

@@ -168,6 +168,26 @@ describe("getApiErrorMessage", () => {
           "Ein gespeichertes Geheimnis passt nicht mehr zu den geänderten Angaben. Geben Sie es erneut ein."
         );
       });
+
+      it("says the same sentence once for secrets that share it", () => {
+        const error = secretRequired(
+          {
+            type: "lock",
+            id: "nuki",
+            field: "apiToken",
+            reason: "api_base_url_changed",
+          },
+          {
+            type: "lock",
+            id: "pareva",
+            field: "password",
+            reason: "server_url_changed",
+          }
+        );
+        expect(getApiErrorMessage(error, FALLBACK)).toBe(
+          "Ein gespeichertes Geheimnis passt nicht mehr zu den geänderten Angaben. Geben Sie es erneut ein."
+        );
+      });
     });
   });
 
