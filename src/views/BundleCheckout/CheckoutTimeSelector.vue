@@ -635,6 +635,13 @@ export default {
     },
 
     timeBeginModel: function () {
+      // A fixed time period brings its own end; the minimum duration of a
+      // free choice must not move it.
+      if (this.selectionType === "time-period") {
+        this.notifyBookingTimeSelected();
+        return;
+      }
+
       if (
         this.leadItem.bookable.minBookingDuration > 0 ||
         new Date("1970-01-01T" + this.timeBeginModel).getTime() >
@@ -678,12 +685,14 @@ export default {
       }
       const dateBegin = new Date(this.selectedTimePeriod.timeBegin);
       const dateEnd = new Date(this.selectedTimePeriod.timeEnd);
-      this.dateBeginModel = dateBegin.toISOString().split("T")[0];
+      // Local date: toISOString() is UTC and moves a period starting
+      // before 01:00 (02:00 in summer) to the day before.
+      this.dateBeginModel = dateBegin.toLocaleDateString("sv-SE");
       this.timeBeginModel = dateBegin.toLocaleTimeString("de-DE", {
         hour: "2-digit",
         minute: "2-digit",
       });
-      this.dateEndModel = dateEnd.toISOString().split("T")[0];
+      this.dateEndModel = dateEnd.toLocaleDateString("sv-SE");
       this.timeEndModel = dateEnd.toLocaleTimeString("de-DE", {
         hour: "2-digit",
         minute: "2-digit",
