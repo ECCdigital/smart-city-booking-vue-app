@@ -262,3 +262,43 @@ describe("CheckoutTimeSelector - free choice with a minimum duration", () => {
     });
   });
 });
+
+/**
+ * A weekly long-range bookable offers its calendar weeks in German, whatever
+ * the browser's language (ECCdigital/tickets#1613).
+ */
+describe("CheckoutTimeSelector - calendar weeks", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    // Wednesday, 25.11.2026: the next week starts on Monday, 30.11.2026.
+    vi.setSystemTime(new Date(2026, 10, 25, 12, 0, 0));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("names the next week „30.11.2026 - 04.12.2026“", async () => {
+    const wrapper = mountComponent(CheckoutTimeSelector, {
+      propsData: {
+        leadItem: {
+          ...leadItem(),
+          bookable: {
+            ...leadItem().bookable,
+            isScheduleRelated: false,
+            isLongRange: true,
+            longRangeOptions: { type: "week" },
+          },
+        },
+      },
+      stubs: { CheckoutCalendar: true, TimezoneWarning: true },
+    });
+    await flushPromises();
+
+    const weeks = wrapper
+      .findAllComponents({ name: "v-select" })
+      .filter((w) => w.props("label") === "Kalenderwoche")
+      .at(0);
+    expect(weeks.props("items")[0].label).toBe("30.11.2026 - 04.12.2026");
+  });
+});

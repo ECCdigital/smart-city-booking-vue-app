@@ -585,7 +585,9 @@ export default {
         friday.setDate(friday.getDate() + 4);
         calendarWeeks.push({
           label:
-            monday.toLocaleDateString() + " - " + friday.toLocaleDateString(),
+            checkoutUtils.dateToLocaleString(monday, true, false) +
+            " - " +
+            checkoutUtils.dateToLocaleString(friday, true, false),
           startDate: monday.toISOString().split("T")[0],
           endDate: friday.toISOString().split("T")[0],
         });
