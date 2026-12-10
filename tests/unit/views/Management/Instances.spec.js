@@ -555,6 +555,46 @@ describe("Instances save the API token of a card authentication write only", () 
     expect(inDialog("[data-test='secret-remove']")).not.toBeNull();
   });
 
+  it("keeps a token changed while the save runs, unsaved, for the next save", async () => {
+    const catalogWritten = deferred();
+    ApiCatalogService.updateCatalog.mockReturnValueOnce(catalogWritten.promise);
+    const wrapper = await mountCards();
+    await typeToken(wrapper, "erst");
+    await save(wrapper);
+    await typeToken(wrapper, "später");
+    catalogWritten.resolve({});
+    await settle(wrapper);
+
+    expect(savedToken()).toBe("erst");
+    expect(unsavedChip(wrapper).attributes("style")).toContain(
+      "visibility: visible"
+    );
+
+    await save(wrapper);
+
+    expect(ApiInstanceService.updateInstance).toHaveBeenCalledTimes(2);
+    expect(savedToken()).toBe("später");
+  });
+
+  it("keeps a token emptied while the save runs empty, unsaved", async () => {
+    const catalogWritten = deferred();
+    ApiCatalogService.updateCatalog.mockReturnValueOnce(catalogWritten.promise);
+    const wrapper = await mountCards();
+    await typeToken(wrapper, "erst");
+    await save(wrapper);
+    await typeToken(wrapper, "");
+    catalogWritten.resolve({});
+    await settle(wrapper);
+
+    expect(unsavedChip(wrapper).attributes("style")).toContain(
+      "visibility: visible"
+    );
+
+    await save(wrapper);
+
+    expect(savedToken()).toBe("");
+  });
+
   it("sends the typed token again after a failed save", async () => {
     ApiInstanceService.updateInstance.mockRejectedValueOnce(new Error("down"));
     const wrapper = await mountCards();

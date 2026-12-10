@@ -462,17 +462,33 @@ export default {
         console.error("Could not reload the public instance", error);
       }
     },
-    /**
-     * The instance's applications with the marker for what is stored now in
-     * place of a card authentication's typed API token. Its field edits a
-     * copy in a dialog, so the marker does not reach the instance through it.
-     */
-    storedApps() {
-      return this.instance.applications.map((app) =>
-        app.type === "card-auth" && app.apiToken
-          ? { ...app, apiToken: STORED_SECRET }
-          : app
+    /** The API tokens of the card authentications, by the app's id. */
+    cardTokens() {
+      return new Map(
+        this.instance.applications
+          .filter((app) => app.type === "card-auth")
+          .map((app) => [app.id, app.apiToken || ""])
       );
+    },
+    /**
+     * The instance's applications once a save sent the card tokens `sent`
+     * (`cardTokens()`): the marker for what is stored now in place of a
+     * token still as sent, `""` staying `""`. Its field edits a copy in a
+     * dialog, so the marker does not reach the instance through it. A token
+     * changed since stays; with `snapshot` it too reads as what is stored, so
+     * it counts as unsaved.
+     */
+    storedApps(sent, snapshot = false) {
+      return this.instance.applications.map((app) => {
+        if (app.type !== "card-auth" || !sent.has(app.id)) return app;
+        const token = sent.get(app.id);
+        if ((app.apiToken || "") === token) {
+          return token ? { ...app, apiToken: STORED_SECRET } : app;
+        }
+        return snapshot
+          ? { ...app, apiToken: token ? STORED_SECRET : "" }
+          : app;
+      });
     },
     /** Tells the open tab that its values are saved, if it wants to know. */
     notifySaved() {
@@ -495,6 +511,7 @@ export default {
 
       this.inProgress = true;
       await startSavingSecrets(this.secretsSaved);
+      const sentTokens = this.cardTokens();
       try {
         await ApiInstanceService.updateInstance(this.instancePayload());
         // The rest of the Admin UI reads the instance as stored at once,
@@ -502,9 +519,12 @@ export default {
         await this.refreshPublicInstance();
         await ApiCatalogService.updateCatalog(this.catalogPayload());
         await handOnStoredSecrets(this.secretsSaved, () => {
-          this.instance.applications = this.storedApps();
+          this.instance.applications = this.storedApps(sentTokens);
           this.originalSnapshot = JSON.stringify({
-            instance: this.instance,
+            instance: {
+              ...this.instance,
+              applications: this.storedApps(sentTokens, true),
+            },
             catalog: this.catalog,
           });
         });
