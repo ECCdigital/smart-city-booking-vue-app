@@ -20,15 +20,46 @@ export function isStoredSecret(value) {
 }
 
 /**
- * Tells the secret fields of a page that it saved (`count` of the
- * `secretsSaved` it provides goes up) and settles once they handed on the
- * marker for what is now stored, so a snapshot taken after it holds the
- * marker.
+ * What a page that saves provides as `secretsSaved` to its secret fields
+ * (`SecretField`): it counts the saves begun (`sending`), the saves done
+ * (`count`) and the snapshots taken after them (`snapshots`).
  *
- * @param {{ count: number }} secretsSaved
+ * @returns {{ sending: number, count: number, snapshots: number }}
+ */
+export function secretsSavedState() {
+  return { sending: 0, count: 0, snapshots: 0 };
+}
+
+/**
+ * Tells the secret fields of a page that a save begins: each notes what it
+ * handed on, the value the save sends. Settles once they did, so call it
+ * before building the request.
+ *
+ * @param {{ sending: number }} secretsSaved
  * @returns {Promise<void>}
  */
-export function handOnStoredSecrets(secretsSaved) {
-  secretsSaved.count += 1;
+export function startSavingSecrets(secretsSaved) {
+  secretsSaved.sending += 1;
   return Vue.nextTick();
+}
+
+/**
+ * Tells the secret fields of a page that it saved (`count` goes up) and
+ * waits until they handed on the marker for what is now stored, then runs
+ * `snapshot`, so the page's snapshot holds the marker. A field typed into
+ * while the save ran hands on the marker too, until `snapshot` ran, and then
+ * its later input again: that input stays, and stays unsaved.
+ *
+ * @param {{ count: number, snapshots: number }} secretsSaved
+ * @param {() => void} [snapshot] takes the page's snapshot
+ * @returns {Promise<void>}
+ */
+export async function handOnStoredSecrets(secretsSaved, snapshot = () => {}) {
+  secretsSaved.count += 1;
+  await Vue.nextTick();
+  snapshot();
+  // The fields see the marker come back from the page first.
+  await Vue.nextTick();
+  secretsSaved.snapshots += 1;
+  await Vue.nextTick();
 }

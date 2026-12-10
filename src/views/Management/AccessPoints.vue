@@ -7,7 +7,11 @@ import AccessPointManagement from "@/components/AccessPoint/AccessPointManagemen
 import TenantEditAccessLocks from "@/components/Tenant/Edit/TenantEditAccessLocks.vue";
 import AccessPointPermissionService from "@/services/permissions/AccessPointPermissionService";
 import ToastService from "@/services/ToastService";
-import { handOnStoredSecrets } from "@/utilities/stored-secret";
+import {
+  handOnStoredSecrets,
+  secretsSavedState,
+  startSavingSecrets,
+} from "@/utilities/stored-secret";
 import {
   createLockAndAccessAppDefaults,
   findTenantApp,
@@ -30,7 +34,7 @@ export default {
       tenant: {},
       apps: {},
       originalSnapshot: null,
-      secretsSaved: { count: 0 },
+      secretsSaved: secretsSavedState(),
       defaultApps: createLockAndAccessAppDefaults(),
     };
   },
@@ -152,19 +156,21 @@ export default {
       const providers = this.$refs.providers;
       if (providers?.confirmSave && !(await providers.confirmSave())) return;
 
+      this.inProgress = true;
+      await startSavingSecrets(this.secretsSaved);
       // The tenant keeps what is stored until the save succeeds: the
       // providers compare against it.
       const applications = this.mergedApps();
-      this.inProgress = true;
 
       try {
         await ApiTenantService.submitTenant({ ...this.tenant, applications });
-        await handOnStoredSecrets(this.secretsSaved);
-        // The tenant takes in the marker of what is stored now.
-        this.tenant.applications = this.mergedApps();
-        this.originalSnapshot = JSON.stringify({
-          tenant: this.tenant,
-          apps: this.apps,
+        await handOnStoredSecrets(this.secretsSaved, () => {
+          // The tenant takes in the marker of what is stored now.
+          this.tenant.applications = this.mergedApps();
+          this.originalSnapshot = JSON.stringify({
+            tenant: this.tenant,
+            apps: this.apps,
+          });
         });
         await this.addToast(
           ToastService.createToast(

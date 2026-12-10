@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest";
 import Vue from "vue";
 import { mountComponent } from "@tests/unit/support/mount";
 import SecretField, { SECRET_MASK } from "@/components/commons/SecretField.vue";
-import { STORED_SECRET } from "@/utilities/stored-secret";
+import {
+  handOnStoredSecrets,
+  secretsSavedState,
+  STORED_SECRET,
+  startSavingSecrets,
+} from "@/utilities/stored-secret";
 
 function mountField(propsData = {}, attrs = {}, provide = undefined) {
   return mountComponent(SecretField, {
@@ -193,6 +198,76 @@ describe("SecretField", () => {
 
       expect(handedOn(wrapper)).toEqual([""]);
       expect(input(wrapper).attributes("placeholder")).toBeUndefined();
+      expect(removeButton(wrapper).exists()).toBe(false);
+    });
+  });
+
+  /**
+   * The page tells its fields when a save begins and when it took its
+   * snapshot after the save. Only what the field handed on as the save
+   * began is stored; what was typed after it stays, and stays unsaved.
+   */
+  describe("while the page saves", () => {
+    /**
+     * Types `before`, lets the page begin a save, runs `meanwhile` and lets
+     * the save succeed. Returns the field and what it handed on as the page
+     * took its snapshot.
+     */
+    async function saved(before, meanwhile) {
+      const secretsSaved = Vue.observable(secretsSavedState());
+      const wrapper = mountField(
+        { value: STORED_SECRET },
+        {},
+        { secretsSaved }
+      );
+      await input(wrapper).setValue(before);
+      await wrapper.setProps({ value: before });
+      await startSavingSecrets(secretsSaved);
+      await meanwhile(wrapper);
+      let atSnapshot;
+      await handOnStoredSecrets(secretsSaved, () => {
+        atSnapshot = handedOn(wrapper).at(-1);
+      });
+      return { wrapper, atSnapshot };
+    }
+
+    it("hands on the marker for what was sent and nothing changed since", async () => {
+      const { wrapper, atSnapshot } = await saved("erst", async () => {});
+
+      expect(atSnapshot).toBe(STORED_SECRET);
+      expect(handedOn(wrapper).at(-1)).toBe(STORED_SECRET);
+      expect(input(wrapper).element.value).toBe("");
+    });
+
+    it("keeps a secret typed after the save began, handed on after the snapshot", async () => {
+      const { wrapper, atSnapshot } = await saved("erst", (field) =>
+        input(field).setValue("später")
+      );
+
+      expect(atSnapshot).toBe(STORED_SECRET);
+      expect(handedOn(wrapper).at(-1)).toBe("später");
+      expect(input(wrapper).element.value).toBe("später");
+    });
+
+    it("falls back to the secret just sent once the later input is emptied", async () => {
+      const { wrapper } = await saved("erst", (field) =>
+        input(field).setValue("später")
+      );
+
+      await input(wrapper).setValue("");
+
+      expect(handedOn(wrapper).at(-1)).toBe(STORED_SECRET);
+      expect(input(wrapper).attributes("placeholder")).toBe(SECRET_MASK);
+    });
+
+    it("keeps a secret removed through the cross after the save began", async () => {
+      const { wrapper, atSnapshot } = await saved("erst", async (field) => {
+        await input(field).setValue("");
+        await removeButton(field).trigger("click");
+      });
+
+      expect(atSnapshot).toBe(STORED_SECRET);
+      expect(handedOn(wrapper).at(-1)).toBe("");
       expect(removeButton(wrapper).exists()).toBe(false);
     });
   });

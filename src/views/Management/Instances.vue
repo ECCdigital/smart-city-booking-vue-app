@@ -105,7 +105,12 @@ import { catalogForSave } from "@/utils/instanceCatalog";
 import { legalDocumentsForSave } from "@/utils/instanceLegalDocuments";
 import i18n from "@/language/index";
 import { getApiErrorMessage } from "@/services/api/apiErrorMessage";
-import { handOnStoredSecrets, STORED_SECRET } from "@/utilities/stored-secret";
+import {
+  handOnStoredSecrets,
+  secretsSavedState,
+  startSavingSecrets,
+  STORED_SECRET,
+} from "@/utilities/stored-secret";
 
 export default {
   name: "Instances",
@@ -133,7 +138,7 @@ export default {
       instance: null,
       isLoading: false,
       inProgress: false,
-      secretsSaved: { count: 0 },
+      secretsSaved: secretsSavedState(),
       validRoot: true,
       originalSnapshot: null,
       selectedOwner: null,
@@ -489,17 +494,19 @@ export default {
       }
 
       this.inProgress = true;
+      await startSavingSecrets(this.secretsSaved);
       try {
         await ApiInstanceService.updateInstance(this.instancePayload());
         // The rest of the Admin UI reads the instance as stored at once,
         // whatever the catalog's write answers.
         await this.refreshPublicInstance();
         await ApiCatalogService.updateCatalog(this.catalogPayload());
-        await handOnStoredSecrets(this.secretsSaved);
-        this.instance.applications = this.storedApps();
-        this.originalSnapshot = JSON.stringify({
-          instance: this.instance,
-          catalog: this.catalog,
+        await handOnStoredSecrets(this.secretsSaved, () => {
+          this.instance.applications = this.storedApps();
+          this.originalSnapshot = JSON.stringify({
+            instance: this.instance,
+            catalog: this.catalog,
+          });
         });
         this.notifySaved();
         await this.addToast({

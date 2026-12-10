@@ -117,8 +117,9 @@ export default {
   },
   /**
    * The page that saves may provide `secretsSaved` (`TenantOverview.vue`):
-   * after a save the password fields hand on the marker, and the page takes
-   * its snapshot a tick later.
+   * as a save begins the page waits a tick before it sends, after a save the
+   * password fields hand on the marker, and the page takes its snapshot a
+   * tick later.
    */
   inject: { secretsSaved: { default: null } },
   props: { tenant: Object },
@@ -189,11 +190,18 @@ export default {
       const value = this.tenant.mailBookingPeriodFormat;
       return BOOKING_PERIOD_FORMATS.includes(value) ? value : "default";
     },
+    sends() {
+      return this.secretsSaved?.sending || 0;
+    },
     saves() {
       return this.secretsSaved?.count || 0;
     },
   },
   watch: {
+    sends() {
+      // What was typed goes with the save, not after the debounce.
+      this.$nextTick(() => this._emitDebounced.flush());
+    },
     saves() {
       // The password fields hand on the marker in this same flush, after
       // this watcher. On the next tick, still before the page's snapshot,

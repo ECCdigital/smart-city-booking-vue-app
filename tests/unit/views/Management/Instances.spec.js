@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import Vuex from "vuex";
 import { mountComponent } from "@tests/unit/support/mount";
 import { flushPromises } from "@tests/unit/support/api";
+import { deferred } from "@tests/unit/support/deferred";
 import Instances from "@/views/Management/Instances.vue";
 import ApiInstanceService from "@/services/api/ApiInstanceService";
 import ApiCatalogService from "@/services/api/ApiCatalogService";
@@ -363,6 +364,36 @@ describe("Instances save the client secret of Keycloak write only", () => {
 
     expect(ApiInstanceService.updateInstance).toHaveBeenCalledTimes(2);
     expect(savedSecret()).toBe(STORED_SECRET);
+  });
+
+  it("keeps a secret typed while the save runs, unsaved, for the next save", async () => {
+    const { wrapper } = await mountView(
+      { tab: "sso" },
+      {
+        applications: [
+          { id: "keycloak", type: "auth", privateClientSecret: STORED_SECRET },
+        ],
+      }
+    );
+    const answer = deferred();
+    ApiInstanceService.updateInstance.mockReturnValueOnce(answer.promise);
+    await field(wrapper, "Client Secret").setValue("erst");
+    await save(wrapper);
+    await field(wrapper, "Client Secret").setValue("später");
+    answer.resolve({});
+    await flushPromises();
+    await wrapper.vm.$nextTick();
+
+    expect(savedSecret()).toBe("erst");
+    expect(field(wrapper, "Client Secret").element.value).toBe("später");
+    expect(unsavedChip(wrapper).attributes("style")).toContain(
+      "visibility: visible"
+    );
+
+    await save(wrapper);
+
+    expect(ApiInstanceService.updateInstance).toHaveBeenCalledTimes(2);
+    expect(savedSecret()).toBe("später");
   });
 });
 

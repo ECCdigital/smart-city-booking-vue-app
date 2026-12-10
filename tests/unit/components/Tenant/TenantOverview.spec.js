@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import Vuex from "vuex";
 import { mountComponent } from "@tests/unit/support/mount";
 import { flushPromises, lifecycleError } from "@tests/unit/support/api";
+import { deferred } from "@tests/unit/support/deferred";
 import TenantOverview from "@/components/Tenant/TenantOverview.vue";
 import ApiTenantService from "@/services/api/ApiTenantService";
 import { STORED_SECRET } from "@/utilities/stored-secret";
@@ -322,6 +323,75 @@ describe("TenantOverview, after saving a typed SMTP password", () => {
     expect(ApiTenantService.submitTenant).toHaveBeenCalledTimes(2);
     expect(next.name).toBe("Neuer Name");
     expect(next.noreplyPassword).toBe(STORED_SECRET);
+  });
+});
+
+describe("TenantOverview, an SMTP password typed while the save runs", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    ApiTenantService.getTenant.mockResolvedValue({ data: storedTenant() });
+    ApiTenantService.getDefaultMailTempaltes.mockResolvedValue({});
+  });
+
+  /**
+   * Saves the password „erst“ and types „später“ before the backend
+   * answers: only „erst“ is stored then.
+   */
+  async function typedWhileSaving() {
+    const answer = deferred();
+    ApiTenantService.submitTenant
+      .mockReturnValueOnce(answer.promise)
+      .mockResolvedValue({ data: {} });
+    const wrapper = await mountPage("email");
+    await openPanel(wrapper, "SMTP");
+    await field(wrapper, "Passwort").find("input").setValue("erst");
+    await settle();
+    await save(wrapper);
+    await field(wrapper, "Passwort").find("input").setValue("später");
+    await settle();
+    answer.resolve({ data: {} });
+    await settle();
+    return wrapper;
+  }
+
+  it("keeps the password typed later in its field, as unsaved", async () => {
+    const wrapper = await typedWhileSaving();
+
+    expect(ApiTenantService.submitTenant.mock.calls[0][0].noreplyPassword).toBe(
+      "erst"
+    );
+    expect(field(wrapper, "Passwort").find("input").element.value).toBe(
+      "später"
+    );
+    expect(unsavedChip(wrapper)).toBe(true);
+  });
+
+  it("sends a password typed right before the save with it", async () => {
+    ApiTenantService.submitTenant.mockResolvedValue({ data: {} });
+    const wrapper = await mountPage("email");
+    await field(wrapper, "Anzeigename").find("input").setValue("Musterstadt");
+    await settle();
+    await openPanel(wrapper, "SMTP");
+    await field(wrapper, "Passwort").find("input").setValue("sofort");
+    await save(wrapper);
+    await settle();
+
+    expect(ApiTenantService.submitTenant.mock.calls[0][0].noreplyPassword).toBe(
+      "sofort"
+    );
+    expect(wrapper.vm.tenant.noreplyPassword).toBe(STORED_SECRET);
+    expect(unsavedChip(wrapper)).toBe(false);
+  });
+
+  it("sends the password typed later with the next save", async () => {
+    const wrapper = await typedWhileSaving();
+
+    await save(wrapper);
+
+    expect(ApiTenantService.submitTenant).toHaveBeenCalledTimes(2);
+    expect(ApiTenantService.submitTenant.mock.calls[1][0].noreplyPassword).toBe(
+      "später"
+    );
   });
 });
 

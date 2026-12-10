@@ -171,7 +171,11 @@ import CancellationTemplateDialog from "@/components/Tenant/CancellationTemplate
 import WithdrawalTemplateDialog from "@/components/Tenant/WithdrawalTemplateDialog.vue";
 import { DEFAULT_PDF_BOOKING_LAYOUT } from "@/components/PDF/pdfBookingLayoutConstants.js";
 import TenantPermissionService from "@/services/permissions/TenantPermissionService";
-import { handOnStoredSecrets } from "@/utilities/stored-secret";
+import {
+  handOnStoredSecrets,
+  secretsSavedState,
+  startSavingSecrets,
+} from "@/utilities/stored-secret";
 import {
   createLockAndAccessAppDefaults,
   findTenantApp,
@@ -208,7 +212,7 @@ export default {
     return {
       isLoading: false,
       inProgress: false,
-      secretsSaved: { count: 0 },
+      secretsSaved: secretsSavedState(),
       // The secrets the last save was refused for (`secret_required`), each
       // with the value its field had then, while that field is unchanged.
       missingSecrets: [],
@@ -576,8 +580,9 @@ export default {
         return;
       }
 
-      this.replaceApps();
       this.inProgress = true;
+      await startSavingSecrets(this.secretsSaved);
+      this.replaceApps();
       this.missingSecrets = [];
 
       try {
@@ -645,12 +650,13 @@ export default {
           }
         }
 
-        await handOnStoredSecrets(this.secretsSaved);
-        this.originalSnapshot = JSON.stringify({
-          tenant: this.tenant,
-          apps: this.apps,
-          workflow: this.workflow,
-          verificationChallenges: this.verificationChallenges,
+        await handOnStoredSecrets(this.secretsSaved, () => {
+          this.originalSnapshot = JSON.stringify({
+            tenant: this.tenant,
+            apps: this.apps,
+            workflow: this.workflow,
+            verificationChallenges: this.verificationChallenges,
+          });
         });
 
         await this.addToast({
