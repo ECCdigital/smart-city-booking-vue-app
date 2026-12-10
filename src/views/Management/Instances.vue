@@ -482,11 +482,14 @@ export default {
         // whatever the catalog's write answers.
         await this.refreshPublicInstance();
         await ApiCatalogService.updateCatalog(this.catalogPayload());
+        // The secret fields hand on the marker for what is now stored; the
+        // snapshot takes it in.
+        this.secretsSaved.count += 1;
+        await this.$nextTick();
         this.originalSnapshot = JSON.stringify({
           instance: this.instance,
           catalog: this.catalog,
         });
-        this.secretsSaved.count += 1;
         this.notifySaved();
         await this.addToast({
           message: "Instanz erfolgreich aktualisiert",

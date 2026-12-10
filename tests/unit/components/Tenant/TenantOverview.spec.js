@@ -4,6 +4,7 @@ import { mountComponent } from "@tests/unit/support/mount";
 import { flushPromises, lifecycleError } from "@tests/unit/support/api";
 import TenantOverview from "@/components/Tenant/TenantOverview.vue";
 import ApiTenantService from "@/services/api/ApiTenantService";
+import { STORED_SECRET } from "@/utilities/stored-secret";
 
 vi.mock("@/services/api/ApiTenantService", () => ({
   default: {
@@ -34,8 +35,6 @@ vi.mock("@/services/permissions/TenantPermissionService", () => ({
     allowSupervisionHistory: () => false,
   },
 }));
-
-const STORED_SECRET = "__stored_secret__";
 
 /** The tenant as the backend answers it: its secrets as the marker. */
 function storedTenant() {
@@ -125,6 +124,18 @@ async function save(wrapper) {
   await wrapper.find(".save-bar-btn--primary").trigger("click");
   await flushPromises();
 }
+
+async function openTab(wrapper, label) {
+  await wrapper
+    .findAll(".v-tab")
+    .filter((tab) => tab.text() === label)
+    .at(0)
+    .trigger("click");
+  await settle();
+}
+
+const unsavedChip = (wrapper) =>
+  wrapper.text().includes("Ungespeicherte Änderungen");
 
 describe("TenantOverview, a save refused for a stored secret", () => {
   beforeEach(() => {
@@ -238,5 +249,53 @@ describe("TenantOverview, a save refused for an application's secret", () => {
     expect(passphrase.text()).toContain(
       "ePayBL: Die Mandantennummer ist neu. Geben Sie das Zertifikat-Passwort erneut ein."
     );
+  });
+});
+
+describe("TenantOverview, after saving a typed SMTP password", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    ApiTenantService.getTenant.mockResolvedValue({ data: storedTenant() });
+    ApiTenantService.getDefaultMailTempaltes.mockResolvedValue({});
+    ApiTenantService.submitTenant.mockResolvedValue({ data: {} });
+  });
+
+  async function savedPassword() {
+    const wrapper = await mountPage("email");
+    await openPanel(wrapper, "SMTP");
+    await field(wrapper, "Passwort").find("input").setValue("neu");
+    await settle();
+    await save(wrapper);
+    await settle();
+    return wrapper;
+  }
+
+  it("sends the typed password once", async () => {
+    await savedPassword();
+
+    expect(ApiTenantService.submitTenant).toHaveBeenCalledTimes(1);
+    expect(ApiTenantService.submitTenant.mock.calls[0][0].noreplyPassword).toBe(
+      "neu"
+    );
+  });
+
+  it("reports no unsaved changes", async () => {
+    const wrapper = await savedPassword();
+
+    expect(unsavedChip(wrapper)).toBe(false);
+  });
+
+  it("sends the marker, not the password, with the next save", async () => {
+    const wrapper = await savedPassword();
+
+    await openTab(wrapper, "Allgemein");
+    await field(wrapper, "Name").find("input").setValue("Neuer Name");
+    await settle();
+    await save(wrapper);
+
+    const next = ApiTenantService.submitTenant.mock.calls.at(-1)[0];
+    expect(ApiTenantService.submitTenant).toHaveBeenCalledTimes(2);
+    expect(next.name).toBe("Neuer Name");
+    expect(next.noreplyPassword).toBe(STORED_SECRET);
   });
 });

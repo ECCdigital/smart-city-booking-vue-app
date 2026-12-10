@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import Vue from "vue";
 import { mountComponent } from "@tests/unit/support/mount";
 import SecretField, { SECRET_MASK } from "@/components/commons/SecretField.vue";
+import { STORED_SECRET } from "@/utilities/stored-secret";
 
 function mountField(propsData = {}, attrs = {}, provide = undefined) {
   return mountComponent(SecretField, {
@@ -138,7 +139,11 @@ describe("SecretField", () => {
   describe("after the page saved", () => {
     async function savedAfterTyping(typed) {
       const secretsSaved = Vue.observable({ count: 0 });
-      const wrapper = mountField({ value: "alt" }, {}, { secretsSaved });
+      const wrapper = mountField(
+        { value: STORED_SECRET },
+        {},
+        { secretsSaved }
+      );
       await input(wrapper).setValue(typed);
       await visibilityButton(wrapper).trigger("click");
       await wrapper.setProps({ value: typed });
@@ -158,13 +163,37 @@ describe("SecretField", () => {
       expect(wrapper.html()).not.toContain("neu");
     });
 
+    it("hands on the marker instead of the secret typed before the save", async () => {
+      const wrapper = await savedAfterTyping("neu");
+
+      expect(handedOn(wrapper).at(-1)).toBe(STORED_SECRET);
+    });
+
     it("keeps the saved secret when the admin types and empties the input", async () => {
       const wrapper = await savedAfterTyping("neu");
 
       await input(wrapper).setValue("x");
       await input(wrapper).setValue("");
 
-      expect(handedOn(wrapper).at(-1)).toBe("neu");
+      expect(handedOn(wrapper).at(-1)).toBe(STORED_SECRET);
+    });
+
+    it("stays empty when the secret was removed through the cross", async () => {
+      const secretsSaved = Vue.observable({ count: 0 });
+      const wrapper = mountField(
+        { value: STORED_SECRET },
+        {},
+        { secretsSaved }
+      );
+      await removeButton(wrapper).trigger("click");
+      await wrapper.setProps({ value: "" });
+
+      secretsSaved.count += 1;
+      await wrapper.vm.$nextTick();
+
+      expect(handedOn(wrapper)).toEqual([""]);
+      expect(input(wrapper).attributes("placeholder")).toBeUndefined();
+      expect(removeButton(wrapper).exists()).toBe(false);
     });
   });
 });
