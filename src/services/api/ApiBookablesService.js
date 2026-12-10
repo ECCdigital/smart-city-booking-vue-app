@@ -91,8 +91,12 @@ export default {
           bookable.title = `${bookable.title} (Kopie)`;
 
           if (bookable) {
+            // Naming the original lets the backend keep its stored location,
+            // also an old one without a point (tickets#1610).
             ApiClient.post(
-              `api/${store.getters["tenants/currentTenantId"]}/bookables`,
+              `api/${
+                store.getters["tenants/currentTenantId"]
+              }/bookables?duplicateOf=${encodeURIComponent(bookableId)}`,
               bookable
             )
               .then((putBookingResponse) => {
