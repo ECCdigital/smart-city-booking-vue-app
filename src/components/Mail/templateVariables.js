@@ -197,7 +197,29 @@ export const RECEIPT_VARIABLES = [
     name: "bookingDate",
     placeholder: "{{bookingDate}}",
     label: "Buchungsdatum",
-    description: "Datum der Buchung",
+    description:
+      "Einzelbeleg: Datum, an dem der Beleg erzeugt wurde; Sammelbeleg: Buchungsdatum der ersten Buchung",
+  },
+  {
+    name: "issueDate",
+    placeholder: "{{issueDate}}",
+    label: "Ausstelldatum",
+    description:
+      "Datum der Ausstellung des Belegs (TT.MM.JJJJ); bei einer neuen Revision deren Ausstelltag",
+  },
+  {
+    name: "bookingCount",
+    placeholder: "{{bookingCount}}",
+    label: "Anzahl der Buchungen",
+    description:
+      "Sammelbeleg: Anzahl der Buchungen der Serienbuchung auf dem Beleg; Einzelbeleg: 1",
+  },
+  {
+    name: "groupBookingId",
+    placeholder: "{{groupBookingId}}",
+    label: "Nummer der Serienbuchung",
+    description:
+      "Nur Sammelbeleg: Nummer der Serienbuchung; im Einzelbeleg leer, z. B. mit {{#if isAggregated}} … {{/if}} umschließen",
   },
   {
     name: "receiptAddress",
@@ -218,6 +240,13 @@ export const RECEIPT_VARIABLES = [
     placeholder: "{{{bookingEntries}}}",
     label: "Buchungstabelle",
     description: "HTML-Tabelle mit Details der gebuchten Objekte",
+  },
+  {
+    name: "bookingItemsTable",
+    placeholder: "{{{bookingItemsTable}}}",
+    label: "Positionstabelle ohne Buchungsangaben",
+    description:
+      "Wie die Buchungstabelle, aber ohne Buchungsnummer, Buchungszeitraum, Zahlungsdatum und Zahlungsmethode – diese dann selbst mit {{booking.id}}, {{booking.period}}, {{booking.paymentDate}} und {{booking.paymentMethod}} setzen. Im Sammelbeleg gleich der Buchungstabelle",
   },
   {
     name: "bookingId",
@@ -634,9 +663,7 @@ const SAMPLE_RECEIPT_ADDRESS =
 const SAMPLE_INVOICE_ADDRESS =
   "Beispiel GmbH<br />Max Mustermann<br />Musterstraße 1<br />12345 Musterstadt";
 
-const SAMPLE_BOOKING_ENTRIES =
-  "<p>Buchungsnummer: BK-987654 <br/>Buchungszeitraum: 21.05.2026, 10:00 – 21.05.2026, 12:00</p>\n" +
-  "<p>Zahlungsdatum: 20.05.2026, 14:32<br/>Zahlungsmethode: Kreditkarte</p>\n" +
+const SAMPLE_BOOKING_ITEMS_TABLE =
   '<table class="booking-detail" style="width:100%; border-collapse: collapse;">\n' +
   "  <thead>\n" +
   '    <tr style="background:#eee; border-bottom:1px solid #ddd;">\n' +
@@ -664,6 +691,11 @@ const SAMPLE_BOOKING_ENTRIES =
   "    </tr>\n" +
   "  </tbody>\n" +
   "</table>";
+
+const SAMPLE_BOOKING_ENTRIES =
+  "<p>Buchungsnummer: BK-987654 <br/>Buchungszeitraum: 21.05.2026, 10:00 – 21.05.2026, 12:00</p>\n" +
+  "<p>Zahlungsdatum: 20.05.2026, 14:32<br/>Zahlungsmethode: Kreditkarte</p>\n" +
+  SAMPLE_BOOKING_ITEMS_TABLE;
 
 const SAMPLE_INVOICE_MAIN_CONTENT =
   '<table class="booked-items" style="width:100%; border-collapse: collapse;">\n' +
@@ -723,11 +755,16 @@ const SAMPLE_CANCELLATION_MAIN_CONTENT =
   "  </tbody>\n" +
   "</table>";
 
-// Strukturierte Beispieldaten für die Browser-Vorschau, konsistent zum
-// Backend-Sample (src/commons/pdf-service/pdf-sample-data.js).
+// Structured sample data for the browser preview, built like the backend
+// sample (src/commons/pdf-service/pdf-sample-data.js: buildSampleItems,
+// buildTotals), but with the first 6 positions only: page breaks show in
+// the PDF preview with its 60. Amounts are positive, formatted negative for
+// cancellations and withdrawals only; the prices are gross, the VAT in them
+// is 19/119 of it, in cents.
+const PDF_SAMPLE_ITEM_COUNT = 6;
+
 function buildPdfSampleItems({ negative = false } = {}) {
   const format = negative ? pdfFormatNegativeCurrency : pdfFormatCurrency;
-  const sign = negative ? -1 : 1;
   const titles = [
     "Sitzungsraum Rathaus",
     "Beamer inkl. Leinwand",
@@ -736,12 +773,12 @@ function buildPdfSampleItems({ negative = false } = {}) {
     "Werkraum Volkshochschule",
     "Marktstand Wochenmarkt",
   ];
-  return titles.map((title, i) => {
-    const unitPriceEur = sign * (12.5 + (i % 5) * 7.25);
+  return Array.from({ length: PDF_SAMPLE_ITEM_COUNT }, (_, i) => {
+    const unitPriceEur = 12.5 + (i % 5) * 7.25;
     const amount = (i % 3) + 1;
     const totalPriceEur = unitPriceEur * amount;
     return {
-      title: `${title} – Position ${i + 1}`,
+      title: `${titles[i % titles.length]} – Position ${i + 1}`,
       amount,
       unitPriceEur,
       totalPriceEur,
@@ -754,8 +791,8 @@ function buildPdfSampleItems({ negative = false } = {}) {
 function buildPdfSampleTotals(items, { negative = false } = {}) {
   const format = negative ? pdfFormatNegativeCurrency : pdfFormatCurrency;
   const bruttoEur = items.reduce((sum, item) => sum + item.totalPriceEur, 0);
-  const nettoEur = bruttoEur / 1.19;
-  const vatEur = bruttoEur - nettoEur;
+  const vatEur = Math.round(((bruttoEur * 19) / 119) * 100) / 100;
+  const nettoEur = bruttoEur - vatEur;
   return {
     nettoEur,
     vatEur,
@@ -810,31 +847,35 @@ const PDF_SAMPLE_BOOKING = {
   })),
 };
 
+/**
+ * A series of two bookings that share the sample's six items, so each row's
+ * net amount comes from its own items and the rows add up to the totals.
+ */
+function buildPdfSampleBookingRow(items, fields) {
+  return {
+    ...fields,
+    netto: buildPdfSampleTotals(items).netto,
+    items,
+    summaryItems: items.map((item) => ({
+      label: item.title,
+      amount: item.amount,
+    })),
+  };
+}
+
 const PDF_SAMPLE_BOOKINGS = [
-  {
+  buildPdfSampleBookingRow(PDF_SAMPLE_ITEMS.slice(0, 3), {
     id: "BK-2026-0042",
     period: "01.08.2026, 09:00 – 01.08.2026, 17:00",
     paymentDate: "15.07.2026, 10:24",
     paymentMethod: "Überweisung",
-    netto: PDF_SAMPLE_TOTALS.netto,
-    items: PDF_SAMPLE_ITEMS.slice(0, 2),
-    summaryItems: PDF_SAMPLE_ITEMS.slice(0, 2).map((item) => ({
-      label: item.title,
-      amount: item.amount,
-    })),
-  },
-  {
+  }),
+  buildPdfSampleBookingRow(PDF_SAMPLE_ITEMS.slice(3), {
     id: "BK-2026-0043",
     period: "05.08.2026, 14:00 – 05.08.2026, 18:00",
     paymentDate: "16.07.2026, 09:12",
     paymentMethod: "Kreditkarte",
-    netto: PDF_SAMPLE_TOTALS.netto,
-    items: PDF_SAMPLE_ITEMS.slice(2, 4),
-    summaryItems: PDF_SAMPLE_ITEMS.slice(2, 4).map((item) => ({
-      label: item.title,
-      amount: item.amount,
-    })),
-  },
+  }),
 ];
 
 const PDF_SAMPLE_BOOKING_NEGATIVE = {
@@ -886,8 +927,12 @@ export const SAMPLE_DATA = {
     isAggregated: false,
     receiptNumber: "B-2026-000123",
     bookingDate: "20.05.2026",
+    issueDate: "20.05.2026",
+    bookingCount: 1,
+    groupBookingId: null,
     receiptAddress: SAMPLE_RECEIPT_ADDRESS,
     bookingEntries: SAMPLE_BOOKING_ENTRIES,
+    bookingItemsTable: SAMPLE_BOOKING_ITEMS_TABLE,
     booking: PDF_SAMPLE_BOOKING,
     bookings: PDF_SAMPLE_BOOKINGS,
     items: PDF_SAMPLE_ITEMS,

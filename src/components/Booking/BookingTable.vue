@@ -193,6 +193,16 @@
             <v-icon left x-small>{{ marker.icon }}</v-icon>
             {{ $t(marker.labelKey) }}
           </v-chip>
+          <v-chip
+            v-if="withdrawalMarker(item)"
+            small
+            :color="withdrawalMarker(item).color"
+            :text-color="withdrawalMarker(item).textColor"
+            class="font-weight-medium ml-1"
+          >
+            <v-icon left x-small>{{ withdrawalMarker(item).icon }}</v-icon>
+            {{ withdrawalMarker(item).label }}
+          </v-chip>
         </template>
 
         <template v-slot:item.paymentMethod="{ item }">
@@ -310,6 +320,7 @@ import {
   bookingTransitionActions,
 } from "@/utils/bookingStatus";
 import { settlementMarkers } from "@/utils/cancellationRefund";
+import { withdrawalRequestMarker } from "@/utils/withdrawalRequest";
 import { proofStateMarker, proofStatesOf } from "@/utils/customerUploads";
 import { BOOKED_VIA } from "@/utils/bookedVia";
 import BookedViaBadge from "@/components/Booking/BookedViaBadge.vue";
@@ -403,6 +414,10 @@ export default {
     /** The proof chips beside the state, the most urgent first, or none. */
     proofMarkers(booking) {
       return proofStatesOf(booking).map(proofStateMarker);
+    },
+    /** „Widerruf offen“ beside the state while a withdrawal request waits. */
+    withdrawalMarker(booking) {
+      return withdrawalRequestMarker(booking);
     },
     formatDate(date) {
       return Intl.DateTimeFormat("de-DE", {

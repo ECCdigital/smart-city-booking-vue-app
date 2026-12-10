@@ -272,6 +272,7 @@ import {
 } from "@/services/api/apiErrorMessage";
 import FormatService from "@/services/FormatService";
 import { openProofCountOf } from "@/utils/customerUploads";
+import { openWithdrawalRequestOf } from "@/utils/withdrawalRequest";
 import { bookingPageRoute } from "@/utils/bookingPageRoutes";
 
 /**
@@ -608,13 +609,25 @@ export default {
 
     async acceptWithdrawal() {
       const booking = this.booking;
-      return this.run(BOOKING_ACTION.ACCEPT_WITHDRAWAL, {
+      // The request the staff saw, `null` for a withdrawal by mail.
+      const requestId = openWithdrawalRequestOf(booking)?.id ?? null;
+      let requestChanged = false;
+      const done = await this.run(BOOKING_ACTION.ACCEPT_WITHDRAWAL, {
         overlay: "Widerruf wird akzeptiert...",
-        call: () => ApiBookingService.acceptWithdrawal(booking.id),
+        call: () => ApiBookingService.acceptWithdrawal(booking.id, requestId),
         successKey: "booking.acceptWithdrawal.success",
         errorKey: "booking.acceptWithdrawal.error",
         result: { bookingId: booking.id },
+        handleError: (error) => {
+          requestChanged =
+            error?.response?.data?.code === "withdrawal_request_changed";
+          return false;
+        },
       });
+      // Another request is open now: the dialog closes, so no retry sends
+      // the stale one. The reloaded page starts a fresh confirmation.
+      if (requestChanged) this.closeDialog();
+      return done;
     },
 
     /**

@@ -30,7 +30,7 @@ When Keycloak or Biletado asks something new of the realm, all of these change i
 
 The Storefront's SSO routes (`server/api/auth/sso/` in smart-city-booking-store-front) are known by path in two places that do not follow by themselves. Change them with the Storefront, in one release:
 
--   [ ] **Admin UI**: `STOREFRONT_SSO_PATHS` in `realmGuide.js`, the guide's Rücksprungadressen of the Storefront: `/api/auth/sso/callback` after sign-in, `/api/auth/sso/login*` for „Benutzer wechseln“. The body of „Realm prüfen“ sends the same.
+-   [ ] **Admin UI**: `STOREFRONT_SSO_PATHS` in `realmGuide.js`, the guide's Rücksprungadresse of the Storefront: `/api/auth/sso/callback` after sign-in (the Storefront signs out without Keycloak's page and needs no post logout redirect URI). The body of „Realm prüfen“ sends the same.
 -   [ ] **Backend**: `SSO_LOGIN_PATH` in `src/commons/services/keycloak-check/rows/portal-row.js`; row 10 calls `<Portal-URL>/api/auth/sso/login`.
 -   [ ] **Changelogs** with „Realm prüfen“: realms set up before list the old paths.
 
@@ -38,7 +38,7 @@ The Storefront's SSO routes (`server/api/auth/sso/` in smart-city-booking-store-
 
 Nothing to change by hand. Each mode builds its Rücksprungadressen in one function, which the sign-in and the guide both call, so they stay in step:
 
--   **direct mode**: `directRedirects()` in `src/services/auth/directRedirects.js` (own Adresse plus `BASE_URL`), used by sign-in, silent check, sign-out, „Benutzer wechseln“ and the guide.
--   **BFF mode**: `getRedirectUris()` and its parts in `bff/src/publicUrl.js` (`PUBLIC_ORIGIN` / `PUBLIC_ORIGINS`, `BFF_PUBLIC_PATH`, `ADMIN_SPA_BASE_PATH`), used by sign-in, sign-out, „Benutzer wechseln“ and `GET /auth/sso/addresses`, which the guide reads.
+-   **direct mode**: `directRedirects()` in `src/services/auth/directRedirects.js` (own Adresse plus `BASE_URL`), used by sign-in, silent check, sign-out and the guide.
+-   **BFF mode**: `getRedirectUris()` and its parts in `bff/src/publicUrl.js` (`PUBLIC_ORIGIN` / `PUBLIC_ORIGINS`, `BFF_PUBLIC_PATH`, `ADMIN_SPA_BASE_PATH`), used by sign-in, sign-out and `GET /auth/sso/addresses`, which the guide reads.
 
 „Realm prüfen“ probes the Rücksprungadressen the guide sends, so the check follows as well. Keep it that way: never build a Rücksprungadresse outside these functions. A changed path still makes realms set up before outdated, so it goes into the changelog with „Realm prüfen“.

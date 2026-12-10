@@ -6,7 +6,7 @@
           <MediaReferenceList
             v-model="images"
             :cover-badge="false"
-            :public-only="isPublic"
+            :public-only="publicOnly"
             public-only-reason="Diese Veranstaltung ist öffentlich sichtbar — interne Medien können hier nicht gespeichert werden."
             intro="Weitere Bilder der Veranstaltung. Das Titelbild wird im Schritt „Informationen“ gepflegt."
           />
@@ -18,7 +18,7 @@
 </template>
 
 <script>
-import { mapActions } from "vuex";
+import { mapActions, mapGetters } from "vuex";
 import { ValidationObserver } from "vee-validate";
 import Pager from "@/components/Events/Form/Pager";
 import MediaReferenceList from "@/components/Media/MediaReferenceList.vue";
@@ -35,9 +35,7 @@ export default {
     }),
   },
   computed: {
-    isPublic() {
-      return Boolean(this.$store.state.events.form.isPublic);
-    },
+    ...mapGetters({ publicOnly: "events/wantsPublication" }),
     // The image list holds media references (§4.8 of the media spec), so the
     // usage record finds them. Bare addresses from before the media import
     // still read as external references and keep their preview.

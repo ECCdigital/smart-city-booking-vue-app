@@ -92,6 +92,12 @@ export const PDF_ITEMS_PREVIEW_CSS = `
     padding-top: 0;
     padding-bottom: 6px;
   }
+  table.pdf-items tr.position td.sub {
+    padding-left: 18px;
+    text-align: left;
+    border-bottom: none;
+    background: none;
+  }
   table.pdf-items--detailed ul.item-list {
     margin: 4px 0 0;
     padding-left: 18px;

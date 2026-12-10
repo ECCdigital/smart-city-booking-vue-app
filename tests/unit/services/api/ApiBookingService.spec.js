@@ -37,14 +37,23 @@ describe("ApiBookingService", () => {
     expect(data).toEqual({ success: true, data: null, errors: [] });
   });
 
-  it("posts an accepted withdrawal to the booking's accept-withdrawal route", async () => {
-    const data = await ApiBookingService.acceptWithdrawal("bk-1");
+  it("posts an accepted withdrawal to the booking's accept-withdrawal route, naming the request seen", async () => {
+    const data = await ApiBookingService.acceptWithdrawal("bk-1", "h-1");
 
     expect(global.ApiClient.post).toHaveBeenCalledWith(
       "api/t1/bookings/bk-1/accept-withdrawal",
-      {}
+      { withdrawalRequestId: "h-1" }
     );
     expect(data).toEqual({ success: true, data: null, errors: [] });
+  });
+
+  it("names no request for a withdrawal by mail", async () => {
+    await ApiBookingService.acceptWithdrawal("bk-1", null);
+
+    expect(global.ApiClient.post).toHaveBeenCalledWith(
+      "api/t1/bookings/bk-1/accept-withdrawal",
+      { withdrawalRequestId: null }
+    );
   });
 
   it("fetches a withdrawal receipt by its file name as a blob", async () => {

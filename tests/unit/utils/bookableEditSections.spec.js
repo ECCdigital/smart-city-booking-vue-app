@@ -99,6 +99,37 @@ describe("bookableEditSections - expert options", () => {
   });
 });
 
+describe("bookableEditSections - Sonstiges", () => {
+  const additionalIds = (shown) =>
+    getVisibleBookableEditSections("additional", { bookable: {}, shown }).map(
+      (section) => section.id
+    );
+
+  it("has Pflichtfelder, Buchungshinweise and the Sortierpriorität", () => {
+    expect(additionalIds(undefined)).toEqual([
+      "additional-required-fields",
+      "additional-notes",
+      "additional-sort-priority",
+    ]);
+  });
+
+  it("offers the Sortierpriorität only while its expert option shows", () => {
+    expect(additionalIds((option) => option === "sortPriority")).toEqual([
+      "additional-notes",
+      "additional-sort-priority",
+    ]);
+    expect(additionalIds(() => false)).toEqual(["additional-notes"]);
+  });
+
+  it("names it as its card does", () => {
+    expect(
+      getVisibleBookableEditSections("additional", { bookable: {} }).find(
+        (section) => section.id === "additional-sort-priority"
+      ).labelKey
+    ).toBe("bookable.areas.sortPriority.title");
+  });
+});
+
 describe("bookableEditSections - Grunddaten", () => {
   const generalIds = (shown) =>
     getVisibleBookableEditSections("general", { bookable: {}, shown }).map(

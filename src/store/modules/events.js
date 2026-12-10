@@ -1,5 +1,7 @@
 import Vue from "vue";
 import { locationRefusal } from "@/utils/locationLogic";
+import { wantsPublication } from "@/utils/bookablePublication";
+import { registrationModeOf } from "@/utils/eventEditing";
 
 const namespaced = true;
 const defaultState = {
@@ -65,6 +67,7 @@ const defaultState = {
   images: [],
   format: 0,
   isPublic: false,
+  isListedInCatalog: false,
 };
 const state = () => ({
   form: JSON.parse(JSON.stringify(defaultState)),
@@ -76,6 +79,10 @@ const state = () => ({
   // `null` for a new event. The backend lets an unchanged location pass
   // whatever it holds, a new or changed one only with a point.
   storedLocation: null,
+  // The answer to „Wie melden sich Teilnehmende an?“ (`REGISTRATION`). The
+  // stored fields cannot hold „Auf einer anderen Website“ before an address
+  // is typed, so the answer lives beside the form and is never saved.
+  registrationMode: registrationModeOf(defaultState),
 });
 
 const mutations = {
@@ -116,6 +123,10 @@ const mutations = {
     state.form = form;
     state.review = review;
     state.storedLocation = form.location ?? null;
+    state.registrationMode = registrationModeOf(form);
+  },
+  SET_REGISTRATION_MODE(state, mode) {
+    state.registrationMode = mode;
   },
   SET_STORED_LOCATION(state, location) {
     state.storedLocation = location ?? null;
@@ -127,6 +138,7 @@ const mutations = {
     state.form = JSON.parse(JSON.stringify(defaultState));
     state.review = null;
     state.storedLocation = null;
+    state.registrationMode = registrationModeOf(state.form);
   },
   UPDATE_SCHEDULES_FOR_DAY(state, payload) {
     // add schedules to the day
@@ -152,6 +164,21 @@ const actions = {
   /** After a save: the location sent is the one stored now. */
   locationSaved({ commit }, location) {
     commit("SET_STORED_LOCATION", location);
+  },
+  setRegistrationMode({ commit }, mode) {
+    commit("SET_REGISTRATION_MODE", mode);
+  },
+  /**
+   * The location back as stored, an empty one for a new event: what an
+   * online event, which shows no location, saves in place of one the
+   * backend would refuse.
+   */
+  restoreStoredLocation({ commit, state }) {
+    const location = state.storedLocation ?? defaultState.location;
+    commit("UPDATE", {
+      field: "location",
+      value: JSON.parse(JSON.stringify(location)),
+    });
   },
   setReview({ commit }, review) {
     commit("SET_REVIEW", review);
@@ -191,10 +218,17 @@ const actions = {
 const getters = {
   form: (state) => state.form,
   review: (state) => state.review,
+  registrationMode: (state) => state.registrationMode,
   storedLocation: (state) => state.storedLocation,
   /** Why the location may not be saved (`location.reason.*`), or `null`. */
   locationRefusal: (state) =>
     locationRefusal(state.form.location, state.storedLocation),
+  /**
+   * The Veröffentlichungswunsch: listed on websites or in the catalog. Such an
+   * event carries public media only - the backend's reference guard refuses
+   * the save otherwise (§4.3).
+   */
+  wantsPublication: (state) => wantsPublication(state.form),
   speakers: (state) => state.form.eventOrganizer.speakers,
   priceCategories: (state) => state.form.attendees.priceCategories,
   schedules: (state) => state.form.schedules,

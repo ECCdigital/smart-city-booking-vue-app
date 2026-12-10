@@ -837,22 +837,38 @@ describe("overview", () => {
     ).toEqual([["Bestätigung", "Manuell bestätigen"]]);
   });
 
-  it("names both switches of the publication with the field's words", () => {
+  it("names every switch of the publication with the field's words", () => {
     expect(
       shown(
-        blockOf("publication", bookable({ isBookable: true, isPublic: false }))
+        blockOf(
+          "publication",
+          bookable({
+            isBookable: true,
+            isPublic: false,
+            isListedInCatalog: true,
+          })
+        )
       )
     ).toEqual([
       ["Buchbar", "ja"],
-      ["Öffentlich anzeigen", "nein"],
+      ["Auf Webseiten anzeigen", "nein"],
+      ["Im Katalog anzeigen", "ja"],
     ]);
     expect(
       shown(
-        blockOf("publication", bookable({ isBookable: false, isPublic: true }))
+        blockOf(
+          "publication",
+          bookable({
+            isBookable: false,
+            isPublic: true,
+            isListedInCatalog: false,
+          })
+        )
       )
     ).toEqual([
       ["Buchbar", "nein"],
-      ["Öffentlich anzeigen", "ja"],
+      ["Auf Webseiten anzeigen", "ja"],
+      ["Im Katalog anzeigen", "nein"],
     ]);
   });
 

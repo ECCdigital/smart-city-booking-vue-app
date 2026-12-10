@@ -37,7 +37,7 @@ let nextUrl;
 let setNextUrl;
 
 /** The router knows every path except the ones listed. */
-function mountLogin(next, unmatched = []) {
+function mountLogin(next, unmatched = [], query = {}) {
   const store = new Vuex.Store({
     modules: {
       instance: { namespaced: true, getters: { instance: () => ({}) } },
@@ -67,7 +67,7 @@ function mountLogin(next, unmatched = []) {
           route: { matched: unmatched.includes(path) ? [] : [{}] },
         }),
       },
-      $route: { query: next ? { next } : {} },
+      $route: { query: { ...query, ...(next ? { next } : {}) } },
     },
   });
 }
@@ -119,5 +119,30 @@ describe("Login — where sign-in leads", () => {
 
     expect(push).toHaveBeenCalledWith({ name: "dashboard" });
     expect(push).not.toHaveBeenCalledWith("/nowhere");
+  });
+});
+
+/**
+ * ECCdigital/tickets#1479: the BFF leads a sign-in through SSO here when the
+ * identity provider did not confirm the e-mail of an account.
+ */
+describe("Login — an e-mail the identity provider did not confirm", () => {
+  it("asks to confirm the e-mail address first", async () => {
+    const wrapper = mountLogin(undefined, [], { error: "email_not_verified" });
+    await flushPromises();
+
+    const notice = wrapper.find("[data-test='email-not-verified']");
+    expect(notice.exists()).toBe(true);
+    expect(notice.text()).toContain("E-Mail-Adresse");
+    expect(notice.text()).toContain("bestätigen");
+  });
+
+  it("shows no such notice on a plain login", async () => {
+    const wrapper = mountLogin(undefined);
+    await flushPromises();
+
+    expect(wrapper.find("[data-test='email-not-verified']").exists()).toBe(
+      false
+    );
   });
 });

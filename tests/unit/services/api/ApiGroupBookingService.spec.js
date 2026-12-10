@@ -46,6 +46,17 @@ describe("ApiGroupBookingService", () => {
     expect(result).toEqual({ success: true });
   });
 
+  it("accepts the withdrawal requests of a series, naming the requests seen", async () => {
+    global.ApiClient.post.mockResolvedValue({ data: {} });
+
+    await ApiGroupBookingService.acceptWithdrawal("grp-1", ["h-1", "h-2"]);
+
+    expect(global.ApiClient.post).toHaveBeenCalledWith(
+      "api/t1/group-bookings/grp-1/accept-withdrawal",
+      { withdrawalRequestIds: ["h-1", "h-2"] }
+    );
+  });
+
   it("gets one series by id from the current tenant, unpopulated by default", () => {
     const response = { data: { success: true, data: { id: "grp-1" } } };
     global.ApiClient.get.mockReturnValue(response);

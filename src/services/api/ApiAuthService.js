@@ -10,11 +10,12 @@ export default {
   },
 
   /**
-   * SSO Login – Direct: keycloak-js token → API. BFF: confirm pending cookie session.
+   * SSO Login – Direct: keycloak-js token → API. The BFF signs an account in
+   * at its callback.
    */
-  async ssoLogin(keycloakToken, ticket) {
+  async ssoLogin(keycloakToken) {
     if (!ApiClient.supportsClientSideKeycloak()) {
-      return ApiClient.transport.confirmSso(ticket);
+      throw new Error("ssoLogin is only available in direct auth mode");
     }
 
     const response = await ApiClient.post("auth/sso/signin", {
@@ -54,10 +55,6 @@ export default {
 
   getPendingSsoUser(ticket) {
     return ApiClient.transport.getPendingSsoUser(ticket);
-  },
-
-  changeSsoUser(redirectPath, ticket) {
-    return ApiClient.transport.changeSsoUser(redirectPath, ticket);
   },
 
   /**

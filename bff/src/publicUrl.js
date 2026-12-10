@@ -21,14 +21,27 @@ function deriveOrigin(req) {
   return `${proto}://${host}`;
 }
 
-function isAllowedOrigin(origin) {
-  if (!origin) return false;
-  if (!publicOrigins.length) return true;
+function originOf(url) {
   try {
-    return publicOrigins.includes(new URL(origin).origin);
+    return new URL(url).origin;
   } catch {
-    return false;
+    return null;
   }
+}
+
+/**
+ * Whether the browser sending `req` is on the BFF's own origin, by its
+ * Origin, else its Referer: one of PUBLIC_ORIGIN where it is set (a proxy
+ * may drop the port from the forwarded host), else the origin the request
+ * came to. False without either header.
+ */
+function isOwnOrigin(req) {
+  const header = req.get("origin") || req.get("referer");
+  const origin = header ? originOf(header) : null;
+  if (!origin) return false;
+  if (publicOrigins.length > 0) return publicOrigins.includes(origin);
+  const own = getRequestOrigin(req);
+  return Boolean(own) && origin === originOf(own);
 }
 
 /**
@@ -109,28 +122,17 @@ function getSsoCallbackUri(origin) {
   return `${getBffPublicBase(origin)}/auth/sso/callback`;
 }
 
-/** BFF SSO sign-in; „Benutzer wechseln“ returns here with a query. */
-function getSsoLoginUri(origin) {
-  return `${getBffPublicBase(origin)}/auth/sso/login`;
-}
-
 /** Rücksprungadresse after sign-out: the Admin UI sign-in page, no query. */
 function getPostLogoutRedirectUri(origin) {
   return `${origin}${spaPath("/login")}`;
 }
 
-/**
- * The Rücksprungadressen the BFF hands to Keycloak under one Adresse. The
- * switch-user one carries a query, so Keycloak lists it with a trailing `*`.
- */
+/** The Rücksprungadressen the BFF hands to Keycloak under one Adresse. */
 function getRedirectUris(origin) {
   return {
     origin,
     redirectUris: [getSsoCallbackUri(origin)],
-    postLogoutRedirectUris: [
-      getPostLogoutRedirectUri(origin),
-      `${getSsoLoginUri(origin)}*`,
-    ],
+    postLogoutRedirectUris: [getPostLogoutRedirectUri(origin)],
   };
 }
 
@@ -143,16 +145,29 @@ function spaPath(pathname = "/") {
   return `${base}${path}`;
 }
 
+/**
+ * An in-app path as the SPA's router names it, without the SPA base (e.g.
+ * `/admin/bookings?x=1` → `/bookings?x=1`); `null` for a path outside the
+ * base.
+ */
+function routerPath(path) {
+  const base = spaBasePath.replace(/\/$/, "");
+  if (!base) return path;
+  const rest = path.slice(base.length);
+  if (!path.startsWith(base) || (rest && !/^[/?#]/.test(rest))) return null;
+  return rest.startsWith("/") ? rest : `/${rest}`;
+}
+
 module.exports = {
   deriveOrigin,
-  isAllowedOrigin,
+  isOwnOrigin,
   resolveAllowlistedOrigin,
   getRequestOrigin,
   requireRequestOrigin,
   getBffPublicBase,
   getSsoCallbackUri,
-  getSsoLoginUri,
   getPostLogoutRedirectUri,
   getRedirectUris,
   spaPath,
+  routerPath,
 };

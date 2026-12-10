@@ -323,6 +323,17 @@ describe("getApiErrorMessage", () => {
       ).toBe("Die Buchung ist nicht storniert.");
     });
 
+    it("reads `withdrawal_request_changed`: the request seen is no longer the one open", () => {
+      expect(
+        getApiErrorMessage(
+          lifecycleError(409, "withdrawal_request_changed"),
+          FALLBACK
+        )
+      ).toBe(
+        "Die Widerrufsanfrage hat sich inzwischen geändert. Bitte prüfen Sie die aktuelle Anfrage."
+      );
+    });
+
     it.each([
       ["a code without an entry", lifecycleError(409, "some_new_code")],
       [
