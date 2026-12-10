@@ -651,6 +651,8 @@ export default {
         }
 
         await handOnStoredSecrets(this.secretsSaved, () => {
+          // An app's field may hand on its marker as a new app object.
+          this.replaceApps();
           this.originalSnapshot = JSON.stringify({
             tenant: this.tenant,
             apps: this.apps,

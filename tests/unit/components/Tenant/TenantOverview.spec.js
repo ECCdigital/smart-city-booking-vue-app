@@ -5,6 +5,7 @@ import { flushPromises, lifecycleError } from "@tests/unit/support/api";
 import { deferred } from "@tests/unit/support/deferred";
 import TenantOverview from "@/components/Tenant/TenantOverview.vue";
 import ApiTenantService from "@/services/api/ApiTenantService";
+import ApiWorkflowService from "@/services/api/ApiWorkflowService";
 import { STORED_SECRET } from "@/utilities/stored-secret";
 
 vi.mock("@/services/api/ApiTenantService", () => ({
@@ -15,7 +16,10 @@ vi.mock("@/services/api/ApiTenantService", () => ({
   },
 }));
 vi.mock("@/services/api/ApiWorkflowService", () => ({
-  default: { getWorkflow: vi.fn().mockResolvedValue({}) },
+  default: {
+    getWorkflow: vi.fn().mockResolvedValue({}),
+    createWorkflow: vi.fn(async (workflow) => ({ ...workflow, id: "w1" })),
+  },
 }));
 vi.mock("@/services/api/ApiChallengeService", () => ({
   default: { getChallenges: vi.fn().mockResolvedValue({ data: [] }) },
@@ -323,6 +327,48 @@ describe("TenantOverview, after saving a typed SMTP password", () => {
     expect(ApiTenantService.submitTenant).toHaveBeenCalledTimes(2);
     expect(next.name).toBe("Neuer Name");
     expect(next.noreplyPassword).toBe(STORED_SECRET);
+  });
+});
+
+describe("TenantOverview, after saving a typed ePayBL secret", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    ApiTenantService.getTenant.mockResolvedValue({
+      data: {
+        ...storedTenant(),
+        applications: [
+          {
+            type: "payment",
+            id: "ePayBL",
+            title: "ePayBL",
+            baseUrl: "https://epaybl.example/api",
+            merchantId: "4711",
+            certPassphrase: STORED_SECRET,
+            active: true,
+          },
+        ],
+      },
+    });
+    ApiTenantService.submitTenant.mockResolvedValue({ data: {} });
+  });
+
+  it("sends no tenant when only the workflow changes next", async () => {
+    const wrapper = await mountPage("payments");
+    await openPanel(wrapper, "ePayBL");
+    await field(wrapper, "Zertifikat-Passwort").find("input").setValue("neu");
+    await settle();
+    await save(wrapper);
+    await settle();
+
+    expect(ApiTenantService.submitTenant).toHaveBeenCalledTimes(1);
+
+    await openTab(wrapper, "Workflow");
+    await field(wrapper, "Workflow aktivieren").find("input").trigger("click");
+    await settle();
+    await save(wrapper);
+
+    expect(ApiWorkflowService.createWorkflow).toHaveBeenCalledTimes(1);
+    expect(ApiTenantService.submitTenant).toHaveBeenCalledTimes(1);
   });
 });
 
