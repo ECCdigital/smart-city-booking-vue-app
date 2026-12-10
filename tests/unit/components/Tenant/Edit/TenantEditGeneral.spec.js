@@ -51,4 +51,14 @@ describe("TenantEditGeneral — the short description", () => {
 
     expect(await wrapper.vm.validate()).toBe(false);
   });
+
+  it("says where the description appears, spelled right", () => {
+    const wrapper = mountGeneral({ id: "t", name: "Verein" });
+    const hint = textarea(wrapper).element.closest(".v-input").textContent;
+
+    expect(hint).toContain(
+      "Die Beschreibung erscheint beispielsweise im Katalog"
+    );
+    expect(hint).not.toContain("bespielsweise");
+  });
 });
