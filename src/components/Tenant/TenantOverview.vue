@@ -208,7 +208,7 @@ export default {
       inProgress: false,
       secretsSaved: { count: 0 },
       // The secrets the last save was refused for (`secret_required`), each
-      // with the value its field had then.
+      // with the value its field had then, while that field is unchanged.
       missingSecrets: [],
       validRoot: true,
       defaultPdfBookingLayout: DEFAULT_PDF_BOOKING_LAYOUT,
@@ -413,8 +413,22 @@ export default {
     currentComponent() {
       return this.visibleTabs[this.activeTab]?.comp || "TenantEditGeneral";
     },
+    missingSecretValues() {
+      return this.missingSecrets.map((secret) => this.secretValue(secret));
+    },
   },
   watch: {
+    missingSecretValues() {
+      // Once its field changed after the refused save, a secret leaves the
+      // list until the next save: typing and emptying does not bring its
+      // mark back.
+      const kept = this.missingSecrets.filter(
+        (secret) => this.secretValue(secret) === secret.value
+      );
+      if (kept.length !== this.missingSecrets.length) {
+        this.missingSecrets = kept;
+      }
+    },
     activeTab(newIndex) {
       const tabKey = this.visibleTabs[newIndex]?.key;
       if (!tabKey) return;
@@ -671,8 +685,7 @@ export default {
     },
     /**
      * The `error-messages` of a secret's field, provided to the tabs: the
-     * message of the last refused save while the field still holds the value
-     * it was refused with, none once something else is typed. `app` is the
+     * message of the last refused save until the field changes. `app` is the
      * application the secret belongs to, none for the tenant's own.
      */
     secretError(field, app = null) {
@@ -682,9 +695,7 @@ export default {
           (s.type || null) === (app?.type || null) &&
           (s.id || null) === (app?.id || null)
       );
-      return secret && this.secretValue(secret) === secret.value
-        ? [secret.message]
-        : [];
+      return secret ? [secret.message] : [];
     },
     openReceiptTemplate() {
       this.showEditTemplateDialog = true;

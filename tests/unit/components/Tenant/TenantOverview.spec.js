@@ -190,6 +190,31 @@ describe("TenantOverview, a save refused for a stored secret", () => {
     expect(password.text()).not.toContain("Geben Sie das Passwort");
   });
 
+  it("keeps the mark away once something was typed and emptied again", async () => {
+    const wrapper = await saveNewSmtpServer();
+
+    await field(wrapper, "Passwort").find("input").setValue("x");
+    await settle();
+    await field(wrapper, "Passwort").find("input").setValue("");
+    await settle();
+
+    const password = field(wrapper, "Passwort");
+    expect(password.classes()).not.toContain("error--text");
+    expect(password.text()).not.toContain("Geben Sie das Passwort");
+  });
+
+  it("marks the field again when the next save is refused", async () => {
+    const wrapper = await saveNewSmtpServer();
+
+    await field(wrapper, "Passwort").find("input").setValue("x");
+    await settle();
+    await field(wrapper, "Passwort").find("input").setValue("");
+    await settle();
+    await save(wrapper);
+
+    expect(field(wrapper, "Passwort").classes()).toContain("error--text");
+  });
+
   it("drops the mark once the changes are discarded", async () => {
     const wrapper = await saveNewSmtpServer();
 
