@@ -46,7 +46,7 @@ describe("the receipt preview's aggregated receipt table", () => {
   const TEMPLATE =
     "{{> pdfAggregatedReceiptTable bookings=bookings totals=totals tableMeta=tableMeta}}";
 
-  it("shows payment date, payment method and the coupon", () => {
+  it("shows payment date and payment method", () => {
     const hb = previewHandlebars();
     const data = buildPdfPreviewSampleData("receipt", "detailed", hb);
     const html = hb.compile(TEMPLATE)(data);
@@ -54,7 +54,23 @@ describe("the receipt preview's aggregated receipt table", () => {
     expect(html).toContain("<th>Zahlungsdatum</th>");
     expect(html).toContain("<th>Bezahlmethode</th>");
     expect(html).toContain("Kreditkarte");
-    expect(html).toContain("Rabatt (Sommeraktion): -10,00 €");
+  });
+
+  it("has rows that add up to the totals beneath them", () => {
+    const data = buildPdfPreviewSampleData(
+      "receipt",
+      "detailed",
+      previewHandlebars()
+    );
+    const euros = (label) =>
+      Number(label.replace(/[^\d,-]/g, "").replace(",", "."));
+    const rowsNetto = data.bookings.reduce(
+      (sum, row) => sum + euros(row.netto),
+      0
+    );
+
+    expect(data.bookings.flatMap((row) => row.items)).toEqual(data.items);
+    expect(rowsNetto).toBeCloseTo(data.totals.nettoEur, 1);
   });
 
   it("follows the layout of the preview", () => {

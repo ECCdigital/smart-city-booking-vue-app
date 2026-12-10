@@ -842,37 +842,35 @@ const PDF_SAMPLE_BOOKING = {
   })),
 };
 
+/**
+ * A series of two bookings that share the sample's six items, so each row's
+ * net amount comes from its own items and the rows add up to the totals.
+ */
+function buildPdfSampleBookingRow(items, fields) {
+  return {
+    ...fields,
+    netto: buildPdfSampleTotals(items).netto,
+    items,
+    summaryItems: items.map((item) => ({
+      label: item.title,
+      amount: item.amount,
+    })),
+  };
+}
+
 const PDF_SAMPLE_BOOKINGS = [
-  {
+  buildPdfSampleBookingRow(PDF_SAMPLE_ITEMS.slice(0, 3), {
     id: "BK-2026-0042",
     period: "01.08.2026, 09:00 – 01.08.2026, 17:00",
     paymentDate: "15.07.2026, 10:24",
     paymentMethod: "Überweisung",
-    coupon: {
-      description: "Rabatt (Sommeraktion)",
-      type: "fixed",
-      discount: 10,
-      discountLabel: "-10,00 €",
-    },
-    netto: PDF_SAMPLE_TOTALS.netto,
-    items: PDF_SAMPLE_ITEMS.slice(0, 2),
-    summaryItems: PDF_SAMPLE_ITEMS.slice(0, 2).map((item) => ({
-      label: item.title,
-      amount: item.amount,
-    })),
-  },
-  {
+  }),
+  buildPdfSampleBookingRow(PDF_SAMPLE_ITEMS.slice(3), {
     id: "BK-2026-0043",
     period: "05.08.2026, 14:00 – 05.08.2026, 18:00",
     paymentDate: "16.07.2026, 09:12",
     paymentMethod: "Kreditkarte",
-    netto: PDF_SAMPLE_TOTALS.netto,
-    items: PDF_SAMPLE_ITEMS.slice(2, 4),
-    summaryItems: PDF_SAMPLE_ITEMS.slice(2, 4).map((item) => ({
-      label: item.title,
-      amount: item.amount,
-    })),
-  },
+  }),
 ];
 
 const PDF_SAMPLE_BOOKING_NEGATIVE = {
