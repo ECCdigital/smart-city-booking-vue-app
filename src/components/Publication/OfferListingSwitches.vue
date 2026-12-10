@@ -62,20 +62,9 @@
 </template>
 
 <script>
-import ApiCatalogService from "@/services/api/ApiCatalogService";
-import ApiTenantService from "@/services/api/ApiTenantService";
-import { catalogAbsenceReason } from "@/utils/instanceCatalog";
+import CatalogAbsenceService from "@/services/CatalogAbsenceService";
 
 let uid = 0;
-
-/** A value read, `undefined` where the read failed: unknown, not absent. */
-async function settle(read) {
-  try {
-    return await read();
-  } catch (error) {
-    return undefined;
-  }
-}
 
 /**
  * The two listing switches of an offer: „Auf
@@ -128,27 +117,12 @@ export default {
         this.absenceReason = null;
         return;
       }
-      const [mode, catalog, tenant] = await Promise.all([
-        settle(
-          async () => (await ApiCatalogService.getPortalMode()).data?.mode
-        ),
-        this.readCatalog(),
-        settle(async () => (await ApiTenantService.getTenant(tenantId)).data),
-      ]);
+      const reason = await CatalogAbsenceService.reasonOf(tenantId, {
+        fresh: true,
+      });
       // Another tenant may have been asked for meanwhile.
       if (tenantId !== this.tenantId) return;
-      this.absenceReason = catalogAbsenceReason(
-        { mode, catalog, tenant },
-        tenantId
-      );
-    },
-    /** The public catalog; `null` where none is stored (404). */
-    async readCatalog() {
-      try {
-        return (await ApiCatalogService.getPublicCatalog()).data ?? undefined;
-      } catch (error) {
-        return error?.response?.status === 404 ? null : undefined;
-      }
+      this.absenceReason = reason;
     },
   },
 };

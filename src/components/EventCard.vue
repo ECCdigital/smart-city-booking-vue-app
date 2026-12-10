@@ -83,7 +83,7 @@
         :height="200"
       >
         <div v-if="listingBadge" class="status-badges pa-3">
-          <OfferListingChip :offer="item" />
+          <OfferListingChip :offer="item" :catalog-locked="catalogLocked" />
         </div>
       </MediaReferenceImage>
 
@@ -91,7 +91,7 @@
         <PlaceholderPattern variant="poly" :theme="isDark ? 'dark' : 'light'" />
 
         <div v-if="listingBadge" class="status-badges pa-3">
-          <OfferListingChip :offer="item" />
+          <OfferListingChip :offer="item" :catalog-locked="catalogLocked" />
         </div>
       </div>
     </div>
@@ -252,6 +252,7 @@ import { mapGetters } from "vuex";
 import ReviewStatusChip from "@/components/Supervision/ReviewStatusChip.vue";
 import OfferListingChip from "@/components/Publication/OfferListingChip.vue";
 import { listingBadgeKey, wantsPublication } from "@/utils/bookablePublication";
+import CatalogAbsenceService from "@/services/CatalogAbsenceService";
 
 export default {
   components: {
@@ -270,6 +271,8 @@ export default {
   data() {
     return {
       isDuplicateAllowed: true,
+      // The tenant has no catalog: the card does not miss it.
+      catalogLocked: false,
       seatsBooked: null,
       feedCopied: false,
       feedCopiedTimeout: null,
@@ -277,7 +280,7 @@ export default {
   },
   computed: {
     listingBadge() {
-      return listingBadgeKey(this.item);
+      return listingBadgeKey(this.item, { catalogLocked: this.catalogLocked });
     },
     ...mapGetters({
       supervisionLevel: "tenants/currentSupervisionLevel",
@@ -308,6 +311,10 @@ export default {
     },
   },
   methods: {
+    async loadCatalogLocked() {
+      const reason = await CatalogAbsenceService.reasonOf(this.item.tenantId);
+      this.catalogLocked = reason !== null;
+    },
     wantsPublication,
     emitDeleteAction() {
       this.$emit("delete");
@@ -389,6 +396,7 @@ export default {
     },
   },
   async mounted() {
+    this.loadCatalogLocked();
     await this.fetchBookedSeats();
     await this.setAllowDuplicate();
   },

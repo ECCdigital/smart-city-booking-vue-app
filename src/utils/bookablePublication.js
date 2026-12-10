@@ -36,10 +36,15 @@ export function wantsPublication(offer) {
 /**
  * The badge an offer's card shows for its listing, as an i18n key, or
  * `null` while it is listed in both channels: one badge when both are off,
- * else the channel it is missing from.
+ * else the channel it is missing from. Where the tenant has no catalog
+ * (`catalogLocked`: the switch „Im Katalog anzeigen“ is greyed) the catalog
+ * is no channel to miss: on websites is enough, else nothing is listed.
  */
-export function listingBadgeKey(offer) {
+export function listingBadgeKey(offer, { catalogLocked = false } = {}) {
   const onWebsites = offer?.isPublic === true;
+  if (catalogLocked) {
+    return onWebsites ? null : "bookable.publication.listing.hidden";
+  }
   const inCatalog = offer?.isListedInCatalog === true;
   if (onWebsites && inCatalog) return null;
   const key = inCatalog

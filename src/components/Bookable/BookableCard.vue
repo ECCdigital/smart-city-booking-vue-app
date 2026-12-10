@@ -84,7 +84,11 @@
         :height="200"
       >
         <div v-if="!item.isBookable || listingBadge" class="status-badges pa-3">
-          <OfferListingChip :offer="item" class="mr-2" />
+          <OfferListingChip
+            :offer="item"
+            :catalog-locked="catalogLocked"
+            class="mr-2"
+          />
 
           <v-tooltip bottom>
             <template v-slot:activator="{ on }">
@@ -108,7 +112,11 @@
         <PlaceholderPattern variant="poly" :theme="isDark ? 'dark' : 'light'" />
 
         <div v-if="!item.isBookable || listingBadge" class="status-badges pa-3">
-          <OfferListingChip :offer="item" class="mr-2" />
+          <OfferListingChip
+            :offer="item"
+            :catalog-locked="catalogLocked"
+            class="mr-2"
+          />
 
           <v-tooltip bottom>
             <template v-slot:activator="{ on }">
@@ -346,6 +354,7 @@ import { handlesCapability } from "@/utils/bookableExternalProviders";
 import ReviewStatusChip from "@/components/Supervision/ReviewStatusChip.vue";
 import OfferListingChip from "@/components/Publication/OfferListingChip.vue";
 import { listingBadgeKey, wantsPublication } from "@/utils/bookablePublication";
+import CatalogAbsenceService from "@/services/CatalogAbsenceService";
 
 export default {
   components: {
@@ -366,12 +375,14 @@ export default {
   data() {
     return {
       isDuplicateAllowed: true,
+      // The tenant has no catalog: the card does not miss it.
+      catalogLocked: false,
       showDeleteDialog: false,
     };
   },
   computed: {
     listingBadge() {
-      return listingBadgeKey(this.item);
+      return listingBadgeKey(this.item, { catalogLocked: this.catalogLocked });
     },
     ...mapGetters({
       tenantId: "tenants/currentTenantId",
@@ -430,6 +441,10 @@ export default {
     },
   },
   methods: {
+    async loadCatalogLocked() {
+      const reason = await CatalogAbsenceService.reasonOf(this.item.tenantId);
+      this.catalogLocked = reason !== null;
+    },
     wantsPublication,
     ...mapActions({
       addToast: "toasts/add",
@@ -537,6 +552,7 @@ export default {
     },
   },
   mounted() {
+    this.loadCatalogLocked();
     this.setAllowDuplicate();
   },
 };

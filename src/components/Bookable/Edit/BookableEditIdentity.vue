@@ -267,11 +267,6 @@ export default {
     return { events: [], tagsAvailable: [], flagsAvailable: [] };
   },
   computed: {
-    /**
-     * Where the chosen event is listed, as one line beneath the picker: on
-     * websites, in the catalog, in both or in neither. Nothing while no
-     * event is chosen or the chosen one is not among the tenant's.
-     */
     /** The ticket's listing switches, in the order of „Veröffentlichung“. */
     ticketChannels() {
       return [
@@ -283,6 +278,11 @@ export default {
         on: this.bookable[field] === true,
       }));
     },
+    /**
+     * Where the chosen event is listed, as one line beneath the picker: on
+     * websites, in the catalog, in both or in neither. Nothing while no
+     * event is chosen or the chosen one is not among the tenant's.
+     */
     eventListingKey() {
       const event = this.events.find(({ id }) => id === this.bookable.eventId);
       if (!event) return null;
