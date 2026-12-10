@@ -151,7 +151,7 @@
                         {{
                           $t(
                             `supervision.queue.wish.${
-                              item.isPublic ? "yes" : "no"
+                              item.wantsPublication ? "yes" : "no"
                             }`
                           )
                         }}
@@ -283,6 +283,7 @@ import FormatService from "@/services/FormatService";
 import pagedLoad from "@/mixins/pagedLoad";
 import { REVIEW_ACTIONS } from "@/utils/offerReview";
 import { reviewQueueLocation } from "@/utils/reviewQueueLink";
+import { wantsPublication } from "@/utils/bookablePublication";
 import {
   OFFER_TYPE_ICONS,
   OFFER_TYPE_VALUES,
@@ -434,6 +435,7 @@ export default {
             key: `${row.offerType}:${row.tenantId}:${row.offerId}`,
             tenant: row.tenantName || row.tenantId,
             location: reviewQueueLocation(row),
+            wantsPublication: wantsPublication(row),
           })),
           total: queue?.total,
         };

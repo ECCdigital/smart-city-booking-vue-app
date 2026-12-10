@@ -86,6 +86,7 @@ const USED = {
   customFieldDefinitions: {
     customFieldDefinitions: [{ id: "f1", label: "Anlass" }],
   },
+  sortPriority: { sortPriority: 70 },
 };
 
 const UNUSED = {
@@ -116,6 +117,7 @@ const UNUSED = {
   cancellation: { cancellationPolicy: { userCancellable: true } },
   requiredFields: { requiredFields: ["city", "address", "zipCode"] },
   customFieldDefinitions: { customFieldDefinitions: [] },
+  sortPriority: { sortPriority: 50 },
 };
 
 describe("expertOptionUsed - Schließsysteme", () => {
@@ -191,5 +193,42 @@ describe("expertOptionUsed", () => {
   it.each(Object.keys(USED))("%s is used as the table says", (option) => {
     expect(expertOptionUsed(option, fresh(USED[option]))).toBe(true);
     expect(expertOptionUsed(option, fresh(UNUSED[option]))).toBe(false);
+  });
+});
+
+describe("expertOptionShown - Sortierpriorität", () => {
+  it("hides the default 50 without expert mode", () => {
+    expect(shown("sortPriority", { stored: fresh() })).toBe(false);
+  });
+
+  it("shows a stored value off the default", () => {
+    expect(shown("sortPriority", { stored: fresh({ sortPriority: 70 }) })).toBe(
+      true
+    );
+  });
+
+  it("stays while the value as edited is off the default", () => {
+    expect(
+      shown("sortPriority", {
+        stored: fresh(),
+        current: fresh({ sortPriority: 60 }),
+      })
+    ).toBe(true);
+  });
+
+  it("shows the default 50 in expert mode", () => {
+    expect(shown("sortPriority", { expertMode: true })).toBe(true);
+  });
+
+  it("reads a bookable without a value as the default", () => {
+    expect(
+      shown("sortPriority", { stored: fresh({ sortPriority: undefined }) })
+    ).toBe(false);
+  });
+
+  it.each([0, 49, 51, 100])("reads %s as in use", (sortPriority) => {
+    expect(expertOptionUsed("sortPriority", fresh({ sortPriority }))).toBe(
+      true
+    );
   });
 });

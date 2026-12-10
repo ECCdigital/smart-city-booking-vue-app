@@ -2,7 +2,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import Vuex from "vuex";
 import { mountComponent } from "@tests/unit/support/mount";
 import { flushPromises, lifecycleError } from "@tests/unit/support/api";
-import { activeDialogText, dialogButton } from "@tests/unit/support/dialog";
+import {
+  activeDialog,
+  activeDialogText,
+  dialogButton,
+} from "@tests/unit/support/dialog";
 import toasts from "@/store/modules/toasts";
 
 vi.mock("@/store", () => ({
@@ -395,6 +399,96 @@ describe("BookingEdit", () => {
       });
     });
 
+    describe("a new price for a booking already paid", () => {
+      /**
+       * Paid at 30 € gross; the form's net total for its hour of Raum 1 is
+       * 25 €. Renames the booker and sets the net price to `netEur`.
+       */
+      async function editPaid(overrides = {}, netEur = 50) {
+        const { wrapper } = await mountEdit({
+          booking: booking({ status: "confirmed", priceEur: 30, ...overrides }),
+        });
+        saveAnswers({ data: {} });
+        await nameInput(wrapper).setValue("Max Muster");
+        if (netEur !== null) {
+          await wrapper
+            .findAllComponents({ name: "v-text-field" })
+            .wrappers.find(
+              (field) =>
+                field.props("label") === "Preis (netto, überschreibbar)"
+            )
+            .find("input")
+            .setValue(String(netEur));
+        }
+        await submit(wrapper);
+        return wrapper;
+      }
+
+      it("asks first, naming the paid and the new gross price", async () => {
+        const wrapper = await editPaid();
+
+        expect(ApiBookingService.updateBooking).not.toHaveBeenCalled();
+        const text = activeDialogText().replace(/\s/g, " ");
+        expect(text).toContain("Preis von 30,00 € zu 60,00 € ändert");
+        expect(text).toContain("Wollen Sie die Änderung speichern?");
+        expect(
+          activeDialog().querySelector("strong").textContent.replace(/\s/g, " ")
+        ).toBe("Preis von 30,00 € zu 60,00 € ändert");
+        expect(activeDialog().querySelector(".v-icon").className).toContain(
+          "mdi-alert"
+        );
+        wrapper.destroy();
+      });
+
+      it("names the dialog by its title", async () => {
+        const wrapper = await editPaid();
+
+        const dialog = activeDialog().closest('[role="dialog"]');
+        const title = document.getElementById(
+          dialog.getAttribute("aria-labelledby")
+        );
+        expect(title.textContent.trim()).toBe("Buchung bereits bezahlt");
+        wrapper.destroy();
+      });
+
+      it("saves once the admin confirms", async () => {
+        const wrapper = await editPaid();
+
+        dialogButton("Speichern").click();
+        await flushPromises();
+
+        expect(ApiBookingService.updateBooking).toHaveBeenCalledTimes(1);
+        expect(wrapper.emitted("saved")).toHaveLength(1);
+        wrapper.destroy();
+      });
+
+      it("drops the changes on Verwerfen and saves nothing", async () => {
+        const wrapper = await editPaid();
+
+        dialogButton("Verwerfen").click();
+        await flushPromises();
+
+        expect(ApiBookingService.updateBooking).not.toHaveBeenCalled();
+        expect(wrapper.vm.selectedBooking.name).toBe("Erika Muster");
+        wrapper.destroy();
+      });
+
+      it("does not ask where the net price stays, though the paid gross price differs from it", async () => {
+        const wrapper = await editPaid({}, null);
+
+        expect(activeDialog()).toBeFalsy();
+        expect(ApiBookingService.updateBooking).toHaveBeenCalledTimes(1);
+        wrapper.destroy();
+      });
+
+      it("does not ask for a booking not paid yet", async () => {
+        const wrapper = await editPaid({ status: "payment_due" });
+
+        expect(ApiBookingService.updateBooking).toHaveBeenCalledTimes(1);
+        wrapper.destroy();
+      });
+    });
+
     it("saves the comment of the series alone, not the series", async () => {
       const { wrapper } = await mountEdit({
         groupBooking: {
@@ -705,6 +799,25 @@ describe("BookingEdit", () => {
     function summary(wrapper) {
       return wrapper.findComponent({ name: "BookingEditSummary" }).text();
     }
+
+    it("adds the bookable's VAT to the net price in the summary", async () => {
+      const room = booking().bookableItems[0];
+      const { wrapper } = await mountEdit({
+        booking: booking({
+          bookableItems: [
+            {
+              ...room,
+              _bookableUsed: { ...room._bookableUsed, priceValueAddedTax: 19 },
+            },
+          ],
+        }),
+      });
+
+      const text = summary(wrapper).replace(/\s+/g, "");
+      expect(text).toContain("Preis(netto)25,00€");
+      expect(text).toContain("zzgl.Umsatzsteuer19%4,75€");
+      expect(text).toContain("Preis(brutto)29,75€");
+    });
 
     it("shows no conflict for a begin in the past", async () => {
       ApiCheckoutService.validateCheckoutItem.mockRejectedValue(

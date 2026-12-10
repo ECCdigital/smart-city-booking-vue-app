@@ -26,7 +26,7 @@
               <MediaReferenceField
                 v-model="teaserImage"
                 label="Titelbild der Veranstaltung"
-                :public-only="isPublic"
+                :public-only="publicOnly"
                 public-only-reason="Diese Veranstaltung ist öffentlich sichtbar — interne Medien können hier nicht gespeichert werden."
                 empty-label="Kein Titelbild ausgewählt"
               />
@@ -173,6 +173,7 @@ import {
 } from "vee-validate";
 import Pager from "@/components/Events/Form/Pager";
 import ApiEventService from "@/services/api/ApiEventService";
+import { loadEventFlags } from "@/utils/eventFlags";
 import Tiptap from "@/components/Tiptap";
 import MediaReferenceField from "@/components/Media/MediaReferenceField.vue";
 
@@ -220,14 +221,8 @@ export default {
     removeTags(item) {
       this.eventTags.splice(this.eventTags.indexOf(item), 1);
     },
-    fetchFlags() {
-      ApiEventService.getFlags()
-        .then((response) => {
-          this.api.flags = (response?.data || []).filter(Boolean);
-        })
-        .catch((error) => {
-          console.error(error);
-        });
+    async fetchFlags() {
+      this.api.flags = await loadEventFlags();
     },
     fetchTags() {
       ApiEventService.getTags()
@@ -241,13 +236,9 @@ export default {
   },
   computed: {
     ...mapGetters({
+      publicOnly: "events/wantsPublication",
       tenantId: "tenants/currentTenantId",
     }),
-    // A publicly listed event carries public media only — the reference guard
-    // of the backend refuses the save otherwise (§4.3).
-    isPublic() {
-      return Boolean(this.$store.state.events.form.isPublic);
-    },
     name: {
       get() {
         return this.$store.state.events.form.information.name;

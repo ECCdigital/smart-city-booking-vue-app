@@ -20,6 +20,18 @@ export default {
   },
 
   /**
+   * The instance catalog and the portal mode as the public reads them: what
+   * a tenant's staff, without the right on the instance catalog, learn of
+   * whether the catalog lists their offers (`catalogAbsenceReason`).
+   */
+  getPublicCatalog() {
+    return ApiClient.get("api/catalog/public");
+  },
+  getPortalMode() {
+    return ApiClient.get("api/catalog/mode");
+  },
+
+  /**
    * The Hero Editor's three routes. It reads and writes the Hero Layout and
    * the Background through them, never through `getCatalog`: the read route
    * derives the Default Hero Layout while the catalog stores none and

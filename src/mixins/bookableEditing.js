@@ -3,6 +3,7 @@ import { createTenantAccessPoints } from "@/services/TenantAccessPoints";
 import { expertOptionShownIn } from "@/utils/bookableExpertMode";
 import { providerTakesOver } from "@/utils/bookableExternalProviders";
 import { customerUploadsEnabled } from "@/utils/customerUploads";
+import { wantsPublication } from "@/utils/bookablePublication";
 import { BOOKABLE_RULE_NAMES, bookableRules } from "@/utils/bookableValidation";
 
 /**
@@ -41,6 +42,13 @@ export default {
     bookable: { type: Object, required: true },
   },
   computed: {
+    /**
+     * The Veröffentlichungswunsch: listed on websites or in the catalog. With
+     * it, the bookable's media must be public.
+     */
+    wantsPublication() {
+      return wantsPublication(this.bookable);
+    },
     /** The rules of `bookableValidation` by name, as a field takes them. */
     fieldRules() {
       const translate = (key, params) => this.$t(key, params);

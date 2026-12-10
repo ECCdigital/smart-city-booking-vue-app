@@ -119,4 +119,73 @@ describe("BookableEditCheckoutBookables (Zusatzobjekte)", () => {
       "Keine Auswahl möglich – Sie haben keinen Zugriff auf Buchungsobjekte."
     );
   });
+
+  describe("an entry whose bookable is gone", () => {
+    const ORPHAN = { bookableId: "X", mandatory: true };
+    const CHAIRS = { bookableId: "b3", mandatory: false };
+
+    it("shows it with its id and that it is mandatory, not to change", async () => {
+      const { wrapper } = await mountArea([ORPHAN, CHAIRS]);
+
+      const missing = find(wrapper, "checkout-missing");
+      expect(missing.text()).toContain("Buchungsobjekt nicht vorhanden");
+      expect(missing.find(".v-chip").text()).toBe("ID: X");
+      const checkbox = find(wrapper, "checkout-missing-mandatory").find(
+        "input"
+      );
+      expect(checkbox.attributes("aria-checked")).toBe("true");
+      expect(checkbox.attributes("disabled")).toBeDefined();
+      const hint = find(wrapper, "checkout-missing-hint");
+      expect(hint.text()).toBe(
+        "Dieses Buchungsobjekt ist nicht buchbar, bis Sie den Eintrag entfernen."
+      );
+      expect(hint.find(".v-icon").classes()).toContain("mdi-alert");
+      expect(missing.find(".v-icon.mdi-alert-outline").exists()).toBe(false);
+      expect(missing.element.contains(hint.element)).toBe(false);
+      expect(wrapper.text()).toContain("Bestuhlung");
+    });
+
+    it("leaves an optional one unticked and without the hint", async () => {
+      const { wrapper } = await mountArea([{ ...ORPHAN, mandatory: false }]);
+
+      expect(
+        find(wrapper, "checkout-missing-mandatory")
+          .find("input")
+          .attributes("aria-checked")
+      ).toBe("false");
+      expect(find(wrapper, "checkout-missing-hint").exists()).toBe(false);
+    });
+
+    it("removes it, leaving the others", async () => {
+      const { wrapper, patches } = await mountArea([ORPHAN, CHAIRS]);
+
+      await find(wrapper, "checkout-missing")
+        .find("[data-test='checkout-remove']")
+        .trigger("click");
+
+      expect(lastPatch(patches)).toEqual({ checkoutBookableIds: [CHAIRS] });
+    });
+
+    it("names none missing while the bookables still load", async () => {
+      ApiBookablesService.getBookables.mockReturnValue(new Promise(() => {}));
+      const { wrapper } = await mountArea([ORPHAN, CHAIRS]);
+
+      expect(find(wrapper, "checkout-missing").exists()).toBe(false);
+    });
+
+    it("names none missing when the bookables are denied", async () => {
+      ApiBookablesService.getBookables.mockRejectedValue(forbiddenError());
+      const { wrapper } = await mountArea([ORPHAN, CHAIRS]);
+
+      expect(find(wrapper, "checkout-missing").exists()).toBe(false);
+    });
+
+    it("names none missing when the bookables fail to load", async () => {
+      ApiBookablesService.getBookables.mockRejectedValue(new Error("down"));
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      const { wrapper } = await mountArea([ORPHAN, CHAIRS]);
+
+      expect(find(wrapper, "checkout-missing").exists()).toBe(false);
+    });
+  });
 });

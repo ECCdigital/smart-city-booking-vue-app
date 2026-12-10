@@ -202,6 +202,13 @@ const ALL_SECTIONS = [
     labelKey: "bookable.areas.bookingNotes.title",
     type: "scroll",
   },
+  {
+    tabKey: "additional",
+    id: "additional-sort-priority",
+    labelKey: "bookable.areas.sortPriority.title",
+    type: "scroll",
+    expertOption: "sortPriority",
+  },
 ];
 
 const everyOption = () => true;

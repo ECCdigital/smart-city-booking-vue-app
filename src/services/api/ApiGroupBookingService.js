@@ -41,6 +41,27 @@ export default {
     );
     return response.data;
   },
+  /**
+   * Accepts every open withdrawal request of a series at once, naming the
+   * hooks of the requests the staff saw; others open by now are a 409.
+   */
+  async acceptWithdrawal(groupBookingId, withdrawalRequestIds) {
+    const t = store.getters["tenants/currentTenantId"];
+    const response = await ApiClient.post(
+      `api/${t}/group-bookings/${groupBookingId}/accept-withdrawal`,
+      { withdrawalRequestIds }
+    );
+    return response.data;
+  },
+  /** Rejects the open withdrawal request of a series, for all its members. */
+  async rejectWithdrawal(groupBookingId, reason) {
+    const t = store.getters["tenants/currentTenantId"];
+    const response = await ApiClient.post(
+      `api/${t}/group-bookings/${groupBookingId}/reject-withdrawal`,
+      { reason }
+    );
+    return response.data;
+  },
   async rejectGroupBooking(
     tenantId,
     groupBookingId,
@@ -117,6 +138,33 @@ export default {
     const t = tenantId || store.getters["tenants/currentTenantId"];
     const response = await ApiClient.post(
       `api/${t}/group-bookings/${groupBookingId}/invoice?sendEmail=${sendEmail}`,
+      {}
+    );
+    return response.data;
+  },
+  /** "Keine neue Rechnung" for the series' aggregated invoice: hides the notice on every member. */
+  async dismissGroupInvoiceNotice(tenantId, groupBookingId) {
+    const t = tenantId || store.getters["tenants/currentTenantId"];
+    const response = await ApiClient.post(
+      `api/${t}/group-bookings/${groupBookingId}/invoice-notice/dismiss`,
+      {}
+    );
+    return response.data;
+  },
+  /** Sends the booker the series' aggregated payment link again, for the current total. */
+  async sendGroupPaymentLink(tenantId, groupBookingId) {
+    const t = tenantId || store.getters["tenants/currentTenantId"];
+    const response = await ApiClient.post(
+      `api/${t}/group-bookings/${groupBookingId}/payment-link/send`,
+      {}
+    );
+    return response.data;
+  },
+  /** "Nicht versenden" for the series: hides the payment-link notice on every member. */
+  async dismissGroupPaymentLinkNotice(tenantId, groupBookingId) {
+    const t = tenantId || store.getters["tenants/currentTenantId"];
+    const response = await ApiClient.post(
+      `api/${t}/group-bookings/${groupBookingId}/payment-link-notice/dismiss`,
       {}
     );
     return response.data;

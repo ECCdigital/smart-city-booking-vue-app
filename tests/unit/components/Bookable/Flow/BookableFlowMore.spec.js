@@ -33,6 +33,7 @@ const stubs = Object.fromEntries(
     "BookableEditUploadFields",
     "BookableEditRequiredFields",
     "BookableEditBookingNotes",
+    "BookableEditSortPriority",
   ].map((name) => [name, area(name)])
 );
 
@@ -86,6 +87,7 @@ describe("BookableFlowMore - the step „Weitere Einstellungen“", () => {
       "customFields",
       "requiredFields",
       "bookingNotes",
+      "sortPriority",
     ]);
   });
 

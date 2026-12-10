@@ -83,7 +83,7 @@
         </v-alert>
         <MediaReferenceList
           :value="images"
-          :public-only="!!bookable.isPublic"
+          :public-only="wantsPublication"
           :public-only-reason="$t('bookable.identity.images-public-only')"
           @input="patch({ images: $event })"
         />
@@ -158,6 +158,61 @@
           data-test="flow-event"
           @change="patch({ eventId: $event || '' })"
         />
+        <!-- Live region: a screen reader reads the line once an event is
+             chosen. -->
+        <div aria-live="polite">
+          <v-alert
+            v-if="eventListingKey"
+            color="info"
+            text
+            dense
+            icon="mdi-information-outline"
+            class="bookable-basics__event-listing"
+            data-test="flow-event-listing"
+          >
+            <div class="text-subtitle-1 font-weight-medium mb-2">
+              {{ $t("bookable.identity.event-listing.title") }}
+            </div>
+            <div class="text-body-2" data-test="flow-event-listing-text">
+              {{ $t(eventListingKey) }}
+            </div>
+            <!-- The ticket's own switches, shown only: they are set in
+                 „Veröffentlichung“. The icon is decoration; the hidden text
+                 tells a screen reader the state. -->
+            <div
+              class="bookable-basics__ticket-listing text-body-2"
+              data-test="flow-ticket-listing"
+            >
+              <span class="bookable-basics__ticket-label">
+                {{ $t("bookable.identity.event-listing.ticket") }}
+              </span>
+              <span
+                v-for="channel in ticketChannels"
+                :key="channel.field"
+                class="bookable-basics__ticket-channel"
+                :data-test="`flow-ticket-listing-${channel.field}`"
+              >
+                <v-icon small color="info" aria-hidden="true">
+                  {{
+                    channel.on
+                      ? "mdi-checkbox-marked-outline"
+                      : "mdi-checkbox-blank-outline"
+                  }}
+                </v-icon>
+                <span>{{ $t(channel.label) }}</span>
+                <span class="d-sr-only">
+                  {{
+                    $t(
+                      channel.on
+                        ? "bookable.identity.event-listing.shown"
+                        : "bookable.identity.event-listing.not-shown"
+                    )
+                  }}
+                </span>
+              </span>
+            </div>
+          </v-alert>
+        </div>
       </div>
 
       <div v-if="tagsShown" class="bookable-basics__field" data-field="tags">
@@ -212,6 +267,33 @@ export default {
     return { events: [], tagsAvailable: [], flagsAvailable: [] };
   },
   computed: {
+    /** The ticket's listing switches, in the order of „Veröffentlichung“. */
+    ticketChannels() {
+      return [
+        ["isPublic", "websites-label"],
+        ["isListedInCatalog", "catalog-label"],
+      ].map(([field, label]) => ({
+        field,
+        label: `bookable.identity.event-listing.${label}`,
+        on: this.bookable[field] === true,
+      }));
+    },
+    /**
+     * Where the chosen event is listed, as one line beneath the picker: on
+     * websites, in the catalog, in both or in neither. Nothing while no
+     * event is chosen or the chosen one is not among the tenant's.
+     */
+    eventListingKey() {
+      const event = this.events.find(({ id }) => id === this.bookable.eventId);
+      if (!event) return null;
+      const onWebsites = event.isPublic === true;
+      const inCatalog = event.isListedInCatalog === true;
+      let where = "none";
+      if (onWebsites && inCatalog) where = "both";
+      else if (onWebsites) where = "websites";
+      else if (inCatalog) where = "catalog";
+      return `bookable.identity.event-listing.${where}`;
+    },
     typeItems() {
       const types = FLOW_BOOKABLE_TYPES.includes(this.bookable.type)
         ? FLOW_BOOKABLE_TYPES
@@ -344,6 +426,24 @@ export default {
   font-size: var(--scb-font-size-xs);
   line-height: var(--scb-line-height-base);
   color: var(--scb-text-muted);
+}
+.bookable-basics__event-listing {
+  margin: var(--scb-space-3) 0 0;
+}
+.bookable-basics__ticket-listing {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--scb-space-4);
+  margin-top: var(--scb-space-4);
+}
+.bookable-basics__ticket-label {
+  font-weight: var(--scb-font-weight-semibold);
+}
+.bookable-basics__ticket-channel {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--scb-space-1);
 }
 .bookable-basics__url {
   word-break: break-all;

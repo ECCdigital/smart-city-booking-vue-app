@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import i18n from "@/language/index";
 import {
+  listingBadgeKey,
   publicationEffectKey,
   publicationOutcome,
   submitsOnSave,
+  wantsPublication,
 } from "@/utils/bookablePublication";
 
 const EFFECT = "bookable.publication.effect";
@@ -285,4 +287,80 @@ describe("publicationOutcome", () => {
       expect(publicationOutcome(saved(true, false), null, level)).toBe("draft");
     }
   );
+});
+
+// „Auf Webseiten anzeigen“ and „Im Katalog
+// anzeigen“, freely combined; either one is the Veröffentlichungswunsch.
+describe("wantsPublication", () => {
+  it.each([
+    [true, true, true],
+    [true, false, true],
+    [false, true, true],
+    [false, false, false],
+  ])(
+    "reads Auf Webseiten %s and Im Katalog %s as a wish %s",
+    (isPublic, isListedInCatalog, wish) => {
+      expect(wantsPublication({ isPublic, isListedInCatalog })).toBe(wish);
+    }
+  );
+
+  it("reads a missing offer or anything but true as no wish", () => {
+    expect(wantsPublication(null)).toBe(false);
+    expect(wantsPublication({ isPublic: "yes", isListedInCatalog: 1 })).toBe(
+      false
+    );
+  });
+});
+
+describe("listingBadgeKey", () => {
+  const LISTING = "bookable.publication.listing";
+
+  it.each([
+    [true, true, null],
+    [true, false, `${LISTING}.not-in-catalog`],
+    [false, true, `${LISTING}.not-on-websites`],
+    [false, false, `${LISTING}.hidden`],
+  ])(
+    "badges Auf Webseiten %s and Im Katalog %s as %s",
+    (isPublic, isListedInCatalog, key) => {
+      expect(listingBadgeKey({ isPublic, isListedInCatalog })).toBe(key);
+    }
+  );
+
+  it("has words for every badge", () => {
+    ["hidden", "not-on-websites", "not-in-catalog"].forEach((key) =>
+      expect(i18n.te(`${LISTING}.${key}`)).toBe(true)
+    );
+  });
+});
+
+describe("the catalog switch alone", () => {
+  const catalogOnly = (status = null) => ({
+    isBookable: true,
+    isPublic: false,
+    isListedInCatalog: true,
+    review: status ? { status } : null,
+  });
+
+  it("lists the offer for a free tenant", () => {
+    expect(publicationEffectKey(catalogOnly(), "free")).toBe(
+      "bookable.publication.effect.listed"
+    );
+  });
+
+  it("submits an offer without a review under supervision", () => {
+    expect(submitsOnSave(catalogOnly(), "supervised")).toBe(true);
+    expect(publicationEffectKey(catalogOnly(), "supervised")).toBe(
+      "bookable.publication.effect.after-approval.listed"
+    );
+  });
+
+  it("is noted as a wish of a pending tenant", () => {
+    expect(publicationOutcome(catalogOnly(), null, "pending")).toBe("noted");
+  });
+
+  it("is a change of the switches, not kept", () => {
+    const before = { ...catalogOnly(), isListedInCatalog: false };
+    expect(publicationOutcome(catalogOnly(), before, "free")).toBe("published");
+  });
 });

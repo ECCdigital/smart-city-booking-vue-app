@@ -8,6 +8,20 @@ vi.mock("@/services/api/ApiReviewService", () => ({
   default: { submit: vi.fn(), decide: vi.fn(), getReview: vi.fn() },
 }));
 
+// The catalog of the tenant is unknown here: the catalog switch stays usable.
+vi.mock("@/services/api/ApiCatalogService", () => ({
+  default: {
+    getPortalMode: vi.fn(() => Promise.reject(new Error("offline"))),
+    getPublicCatalog: vi.fn(() => Promise.reject(new Error("offline"))),
+  },
+}));
+
+vi.mock("@/services/api/ApiTenantService", () => ({
+  default: {
+    getTenant: vi.fn(() => Promise.reject(new Error("offline"))),
+  },
+}));
+
 vi.mock("@/services/permissions/TenantPermissionService", () => ({
   default: {
     reviewViewer: vi.fn(() => ({ tenantOwner: true, instanceOwner: false })),
@@ -20,7 +34,8 @@ import BookableEditPublication from "@/components/Bookable/Edit/BookableEditPubl
 const find = (wrapper, test) => wrapper.find(`[data-test='${test}']`);
 
 const BUCHBAR = "Buchbar";
-const OEFFENTLICH = "Öffentlich anzeigen";
+const WEBSEITEN = "Auf Webseiten anzeigen";
+const KATALOG = "Im Katalog anzeigen";
 const SUBMITS = "Beim Speichern wird das Angebot zur Prüfung eingereicht.";
 
 const bookable = (overrides = {}) =>
@@ -30,6 +45,7 @@ const bookable = (overrides = {}) =>
     title: "Saal",
     isBookable: false,
     isPublic: false,
+    isListedInCatalog: false,
     review: null,
     ...overrides,
   }).toPlain();
@@ -49,14 +65,22 @@ beforeEach(() => {
 });
 
 describe("BookableEditPublication", () => {
-  it("asks who can find and book the bookable, with two switches", () => {
-    const { wrapper } = mountPublication({ isBookable: true });
+  it("asks who can find and book the bookable, with three switches", () => {
+    const { wrapper } = mountPublication({
+      isBookable: true,
+      isListedInCatalog: true,
+    });
 
     expect(find(wrapper, "publication-question").text()).toBe(
       "Wer kann das Buchungsobjekt finden und buchen?"
     );
     expect(isOn(wrapper, BUCHBAR)).toBe(true);
-    expect(isOn(wrapper, OEFFENTLICH)).toBe(false);
+    expect(isOn(wrapper, WEBSEITEN)).toBe(false);
+    expect(isOn(wrapper, KATALOG)).toBe(true);
+    expect(wrapper.text()).toContain(
+      "Erscheint auf eingebundenen Webseiten und in Feeds."
+    );
+    expect(wrapper.text()).toContain("Erscheint im Katalog.");
   });
 
   it("hands on each switch on its own, as a partial patch", async () => {
@@ -69,15 +93,19 @@ describe("BookableEditPublication", () => {
       isBookable: true,
     });
 
-    await toggleSwitch(wrapper, OEFFENTLICH);
+    await toggleSwitch(wrapper, WEBSEITEN);
     expect(lastPatch(patches)).toEqual({ isPublic: true });
+
+    await toggleSwitch(wrapper, KATALOG);
+    expect(lastPatch(patches)).toEqual({ isListedInCatalog: true });
 
     await toggleSwitch(wrapper, BUCHBAR);
     expect(lastPatch(patches)).toEqual({ isBookable: false });
 
     expect(handedIn).toEqual(stored);
     expect(isOn(wrapper, BUCHBAR)).toBe(false);
-    expect(isOn(wrapper, OEFFENTLICH)).toBe(true);
+    expect(isOn(wrapper, WEBSEITEN)).toBe(true);
+    expect(isOn(wrapper, KATALOG)).toBe(true);
   });
 
   it.each([
@@ -102,7 +130,7 @@ describe("BookableEditPublication", () => {
       "Das Buchungsobjekt wird nicht öffentlich angezeigt und ist nicht buchbar.",
     ],
   ])(
-    "says for a free tenant with Buchbar %s and Im Katalog %s what follows",
+    "says for a free tenant with Buchbar %s and Auf Webseiten %s what follows",
     (isBookable, isPublic, text) => {
       const { wrapper } = mountPublication({ isBookable, isPublic });
 
@@ -110,10 +138,21 @@ describe("BookableEditPublication", () => {
     }
   );
 
+  it("reads the catalog alone as listed, like the websites", () => {
+    const { wrapper } = mountPublication({
+      isBookable: true,
+      isListedInCatalog: true,
+    });
+
+    expect(effect(wrapper)).toBe(
+      "Das Buchungsobjekt wird öffentlich angezeigt und ist buchbar."
+    );
+  });
+
   it("follows the switches with its line at once", async () => {
     const { wrapper } = mountPublication({ isBookable: true });
 
-    await toggleSwitch(wrapper, OEFFENTLICH);
+    await toggleSwitch(wrapper, WEBSEITEN);
 
     expect(effect(wrapper)).toBe(
       "Das Buchungsobjekt wird öffentlich angezeigt und ist buchbar."
@@ -154,10 +193,22 @@ describe("BookableEditPublication", () => {
     });
     expect(wrapper.text()).not.toContain(SUBMITS);
 
-    await toggleSwitch(wrapper, OEFFENTLICH);
+    await toggleSwitch(wrapper, WEBSEITEN);
 
     expect(find(wrapper, "publication-submits").text()).toBe(SUBMITS);
     expect(find(wrapper, "review-unsaved").exists()).toBe(false);
+  });
+
+  it("says under supervision that the catalog alone submits too", async () => {
+    const { wrapper } = mountPublication({
+      id: undefined,
+      level: "supervised",
+      isBookable: true,
+    });
+
+    await toggleSwitch(wrapper, KATALOG);
+
+    expect(find(wrapper, "publication-submits").text()).toBe(SUBMITS);
   });
 
   it.each([
