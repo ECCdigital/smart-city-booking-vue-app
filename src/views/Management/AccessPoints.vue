@@ -158,12 +158,15 @@ export default {
 
       try {
         await ApiTenantService.submitTenant({ ...this.tenant, applications });
-        this.tenant.applications = applications;
+        // The secret fields hand on the marker for what is now stored; the
+        // tenant and the snapshot take it in.
+        this.secretsSaved.count += 1;
+        await this.$nextTick();
+        this.tenant.applications = this.mergedApps();
         this.originalSnapshot = JSON.stringify({
           tenant: this.tenant,
           apps: this.apps,
         });
-        this.secretsSaved.count += 1;
         await this.addToast(
           ToastService.createToast(
             "accessPoint.management.toasts.tenantSaved",
