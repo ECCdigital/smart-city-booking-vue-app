@@ -26,27 +26,16 @@
           </div>
         </template>
       </v-switch>
-      <v-switch
-        :input-value="bookable.isPublic === true"
-        :label="$t('bookable.publication.public.label')"
-        hide-details
-        color="primary"
-        class="publication__switch"
-        data-test="publication-public"
-        data-field="isPublic"
-        @change="patch({ isPublic: $event === true })"
-      >
-        <template v-slot:label>
-          <div>
-            <div class="font-weight-medium">
-              {{ $t("bookable.publication.public.label") }}
-            </div>
-            <div class="text-caption text--secondary">
-              {{ $t("bookable.publication.public.hint") }}
-            </div>
-          </div>
-        </template>
-      </v-switch>
+      <!-- The two listing switches stay together: all three in one row where
+           there is room, else „Buchbar“ above them, else one per row. -->
+      <div class="publication__listing" data-test="publication-listing">
+        <OfferListingSwitches
+          :is-public="bookable.isPublic === true"
+          :is-listed-in-catalog="bookable.isListedInCatalog === true"
+          :tenant-id="bookable.tenantId || null"
+          @patch="patch"
+        />
+      </div>
     </div>
 
     <p class="publication__effect" data-test="publication-effect">
@@ -54,6 +43,18 @@
         mdi-information-outline
       </v-icon>
       <span>{{ $t(effectKey) }}</span>
+    </p>
+    <p
+      v-if="missingCheckoutBookable"
+      class="publication__effect publication__effect--warning"
+      data-test="publication-missing-checkout-bookable"
+    >
+      <v-icon small color="warning" class="publication__effect-icon">
+        mdi-alert
+      </v-icon>
+      <span>
+        {{ $t("bookable.publication.effect.missing-checkout-bookable") }}
+      </span>
     </p>
 
     <p
@@ -77,7 +78,7 @@
       :offer-type="offerType"
       :offer-id="bookable.id"
       :review="bookable.review"
-      :is-public="bookable.isPublic === true"
+      :is-public="wantsPublication"
       :supervision-level="level"
       :show-effect="false"
       :show-unsaved="!submits"
@@ -87,6 +88,7 @@
 </template>
 
 <script>
+import OfferListingSwitches from "@/components/Publication/OfferListingSwitches.vue";
 import OfferReviewPanel from "@/components/Supervision/OfferReviewPanel.vue";
 import bookableEditing from "@/mixins/bookableEditing";
 import { publicationWishHintKey } from "@/utils/offerReview";
@@ -98,9 +100,11 @@ import { OFFER_TYPES } from "@/utils/supervision";
 
 /**
  * „Veröffentlichung“ (ECCdigital/tickets#362): who can find the bookable
- * and who can book it. Two independent switches, „Buchbar“ and „Im Katalog
- * listen“, so every combination - „nur per Direktlink buchbar“ too - can be
- * set; beneath them always one line of what follows (`publicationEffectKey`).
+ * and who can book it. Independent switches, „Buchbar“ and the listing
+ * switches „Auf Webseiten anzeigen“ and „Im Katalog anzeigen“
+ * (`OfferListingSwitches`), so every combination - „nur per Direktlink
+ * buchbar“ too - can be set; beneath them always one line of what follows
+ * (`publicationEffectKey`).
  * Under supervision the Prüfstatus, the hint on the Veröffentlichungswunsch
  * and, while saving submits the offer, that it will.
  *
@@ -111,11 +115,16 @@ import { OFFER_TYPES } from "@/utils/supervision";
  */
 export default {
   name: "BookableEditPublication",
-  components: { OfferReviewPanel },
+  components: { OfferListingSwitches, OfferReviewPanel },
   mixins: [bookableEditing],
   props: {
     /** The tenant's Aufsichtsstufe; unknown reads as free. */
     level: { type: String, default: null },
+    /**
+     * A Pflicht-Zusatz is gone, so the checkout refuses the bookable whatever
+     * the switches say; named right below their effect.
+     */
+    missingCheckoutBookable: { type: Boolean, default: false },
   },
   data() {
     return { offerType: OFFER_TYPES.BOOKABLE };
@@ -149,11 +158,21 @@ export default {
   gap: 0 var(--scb-space-6);
 }
 
-.publication__switch {
+/* `.v-input` outweighs Vuetify's `flex: 0 1 auto` on selection controls. */
+.publication__switch.v-input {
   flex: 1 1 220px;
   max-width: 360px;
   margin-top: var(--scb-space-1);
   padding-top: 0;
+}
+
+/* Room for both of its switches (2 × 220px and the gap) before it shares
+   a row with „Buchbar“; narrower, its own switches wrap. */
+.publication__listing {
+  display: flex;
+  flex: 2 1 calc(440px + var(--scb-space-6));
+  flex-wrap: wrap;
+  gap: 0 var(--scb-space-6);
 }
 
 /* The line that follows from the switches: the one sentence to read. */
@@ -170,8 +189,17 @@ export default {
   border-radius: var(--scb-radius-control);
 }
 
+/* As high as one line of the text, the glyph centred in it: the icon stands
+   level with the first line, also when the text wraps. */
 .publication__effect-icon {
-  margin-top: 2px;
+  flex: 0 0 auto;
+  height: calc(var(--scb-font-size-sm) * var(--scb-line-height-base));
+  align-items: center;
+}
+
+.publication__effect--warning {
+  margin-top: var(--scb-space-2);
+  background-color: var(--scb-warning-tint);
 }
 
 .publication__note {

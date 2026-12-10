@@ -1,4 +1,5 @@
 import { expertOptionUsed } from "@/utils/bookableExpertMode";
+import { DEFAULT_SORT_PRIORITY } from "@/entities/bookable";
 
 /*
  * The areas of a bookable that have no step of their own in the guided flow
@@ -188,6 +189,15 @@ const AREA_LIST = [
       textPart(
         shortened(plainText(bookable.bookingNotes), NOTES_SUMMARY_LENGTH)
       ),
+    ],
+  }),
+  expertArea("sortPriority", "sortPriority", {
+    tabKey: "additional",
+    sectionId: "additional-sort-priority",
+    summary: (bookable) => [
+      wordPart(`${AREAS}.sortPriority.summary`, {
+        value: bookable.sortPriority ?? DEFAULT_SORT_PRIORITY,
+      }),
     ],
   }),
 ];

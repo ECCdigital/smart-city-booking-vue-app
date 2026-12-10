@@ -16,6 +16,7 @@ import BookableEditCustomFields from "@/components/Bookable/Edit/BookableEditCus
 import BookableEditRequiredFields from "@/components/Bookable/Edit/BookableEditRequiredFields.vue";
 import BookableEditBookingNotes from "@/components/Bookable/Edit/BookableEditBookingNotes.vue";
 import BookableEditUploadFields from "@/components/Bookable/Edit/BookableEditUploadFields.vue";
+import BookableEditSortPriority from "@/components/Bookable/Edit/BookableEditSortPriority.vue";
 import { BOOKABLE_AREAS } from "@/utils/bookableAreas";
 
 /**
@@ -51,6 +52,10 @@ export const AREA_COMPONENTS = Object.freeze({
   bookingNotes: {
     comp: BookableEditBookingNotes,
     icon: "mdi-information-variant",
+  },
+  sortPriority: {
+    comp: BookableEditSortPriority,
+    icon: "mdi-sort-numeric-descending",
   },
 });
 
@@ -213,6 +218,10 @@ export const BOOKABLE_EDIT_TABS = Object.freeze([
     key: "additional",
     labelKey: "bookable.edit.tabs.additional",
     icon: "mdi-dots-horizontal",
-    cards: [areaCard("requiredFields"), areaCard("bookingNotes")],
+    cards: [
+      areaCard("requiredFields"),
+      areaCard("bookingNotes"),
+      areaCard("sortPriority"),
+    ],
   },
 ]);

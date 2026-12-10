@@ -829,6 +829,7 @@ const APPROVAL_ROWS = [
 const PUBLICATION_ROWS = [
   ["isBookable", "bookable.publication.bookable.label"],
   ["isPublic", "bookable.publication.public.label"],
+  ["isListedInCatalog", "bookable.publication.catalog.label"],
 ].map(([key, label]) => ({
   key,
   label,

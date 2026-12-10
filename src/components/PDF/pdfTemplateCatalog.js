@@ -482,6 +482,9 @@ export const PDF_TEMPLATE_CATALOG = {
         label: "{{{bookingEntries}}}",
         variables: ["bookingEntries"],
         partials: ["pdfBookingItemsTable", "pdfAggregatedReceiptTable"],
+        // The backend refuses a receipt template without its table
+        // (validateTemplate), so the editor does not take it over either.
+        blocking: true,
         combinations: [
           {
             variables: ["bookingItemsTable"],
@@ -703,6 +706,19 @@ export function stripVariableChips(html) {
   return String(html || "").replace(
     /<span[^>]*\bdata-variable\b[^>]*>([\s\S]*?)<\/span>/gi,
     "$1"
+  );
+}
+
+/**
+ * The required parts without which the backend refuses the template, those
+ * marked `blocking`; the editor does not take the template over without them.
+ */
+export function findBlockingMissingVariables(html, requiredVariables) {
+  return findMissingRequiredVariables(
+    html,
+    (requiredVariables || []).filter(
+      (requirement) => requirement && requirement.blocking
+    )
   );
 }
 

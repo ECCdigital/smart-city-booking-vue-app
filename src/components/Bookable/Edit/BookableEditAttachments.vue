@@ -30,7 +30,7 @@ export default {
     <MediaAttachmentList
       ref="list"
       :value="attachments"
-      :public-only="!!bookable.isPublic"
+      :public-only="wantsPublication"
       :public-only-reason="$t('bookable.areas.attachments.publicOnlyReason')"
       @input="patch({ attachments: $event })"
     />

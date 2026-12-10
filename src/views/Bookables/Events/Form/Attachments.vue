@@ -12,7 +12,7 @@
           <MediaAttachmentList
             ref="list"
             v-model="attachments"
-            :public-only="isPublic"
+            :public-only="publicOnly"
             public-only-reason="Diese Veranstaltung ist öffentlich sichtbar — interne Medien können hier nicht gespeichert werden."
           />
         </v-container>
@@ -23,7 +23,7 @@
 </template>
 
 <script>
-import { mapActions } from "vuex";
+import { mapActions, mapGetters } from "vuex";
 import { ValidationObserver } from "vee-validate";
 import { v4 as uuidv4 } from "uuid";
 import Pager from "@/components/Events/Form/Pager";
@@ -86,9 +86,7 @@ export default {
     }),
   },
   computed: {
-    isPublic() {
-      return Boolean(this.$store.state.events.form.isPublic);
-    },
+    ...mapGetters({ publicOnly: "events/wantsPublication" }),
     attachments: {
       get() {
         return this.$store.state.events.form.attachments;
