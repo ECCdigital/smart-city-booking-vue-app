@@ -105,7 +105,7 @@ import { catalogForSave } from "@/utils/instanceCatalog";
 import { legalDocumentsForSave } from "@/utils/instanceLegalDocuments";
 import i18n from "@/language/index";
 import { getApiErrorMessage } from "@/services/api/apiErrorMessage";
-import { handOnStoredSecrets } from "@/utilities/stored-secret";
+import { handOnStoredSecrets, STORED_SECRET } from "@/utilities/stored-secret";
 
 export default {
   name: "Instances",
@@ -457,6 +457,18 @@ export default {
         console.error("Could not reload the public instance", error);
       }
     },
+    /**
+     * The instance's applications with the marker for what is stored now in
+     * place of a card authentication's typed API token. Its field edits a
+     * copy in a dialog, so the marker does not reach the instance through it.
+     */
+    storedApps() {
+      return this.instance.applications.map((app) =>
+        app.type === "card-auth" && app.apiToken
+          ? { ...app, apiToken: STORED_SECRET }
+          : app
+      );
+    },
     /** Tells the open tab that its values are saved, if it wants to know. */
     notifySaved() {
       const child = this.$refs.activeChild;
@@ -484,6 +496,7 @@ export default {
         await this.refreshPublicInstance();
         await ApiCatalogService.updateCatalog(this.catalogPayload());
         await handOnStoredSecrets(this.secretsSaved);
+        this.instance.applications = this.storedApps();
         this.originalSnapshot = JSON.stringify({
           instance: this.instance,
           catalog: this.catalog,
