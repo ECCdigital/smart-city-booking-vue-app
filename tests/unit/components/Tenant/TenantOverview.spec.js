@@ -220,6 +220,34 @@ describe("TenantOverview, a save refused for a stored secret", () => {
     expect(field(wrapper, "Passwort").classes()).toContain("error--text");
   });
 
+  it("marks no field typed into while the save ran", async () => {
+    const refusal = deferred();
+    ApiTenantService.submitTenant.mockReturnValueOnce(refusal.promise);
+    const wrapper = await mountPage("email");
+    await openPanel(wrapper, "SMTP");
+    await field(wrapper, "SMTP-Server")
+      .find("input")
+      .setValue("smtp.neu.example");
+    await settle();
+    await save(wrapper);
+    await field(wrapper, "Passwort").find("input").setValue("neu-geheim");
+    await settle();
+    refusal.reject(
+      lifecycleError(400, "secret_required", {
+        missing: [{ field: "noreplyPassword", reason: "noreply_host_changed" }],
+      })
+    );
+    await settle();
+
+    const password = field(wrapper, "Passwort");
+    expect(password.classes()).not.toContain("error--text");
+    expect(password.text()).not.toContain("Geben Sie das Passwort");
+    expect(toasts).toHaveBeenCalledWith({
+      message: "Der SMTP-Server ist neu. Geben Sie das Passwort erneut ein.",
+      type: "error",
+    });
+  });
+
   it("drops the mark once the changes are discarded", async () => {
     const wrapper = await saveNewSmtpServer();
 

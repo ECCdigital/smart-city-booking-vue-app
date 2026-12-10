@@ -584,6 +584,10 @@ export default {
       await startSavingSecrets(this.secretsSaved);
       this.replaceApps();
       this.missingSecrets = [];
+      // What the save sends, to tell a refused secret from one typed since.
+      const sent = JSON.parse(
+        JSON.stringify({ tenant: this.tenant, apps: this.apps })
+      );
 
       try {
         if (
@@ -666,10 +670,13 @@ export default {
           type: "success",
         });
       } catch (e) {
-        this.missingSecrets = getMissingSecrets(e).map((secret) => ({
-          ...secret,
-          value: this.secretValue(secret),
-        }));
+        // A field changed while the save ran is not marked.
+        this.missingSecrets = getMissingSecrets(e)
+          .map((secret) => ({
+            ...secret,
+            value: this.secretValue(secret, sent),
+          }))
+          .filter((secret) => this.secretValue(secret) === secret.value);
         await this.addToast({
           message: getApiErrorMessage(
             e,
@@ -681,12 +688,13 @@ export default {
         this.inProgress = false;
       }
     },
-    secretValue(secret) {
+    /** The value of a secret's field, in the page or in `tenant` and `apps`. */
+    secretValue(secret, { tenant, apps } = this) {
       const owner = secret.type
-        ? Object.values(this.apps).find((app) =>
+        ? Object.values(apps).find((app) =>
             isMissingSecretOf(secret, secret.field, app)
           )
-        : this.tenant;
+        : tenant;
       return owner?.[secret.field];
     },
     /**
