@@ -399,12 +399,27 @@
       </v-card-text>
 
       <v-divider />
+      <v-alert
+        v-if="blockingMissing.length"
+        type="error"
+        text
+        dense
+        class="mx-6 mt-4 mb-0"
+      >
+        Ohne diese Platzhalter lehnt der Server die Vorlage ab:
+        <code>{{ blockingMissing.join(", ") }}</code
+        >.
+      </v-alert>
       <v-card-actions class="justify-end px-6 py-4">
         <div class="text-caption grey--text mr-auto">
           {{ Math.round((currentSize / 1024) * 10) / 10 }} KB
         </div>
         <v-btn outlined @click="onClose">Abbrechen</v-btn>
-        <v-btn color="primary" @click="onSave">
+        <v-btn
+          color="primary"
+          :disabled="blockingMissing.length > 0"
+          @click="onSave"
+        >
           <v-icon left small>mdi-check</v-icon>
           Übernehmen
         </v-btn>
@@ -427,6 +442,7 @@ import {
   getPdfTemplateCatalogEntry,
   isValidPdfTemplate,
   findMissingRequiredVariables,
+  findBlockingMissingVariables,
   getRequiredVariableLabels,
   extractPdfPageTemplates,
   applyPdfPageTemplates,
@@ -530,6 +546,14 @@ export default {
         this.expertHtml,
         this.catalog.requiredVariables
       );
+    },
+    blockingMissing() {
+      if (!this.catalog) return [];
+      const html =
+        this.mode === "expert"
+          ? this.expertHtml
+          : this.normalizeBlockHtml(renderBlocksToHtml(this.blocks || []));
+      return findBlockingMissingVariables(html, this.catalog.requiredVariables);
     },
     previewDeviceClass() {
       return `preview-${this.previewDevice}`;
@@ -834,6 +858,7 @@ export default {
       }
     },
     onSave() {
+      if (this.blockingMissing.length) return;
       this.$emit("submit", this.composeOutput());
     },
     onClose() {

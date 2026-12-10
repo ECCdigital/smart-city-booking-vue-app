@@ -93,18 +93,20 @@ export function buildPdfPreviewSampleData(
     compactMetaHtml: buildCompactMetaHtml(booking, tableMeta),
   };
 
-  // layout and tableMeta for templates that call the table partials
-  // themselves (`{{> pdfAggregatedReceiptTable … tableMeta=tableMeta}}`),
-  // as the backend hands them to its documents.
   const result = {
     ...base,
-    layout: resolvedLayout,
-    tableMeta,
     booking,
     bookings,
   };
 
   if (templateType === "receipt") {
+    // For templates that call the table partials themselves
+    // (`{{> pdfAggregatedReceiptTable … tableMeta=tableMeta}}`,
+    // `{{> pdfBookingItemsTable}}`), as the backend hands them to receipts
+    // only.
+    result.layout = resolvedLayout;
+    result.tableMeta = tableMeta;
+    result.compactMetaHtml = tablePayload.compactMetaHtml;
     const receiptTable = { ...tablePayload, tableClass: "booking-detail" };
     result.bookingEntries = renderPartial(Handlebars, receiptTable);
     result.bookingItemsTable = renderBookingItemsTable(
