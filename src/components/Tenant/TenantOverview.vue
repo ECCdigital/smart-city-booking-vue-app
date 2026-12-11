@@ -349,6 +349,8 @@ export default {
           iban: "",
           bic: "",
           accountHolder: "",
+          tenantVatId: "",
+          tenantTaxNumber: "",
           daysUntilPaymentDue: null,
           active: false,
         },

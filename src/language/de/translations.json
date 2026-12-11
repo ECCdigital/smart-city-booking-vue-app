@@ -1935,6 +1935,13 @@
     }
   },
   "tenant": {
+    "taxDetails": {
+      "title": "Steuerangaben",
+      "vatId": "USt-ID",
+      "vatIdHint": "z. B. DE123456789",
+      "vatIdInvalid": "Bitte die USt-ID mit zwei Buchstaben Länderkennung und danach Ziffern oder Buchstaben eingeben, z. B. DE123456789.",
+      "taxNumber": "Steuernummer"
+    },
     "customerUploads": {
       "title": "Nachweise von Buchenden",
       "intro": "Ermöglichen Sie Buchenden, zu einer Buchung bestimmte Nachweise hochzuladen. Dazu kann ein Vereinsausweis, ein Sozialpass oder auch eine unterzeichnete Nutzungsvereinbarung gehören. Welche Nachweise ein Buchungsobjekt verlangt und wann diese erbracht werden müssen, legen Sie jeweils im Buchungsobjekt unter „Upload-Felder“ fest.",

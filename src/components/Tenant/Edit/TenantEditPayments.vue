@@ -427,8 +427,57 @@
           </v-col>
         </v-row>
 
-        <!-- Zahlungsbedingungen -->
+        <!-- Steuerangaben des Mandanten als Rechnungssteller -->
         <div class="section-title mt-6 mb-2">
+          <v-icon small left>mdi-percent-outline</v-icon>
+          <span class="font-weight-medium">{{
+            $t("tenant.taxDetails.title")
+          }}</span>
+        </div>
+        <v-row dense>
+          <v-col cols="12" md="6">
+            <v-text-field
+              ref="tenantVatIdField"
+              id="tenant-vat-id"
+              background-color="accent"
+              filled
+              dense
+              autocomplete="off"
+              spellcheck="false"
+              :label="$t('tenant.taxDetails.vatId')"
+              :hint="$t('tenant.taxDetails.vatIdHint')"
+              persistent-hint
+              :rules="validationRules.tenantVatId"
+              :aria-invalid="tenantVatIdInvalid ? 'true' : 'false'"
+              aria-describedby="tenant-vat-id-message"
+              data-test="tenant-vat-id"
+              v-model="modelApps.invoice.tenantVatId"
+              @change="trimInvoiceField('tenantVatId')"
+              @update:error="tenantVatIdInvalid = $event"
+            >
+              <template #message="{ message }">
+                <span id="tenant-vat-id-message">{{ message }}</span>
+              </template>
+            </v-text-field>
+          </v-col>
+          <v-col cols="12" md="6">
+            <v-text-field
+              id="tenant-tax-number"
+              background-color="accent"
+              filled
+              dense
+              autocomplete="off"
+              spellcheck="false"
+              :label="$t('tenant.taxDetails.taxNumber')"
+              data-test="tenant-tax-number"
+              v-model="modelApps.invoice.tenantTaxNumber"
+              @change="trimInvoiceField('tenantTaxNumber')"
+            />
+          </v-col>
+        </v-row>
+
+        <!-- Zahlungsbedingungen -->
+        <div class="section-title mt-8 mb-2">
           <v-icon small left>mdi-calendar-clock</v-icon>
           <span class="font-weight-medium">Zahlungsbedingungen</span>
         </div>
@@ -863,6 +912,7 @@ import SecretField from "@/components/commons/SecretField.vue";
 import PdfBookingLayoutPicker from "@/components/PDF/PdfBookingLayoutPicker.vue";
 import { DEFAULT_PDF_BOOKING_LAYOUT } from "@/components/PDF/pdfBookingLayoutConstants.js";
 import { normalizePdfBookingTableMeta } from "@/components/PDF/pdfBookingTableMeta.js";
+import { isValidVatId, trimTaxDetail } from "./tenantTaxDetails.js";
 
 export default {
   name: "TenantEditPayments",
@@ -890,6 +940,9 @@ export default {
         paymentPurposeSuffix: [
           (v) => !v || v.length <= 12 || "Maximal 12 Zeichen erlaubt.",
         ],
+        tenantVatId: [
+          (v) => isValidVatId(v) || this.$t("tenant.taxDetails.vatIdInvalid"),
+        ],
         weblink: [
           (v) =>
             !v ||
@@ -897,6 +950,7 @@ export default {
             "Ungültige URL.",
         ],
       },
+      tenantVatIdInvalid: false,
       showEPayBLClientCert: false,
       showEPayBLClientKey: false,
       ePayBLTestLoading: false,
@@ -985,6 +1039,14 @@ export default {
       });
     },
 
+    /** Trims the edges of a tax detail of the invoice app, once typed. */
+    trimInvoiceField(field) {
+      const invoice = this.modelApps.invoice;
+      if (typeof invoice?.[field] !== "string") return;
+      const trimmed = trimTaxDetail(invoice[field]);
+      if (invoice[field] !== trimmed) this.$set(invoice, field, trimmed);
+    },
+
     removeCertificate() {
       this.modelApps.ePayBL.clientP12 = "";
       this.modelApps.ePayBL.certPassphrase = "";
@@ -1071,8 +1133,22 @@ export default {
       });
     },
 
+    /**
+     * Blocks saving with a malformed VAT ID: the field shows its hint and
+     * gets the focus, so a keyboard or screen reader user lands on it.
+     */
     async validate() {
-      return true;
+      if (this.modelApps.invoice) {
+        this.trimInvoiceField("tenantVatId");
+        this.trimInvoiceField("tenantTaxNumber");
+      }
+      const field = this.$refs.tenantVatIdField;
+      if (field) {
+        if (field.validate(true)) return true;
+        this.$nextTick(() => field.$refs.input?.focus());
+        return false;
+      }
+      return isValidVatId(this.modelApps.invoice?.tenantVatId);
     },
   },
 };
