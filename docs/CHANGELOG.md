@@ -7,6 +7,10 @@ Every release `v<major>.<minor>.<patch>` is tagged on its branch `version/<major
 
 ## [Unreleased]
 
+## [4.6.0] — rc.0, 2026-12-11
+
+Needs backend 4.6.0 and Storefront 1.5.0, rolled out together; see the backend's upgrade notes `docs/migrations/v4.6-upgrade.md`.
+
 ### Added
 
 -   Tax details of the tenant ([ECCdigital/tickets#1600](https://github.com/ECCdigital/tickets/issues/1600)): Mandant bearbeiten → Zahlungen → Rechnung has the section „Steuerangaben“ with the optional fields „USt-ID“ (`tenantVatId`) and „Steuernummer“ (`tenantTaxNumber`) on the invoice app, saved without blanks at their edges, the USt-ID in capitals. A filled USt-ID needs two letters of country code, then digits or letters (e.g. DE123456789); otherwise saving, from any tab, saves nothing, opens „Zahlungen“ and the panel „Rechnung“, and the field names the format and gets the focus. The editor offers `{{tenantVatId}}` and `{{tenantTaxNumber}}` with sample values for invoice, cancellation and withdrawal receipt; the default templates stay unchanged. Needs the backend with ECCdigital/tickets#1600
