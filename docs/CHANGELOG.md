@@ -7,11 +7,7 @@ Every release `v<major>.<minor>.<patch>` is tagged on its branch `version/<major
 
 ## [Unreleased]
 
-### Fixed
-
--   The image builds again: the BFF's Node in the runtime image (nginx:alpine, Alpine 3.24) is pinned to `nodejs=24.24.0-r0`, as Alpine no longer offers 24.22.3-r0 ([ECCdigital/tickets#1648](https://github.com/ECCdigital/tickets/issues/1648))
-
-## [4.6.0] — rc.0, 2026-12-11
+## [4.6.0] — rc.1, 2026-12-11
 
 Needs backend 4.6.0 and Storefront 1.5.0, rolled out together; see the backend's upgrade notes `docs/migrations/v4.6-upgrade.md`.
 
@@ -96,6 +92,7 @@ Needs backend 4.6.0 and Storefront 1.5.0, rolled out together; see the backend's
 
 ### Fixed
 
+-   The image builds again: the BFF's Node in the runtime image (nginx:alpine, Alpine 3.24) is pinned to `nodejs=24.24.0-r0`, as Alpine no longer offers 24.22.3-r0 ([ECCdigital/tickets#1648](https://github.com/ECCdigital/tickets/issues/1648))
 -   Refund range for a taken deadline ([ECCdigital/tickets#1611](https://github.com/ECCdigital/tickets/issues/1611)): while the deadline of a refund tier is already taken (e.g. „24 Stunden“ next to „1 Tag“), the refund field shows neither „Möglich: … bis … %“ nor a range with an empty tier name; only the deadline names the error. Once the deadline is unique, the range shows as before
 -   Checkout dates in German ([ECCdigital/tickets#1613](https://github.com/ECCdigital/tickets/issues/1613)): the checkout shows begin, end and the dates of a series or group booking as „30.11.2026, 12:00“ and calendar weeks as „30.11.2026 - 04.12.2026“, whatever the browser's language; an English browser showed „11/30/2026, 12:00:00 PM“
 -   Hint of the tenant's short description ([ECCdigital/tickets#1616](https://github.com/ECCdigital/tickets/issues/1616)): „Die Beschreibung erscheint beispielsweise im Katalog …“ instead of the typo „bespielsweise“, under „Kurzbeschreibung (optional)“ in Mandant > Allgemein and when creating a tenant
