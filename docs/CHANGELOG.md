@@ -7,6 +7,10 @@ Every release `v<major>.<minor>.<patch>` is tagged on its branch `version/<major
 
 ## [Unreleased]
 
+### Fixed
+
+-   The image builds again: the BFF's Node in the runtime image (nginx:alpine, Alpine 3.24) is pinned to `nodejs=24.24.0-r0`, as Alpine no longer offers 24.22.3-r0 ([ECCdigital/tickets#1648](https://github.com/ECCdigital/tickets/issues/1648))
+
 ## [4.6.0] — rc.0, 2026-12-11
 
 Needs backend 4.6.0 and Storefront 1.5.0, rolled out together; see the backend's upgrade notes `docs/migrations/v4.6-upgrade.md`.
