@@ -264,6 +264,25 @@ export const RECEIPT_VARIABLES = [
   PDF_AGGREGATED_RECEIPT_TABLE_PARTIAL,
 ];
 
+/**
+ * The tenant's tax details as issuer, kept on the invoice app; empty when not
+ * set. Not the users' `vatId`.
+ */
+const TENANT_TAX_VARIABLES = [
+  {
+    name: "tenantVatId",
+    placeholder: "{{tenantVatId}}",
+    label: "USt-ID des Mandanten",
+    description: "Umsatzsteuer-Identifikationsnummer des Mandanten",
+  },
+  {
+    name: "tenantTaxNumber",
+    placeholder: "{{tenantTaxNumber}}",
+    label: "Steuernummer des Mandanten",
+    description: "Steuernummer des Mandanten",
+  },
+];
+
 export const INVOICE_VARIABLES = [
   {
     name: "invoiceNumber",
@@ -327,6 +346,7 @@ export const INVOICE_VARIABLES = [
   },
   { name: "iban", placeholder: "{{iban}}", label: "IBAN", description: "IBAN" },
   { name: "bic", placeholder: "{{bic}}", label: "BIC", description: "BIC" },
+  ...TENANT_TAX_VARIABLES,
   {
     name: "location",
     placeholder: "{{location}}",
@@ -550,6 +570,7 @@ export const CANCELLATION_VARIABLES = [
     label: "Gesamt-Stornobetrag",
     description: "Aufsummierter Stornobetrag",
   },
+  ...TENANT_TAX_VARIABLES,
   ...PDF_STRUCTURED_VARIABLES,
   ...PDF_BOOKING_FIELD_VARIABLES,
   PDF_BOOKING_VARIABLE,
@@ -643,6 +664,7 @@ export const WITHDRAWAL_VARIABLES = [
     label: "Gesamtbetrag",
     description: "Gutgeschriebener Gesamtbetrag (negativ)",
   },
+  ...TENANT_TAX_VARIABLES,
   ...PDF_STRUCTURED_VARIABLES,
   ...PDF_BOOKING_FIELD_VARIABLES,
   PDF_BOOKING_VARIABLE,
@@ -754,6 +776,12 @@ const SAMPLE_CANCELLATION_MAIN_CONTENT =
   "    </tr>\n" +
   "  </tbody>\n" +
   "</table>";
+
+// The tenant's tax details as issuer, sample values for the preview.
+const SAMPLE_TENANT_TAX = {
+  tenantVatId: "DE123456789",
+  tenantTaxNumber: "12/345/67890",
+};
 
 // Structured sample data for the browser preview, built like the backend
 // sample (src/commons/pdf-service/pdf-sample-data.js: buildSampleItems,
@@ -951,6 +979,7 @@ export const SAMPLE_DATA = {
     bank: "Sparkasse Musterstadt",
     iban: "DE12 3456 7890 1234 5678 90",
     bic: "MUSTDEXXXXX",
+    ...SAMPLE_TENANT_TAX,
     location: "Musterstadt",
     totalAmount: "120,00",
     invoiceAddress: SAMPLE_INVOICE_ADDRESS,
@@ -987,6 +1016,7 @@ export const SAMPLE_DATA = {
     originalAmount: "120,00 €",
     refundAmount: "120,00 €",
     cancellationFee: "0,00 €",
+    ...SAMPLE_TENANT_TAX,
     location: "Musterstadt",
     totalAmount: "-120,00 €",
     bookingId: "BK-987654",
@@ -1017,6 +1047,7 @@ export const SAMPLE_DATA = {
     originalInvoiceDate: "18.05.2026",
     alreadyPaid: true,
     refundAmount: "120,00 €",
+    ...SAMPLE_TENANT_TAX,
     location: "Musterstadt",
     totalAmount: "-120,00 €",
     invoiceAddress: SAMPLE_INVOICE_ADDRESS,

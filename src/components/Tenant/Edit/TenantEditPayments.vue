@@ -335,6 +335,7 @@
 
       <AppPanel
         v-if="modelApps.invoice"
+        ref="invoicePanel"
         :title="'Rechnung'"
         icon="fa-file-invoice-dollar"
         :active="modelApps.invoice.active"
@@ -437,8 +438,57 @@
           </v-col>
         </v-row>
 
-        <!-- Zahlungsbedingungen -->
+        <!-- Tax details of the tenant as issuer of invoices -->
         <div class="section-title mt-6 mb-2">
+          <v-icon small left>mdi-percent-outline</v-icon>
+          <span class="font-weight-medium">{{
+            $t("tenant.taxDetails.title")
+          }}</span>
+        </div>
+        <v-row dense>
+          <v-col cols="12" md="6">
+            <v-text-field
+              ref="tenantVatIdField"
+              id="tenant-vat-id"
+              background-color="accent"
+              filled
+              dense
+              autocomplete="off"
+              spellcheck="false"
+              :label="$t('tenant.taxDetails.vatId')"
+              :hint="$t('tenant.taxDetails.vatIdHint')"
+              persistent-hint
+              :rules="validationRules.tenantVatId"
+              :aria-invalid="tenantVatIdInvalid ? 'true' : 'false'"
+              aria-describedby="tenant-vat-id-message"
+              data-test="tenant-vat-id"
+              v-model="modelApps.invoice.tenantVatId"
+              @change="trimInvoiceField('tenantVatId')"
+              @update:error="tenantVatIdInvalid = $event"
+            >
+              <template #message="{ message }">
+                <span id="tenant-vat-id-message">{{ message }}</span>
+              </template>
+            </v-text-field>
+          </v-col>
+          <v-col cols="12" md="6">
+            <v-text-field
+              id="tenant-tax-number"
+              background-color="accent"
+              filled
+              dense
+              autocomplete="off"
+              spellcheck="false"
+              :label="$t('tenant.taxDetails.taxNumber')"
+              data-test="tenant-tax-number"
+              v-model="modelApps.invoice.tenantTaxNumber"
+              @change="trimInvoiceField('tenantTaxNumber')"
+            />
+          </v-col>
+        </v-row>
+
+        <!-- Zahlungsbedingungen -->
+        <div class="section-title mt-8 mb-2">
           <v-icon small left>mdi-calendar-clock</v-icon>
           <span class="font-weight-medium">Zahlungsbedingungen</span>
         </div>
@@ -873,6 +923,11 @@ import SecretField from "@/components/commons/SecretField.vue";
 import PdfBookingLayoutPicker from "@/components/PDF/PdfBookingLayoutPicker.vue";
 import { DEFAULT_PDF_BOOKING_LAYOUT } from "@/components/PDF/pdfBookingLayoutConstants.js";
 import { normalizePdfBookingTableMeta } from "@/components/PDF/pdfBookingTableMeta.js";
+import {
+  isValidVatId,
+  normalizeVatId,
+  trimTaxDetail,
+} from "./tenantTaxDetails.js";
 
 export default {
   name: "TenantEditPayments",
@@ -905,6 +960,9 @@ export default {
         paymentPurposeSuffix: [
           (v) => !v || v.length <= 12 || "Maximal 12 Zeichen erlaubt.",
         ],
+        tenantVatId: [
+          (v) => isValidVatId(v) || this.$t("tenant.taxDetails.vatIdInvalid"),
+        ],
         weblink: [
           (v) =>
             !v ||
@@ -912,6 +970,7 @@ export default {
             "Ungültige URL.",
         ],
       },
+      tenantVatIdInvalid: false,
       showEPayBLClientCert: false,
       showEPayBLClientKey: false,
       ePayBLTestLoading: false,
@@ -1000,6 +1059,19 @@ export default {
       });
     },
 
+    /**
+     * Trims the edges of a tax detail of the invoice app, once typed; the
+     * VAT ID also goes into capitals.
+     */
+    trimInvoiceField(field) {
+      const invoice = this.modelApps.invoice;
+      if (typeof invoice?.[field] !== "string") return;
+      const normalize =
+        field === "tenantVatId" ? normalizeVatId : trimTaxDetail;
+      const normalized = normalize(invoice[field]);
+      if (invoice[field] !== normalized) this.$set(invoice, field, normalized);
+    },
+
     removeCertificate() {
       this.modelApps.ePayBL.clientP12 = "";
       this.modelApps.ePayBL.certPassphrase = "";
@@ -1086,8 +1158,34 @@ export default {
       });
     },
 
+    /**
+     * Blocks saving with a malformed VAT ID: the panel „Rechnung“ opens, the
+     * field shows its hint and gets the focus, so a keyboard or screen
+     * reader user lands on it - also when the panel was closed or never
+     * opened, as the field is rendered only then.
+     */
     async validate() {
-      return true;
+      const invoice = this.modelApps.invoice;
+      if (!invoice) return true;
+      this.trimInvoiceField("tenantVatId");
+      this.trimInvoiceField("tenantTaxNumber");
+      if (isValidVatId(invoice.tenantVatId)) return true;
+
+      this.$refs.invoicePanel?.open();
+      // The opened panel renders its content a few ticks later.
+      let field = this.$refs.tenantVatIdField;
+      for (let tick = 0; !field && tick < 5; tick++) {
+        await this.$nextTick();
+        field = this.$refs.tenantVatIdField;
+      }
+      if (field) {
+        // A field rendered with the malformed value never reports the
+        // error by `update:error`, its state has not changed.
+        field.validate(true);
+        this.tenantVatIdInvalid = true;
+        field.$refs.input?.focus();
+      }
+      return false;
     },
   },
 };
