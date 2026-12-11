@@ -777,17 +777,18 @@ const SAMPLE_CANCELLATION_MAIN_CONTENT =
   "  </tbody>\n" +
   "</table>";
 
+// The tenant's tax details as issuer, sample values for the preview.
+const SAMPLE_TENANT_TAX = {
+  tenantVatId: "DE123456789",
+  tenantTaxNumber: "12/345/67890",
+};
+
 // Structured sample data for the browser preview, built like the backend
 // sample (src/commons/pdf-service/pdf-sample-data.js: buildSampleItems,
 // buildTotals), but with the first 6 positions only: page breaks show in
 // the PDF preview with its 60. Amounts are positive, formatted negative for
 // cancellations and withdrawals only; the prices are gross, the VAT in them
 // is 19/119 of it, in cents.
-const SAMPLE_TENANT_TAX = {
-  tenantVatId: "DE123456789",
-  tenantTaxNumber: "12/345/67890",
-};
-
 const PDF_SAMPLE_ITEM_COUNT = 6;
 
 function buildPdfSampleItems({ negative = false } = {}) {

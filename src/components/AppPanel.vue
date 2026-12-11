@@ -1,5 +1,5 @@
 <template>
-  <v-expansion-panels multiple>
+  <v-expansion-panels v-model="openPanels" multiple>
     <v-expansion-panel>
       <v-expansion-panel-header color="accent" expand-icon="mdi-menu-down">
         <template v-slot:default="{ open }">
@@ -51,6 +51,15 @@ export default {
     logo: String,
     icon: { type: String, default: "mdi-puzzle" },
     active: Boolean,
+  },
+  data() {
+    return { openPanels: [] };
+  },
+  methods: {
+    /** Opens the panel, as a click on its header would. */
+    open() {
+      this.openPanels = [0];
+    },
   },
 };
 </script>

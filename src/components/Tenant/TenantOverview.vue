@@ -167,6 +167,7 @@ import CancellationTemplateDialog from "@/components/Tenant/CancellationTemplate
 import WithdrawalTemplateDialog from "@/components/Tenant/WithdrawalTemplateDialog.vue";
 import { DEFAULT_PDF_BOOKING_LAYOUT } from "@/components/PDF/pdfBookingLayoutConstants.js";
 import TenantPermissionService from "@/services/permissions/TenantPermissionService";
+import { isValidVatId } from "@/components/Tenant/Edit/tenantTaxDetails.js";
 import {
   createLockAndAccessAppDefaults,
   findTenantApp,
@@ -543,8 +544,30 @@ export default {
       }
       return true;
     },
+    /**
+     * The VAT ID of the invoice app, checked also when its tab is not the
+     * one open: keep-alive keeps a malformed value typed there, and the
+     * backend would refuse it. The tab „Zahlungen“ then opens and its own
+     * check points to the field.
+     */
+    async validateTenantVatId() {
+      if (isValidVatId(this.apps.invoice?.tenantVatId)) return true;
+      await this.addToast({
+        message: this.$t("tenant.taxDetails.vatIdInvalid"),
+        type: "error",
+      });
+      const index = this.visibleTabs.findIndex((t) => t.key === "payments");
+      if (index !== -1 && this.activeTab !== index) {
+        this.activeTab = index;
+        await this.$nextTick();
+        await this.validateActiveChild();
+      }
+      return false;
+    },
     async submitChanges() {
-      const ok = await this.validateActiveChild();
+      const ok =
+        (await this.validateActiveChild()) &&
+        (await this.validateTenantVatId());
       if (!ok) {
         setTimeout(() => {
           const ref = this.$refs.activeChild;

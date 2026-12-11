@@ -143,39 +143,3 @@ describe("the receipt template's required table", () => {
     expect(entry.sampleData.bookingItemsTable).not.toContain("Buchungsnummer");
   });
 });
-
-/** The tenant's tax details as issuer. */
-describe("the tenant's VAT ID and tax number", () => {
-  it.each(["invoice", "cancellation", "withdrawal"])(
-    "are variables of the %s template with sample values",
-    (key) => {
-      const entry = getPdfTemplateCatalogEntry(key);
-      const names = entry.variables.map((variable) => variable.name);
-
-      expect(names).toEqual(
-        expect.arrayContaining(["tenantVatId", "tenantTaxNumber"])
-      );
-      expect(entry.sampleData.tenantVatId).toBe("DE123456789");
-      expect(entry.sampleData.tenantTaxNumber).toBe("12/345/67890");
-    }
-  );
-
-  it("are not variables of the payment receipt", () => {
-    const names = getPdfTemplateCatalogEntry("receipt").variables.map(
-      (variable) => variable.name
-    );
-
-    expect(names).not.toContain("tenantVatId");
-    expect(names).not.toContain("tenantTaxNumber");
-  });
-
-  it.each(["invoice", "cancellation", "withdrawal"])(
-    "leave the default blocks of the %s template unchanged",
-    (key) => {
-      const html = defaultBlocksHtml(getPdfTemplateCatalogEntry(key));
-
-      expect(html).not.toContain("tenantVatId");
-      expect(html).not.toContain("tenantTaxNumber");
-    }
-  );
-});

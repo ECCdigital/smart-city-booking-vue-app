@@ -325,6 +325,7 @@
 
       <AppPanel
         v-if="modelApps.invoice"
+        ref="invoicePanel"
         :title="'Rechnung'"
         icon="fa-file-invoice-dollar"
         :active="modelApps.invoice.active"
@@ -427,7 +428,7 @@
           </v-col>
         </v-row>
 
-        <!-- Steuerangaben des Mandanten als Rechnungssteller -->
+        <!-- Tax details of the tenant as issuer of invoices -->
         <div class="section-title mt-6 mb-2">
           <v-icon small left>mdi-percent-outline</v-icon>
           <span class="font-weight-medium">{{
@@ -912,7 +913,11 @@ import SecretField from "@/components/commons/SecretField.vue";
 import PdfBookingLayoutPicker from "@/components/PDF/PdfBookingLayoutPicker.vue";
 import { DEFAULT_PDF_BOOKING_LAYOUT } from "@/components/PDF/pdfBookingLayoutConstants.js";
 import { normalizePdfBookingTableMeta } from "@/components/PDF/pdfBookingTableMeta.js";
-import { isValidVatId, trimTaxDetail } from "./tenantTaxDetails.js";
+import {
+  isValidVatId,
+  normalizeVatId,
+  trimTaxDetail,
+} from "./tenantTaxDetails.js";
 
 export default {
   name: "TenantEditPayments",
@@ -1039,12 +1044,17 @@ export default {
       });
     },
 
-    /** Trims the edges of a tax detail of the invoice app, once typed. */
+    /**
+     * Trims the edges of a tax detail of the invoice app, once typed; the
+     * VAT ID also goes into capitals.
+     */
     trimInvoiceField(field) {
       const invoice = this.modelApps.invoice;
       if (typeof invoice?.[field] !== "string") return;
-      const trimmed = trimTaxDetail(invoice[field]);
-      if (invoice[field] !== trimmed) this.$set(invoice, field, trimmed);
+      const normalize =
+        field === "tenantVatId" ? normalizeVatId : trimTaxDetail;
+      const normalized = normalize(invoice[field]);
+      if (invoice[field] !== normalized) this.$set(invoice, field, normalized);
     },
 
     removeCertificate() {
@@ -1134,21 +1144,33 @@ export default {
     },
 
     /**
-     * Blocks saving with a malformed VAT ID: the field shows its hint and
-     * gets the focus, so a keyboard or screen reader user lands on it.
+     * Blocks saving with a malformed VAT ID: the panel „Rechnung“ opens, the
+     * field shows its hint and gets the focus, so a keyboard or screen
+     * reader user lands on it - also when the panel was closed or never
+     * opened, as the field is rendered only then.
      */
     async validate() {
-      if (this.modelApps.invoice) {
-        this.trimInvoiceField("tenantVatId");
-        this.trimInvoiceField("tenantTaxNumber");
+      const invoice = this.modelApps.invoice;
+      if (!invoice) return true;
+      this.trimInvoiceField("tenantVatId");
+      this.trimInvoiceField("tenantTaxNumber");
+      if (isValidVatId(invoice.tenantVatId)) return true;
+
+      this.$refs.invoicePanel?.open();
+      // The opened panel renders its content a few ticks later.
+      let field = this.$refs.tenantVatIdField;
+      for (let tick = 0; !field && tick < 5; tick++) {
+        await this.$nextTick();
+        field = this.$refs.tenantVatIdField;
       }
-      const field = this.$refs.tenantVatIdField;
       if (field) {
-        if (field.validate(true)) return true;
-        this.$nextTick(() => field.$refs.input?.focus());
-        return false;
+        // A field rendered with the malformed value never reports the
+        // error by `update:error`, its state has not changed.
+        field.validate(true);
+        this.tenantVatIdInvalid = true;
+        field.$refs.input?.focus();
       }
-      return isValidVatId(this.modelApps.invoice?.tenantVatId);
+      return false;
     },
   },
 };
