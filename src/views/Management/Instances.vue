@@ -105,6 +105,12 @@ import { catalogForSave } from "@/utils/instanceCatalog";
 import { legalDocumentsForSave } from "@/utils/instanceLegalDocuments";
 import i18n from "@/language/index";
 import { getApiErrorMessage } from "@/services/api/apiErrorMessage";
+import {
+  handOnStoredSecrets,
+  secretsSavedState,
+  startSavingSecrets,
+  STORED_SECRET,
+} from "@/utilities/stored-secret";
 
 export default {
   name: "Instances",
@@ -132,7 +138,7 @@ export default {
       instance: null,
       isLoading: false,
       inProgress: false,
-      secretsSaved: { count: 0 },
+      secretsSaved: secretsSavedState(),
       validRoot: true,
       originalSnapshot: null,
       selectedOwner: null,
@@ -456,6 +462,34 @@ export default {
         console.error("Could not reload the public instance", error);
       }
     },
+    /** The API tokens of the card authentications, by the app's id. */
+    cardTokens() {
+      return new Map(
+        this.instance.applications
+          .filter((app) => app.type === "card-auth")
+          .map((app) => [app.id, app.apiToken || ""])
+      );
+    },
+    /**
+     * The instance's applications once a save sent the card tokens `sent`
+     * (`cardTokens()`): the marker for what is stored now in place of a
+     * token still as sent, `""` staying `""`. Its field edits a copy in a
+     * dialog, so the marker does not reach the instance through it. A token
+     * changed since stays; with `snapshot` it too reads as what is stored, so
+     * it counts as unsaved.
+     */
+    storedApps(sent, snapshot = false) {
+      return this.instance.applications.map((app) => {
+        if (app.type !== "card-auth" || !sent.has(app.id)) return app;
+        const token = sent.get(app.id);
+        if ((app.apiToken || "") === token) {
+          return token ? { ...app, apiToken: STORED_SECRET } : app;
+        }
+        return snapshot
+          ? { ...app, apiToken: token ? STORED_SECRET : "" }
+          : app;
+      });
+    },
     /** Tells the open tab that its values are saved, if it wants to know. */
     notifySaved() {
       const child = this.$refs.activeChild;
@@ -476,17 +510,24 @@ export default {
       }
 
       this.inProgress = true;
+      await startSavingSecrets(this.secretsSaved);
+      const sentTokens = this.cardTokens();
       try {
         await ApiInstanceService.updateInstance(this.instancePayload());
         // The rest of the Admin UI reads the instance as stored at once,
         // whatever the catalog's write answers.
         await this.refreshPublicInstance();
         await ApiCatalogService.updateCatalog(this.catalogPayload());
-        this.originalSnapshot = JSON.stringify({
-          instance: this.instance,
-          catalog: this.catalog,
+        await handOnStoredSecrets(this.secretsSaved, () => {
+          this.instance.applications = this.storedApps(sentTokens);
+          this.originalSnapshot = JSON.stringify({
+            instance: {
+              ...this.instance,
+              applications: this.storedApps(sentTokens, true),
+            },
+            catalog: this.catalog,
+          });
         });
-        this.secretsSaved.count += 1;
         this.notifySaved();
         await this.addToast({
           message: "Instanz erfolgreich aktualisiert",

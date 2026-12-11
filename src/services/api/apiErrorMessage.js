@@ -37,6 +37,17 @@ const NOT_FOUND_CODE_PREFIX = "errors.not-found-codes";
 const BAD_REQUEST_CODE_PREFIX = "errors.bad-request-codes";
 
 /**
+ * A save that hands back a stored secret (the marker) next to another server
+ * or account than the secret's is refused with 400 `secret_required`;
+ * `params.missing` names each `{ type?, id?, field, reason }`, `type` and
+ * `id` for a secret of an application. Each entry reads as its own sentence
+ * under `secret_required.[<type>.<id>.]<field>.<reason>`, a reason without
+ * one as the field's `fallback`, a field without one as the table's.
+ */
+const SECRET_REQUIRED_CODE = "secret_required";
+const SECRET_REQUIRED_PREFIX = `${BAD_REQUEST_CODE_PREFIX}.${SECRET_REQUIRED_CODE}`;
+
+/**
  * Saving an access point makes the backend ask the provider (Nuki lists its
  * locks to check the mode). A provider that refuses the tenant's token
  * answers 502 `access_provider_rejected`, one that does not answer at all 503
@@ -100,6 +111,47 @@ function getForbiddenMessage(data) {
     return i18n.t(key, params);
   }
   return i18n.t(GENERIC_FORBIDDEN_KEY, params);
+}
+
+function missingSecretText({ type, id, field, reason }) {
+  const scope = [SECRET_REQUIRED_PREFIX, type, id, field]
+    .filter(Boolean)
+    .join(".");
+  const key = [
+    `${scope}.${reason}`,
+    `${scope}.fallback`,
+    `${SECRET_REQUIRED_PREFIX}.fallback`,
+  ].find((candidate) => i18n.te(candidate));
+  return i18n.t(key);
+}
+
+/**
+ * The secrets a 400 `secret_required` asks for again, each
+ * `{ type?, id?, field, reason, message }` with the sentence that names it;
+ * an empty list for any other error.
+ */
+export function getMissingSecrets(error) {
+  const data = error?.response?.data;
+  if (getErrorCode(data, 400) !== SECRET_REQUIRED_CODE) {
+    return [];
+  }
+  const missing = getErrorParams(data).missing;
+  return (Array.isArray(missing) ? missing : []).map((entry) => ({
+    ...entry,
+    message: missingSecretText(entry),
+  }));
+}
+
+/**
+ * Whether an entry of `getMissingSecrets` asks for the secret `field` of
+ * `app` (`{ type, id }`), or of the tenant itself without an app.
+ */
+export function isMissingSecretOf(entry, field, app = null) {
+  return (
+    entry.field === field &&
+    (entry.type || null) === (app?.type || null) &&
+    (entry.id || null) === (app?.id || null)
+  );
 }
 
 /** The table entry for `code` under `prefix`, or `null` when there is none. */
@@ -286,6 +338,14 @@ export function getBookingValidationReasons(error) {
 export function getApiErrorMessage(error, fallback) {
   if (error?.response?.status === 400) {
     const data = error.response.data;
+    if (getErrorCode(data, 400) === SECRET_REQUIRED_CODE) {
+      const messages = [
+        ...new Set(getMissingSecrets(error).map(({ message }) => message)),
+      ];
+      return messages.length > 0
+        ? messages.join(" ")
+        : i18n.t(`${SECRET_REQUIRED_PREFIX}.fallback`);
+    }
     const coded = getCodedMessage(data, 400, BAD_REQUEST_CODE_PREFIX);
     if (coded) {
       return coded;

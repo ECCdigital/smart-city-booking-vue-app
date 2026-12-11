@@ -45,6 +45,8 @@
 </template>
 
 <script>
+import { STORED_SECRET } from "@/utilities/stored-secret";
+
 /** The same dots for every stored secret, so they tell nothing of its length. */
 export const SECRET_MASK = "••••••••";
 
@@ -52,9 +54,11 @@ export default {
   name: "SecretField",
   inheritAttrs: false,
   /**
-   * The page that saves provides `secretsSaved` and counts up its `count`
-   * after each save: what the field handed on is stored from then on, so it
-   * is no longer shown, not even through the eye.
+   * The page that saves provides `secretsSaved` (`secretsSavedState()`):
+   * `sending` goes up as a save begins, `count` once it succeeded, then
+   * `snapshots` once the page took its snapshot. What the field handed on as
+   * the save began is stored from then on, so it is no longer shown, not
+   * even through the eye. What was typed after it stays, and stays unsaved.
    */
   inject: { secretsSaved: { default: null } },
   props: {
@@ -71,6 +75,10 @@ export default {
       stored: this.value || "",
       draft: "",
       emitted: this.value || "",
+      // What the field handed on as the page's save began: what it sends.
+      sent: null,
+      // Typed while the save ran, handed on again after the page's snapshot.
+      later: null,
       visible: false,
     };
   },
@@ -83,15 +91,45 @@ export default {
       const { input, ...rest } = this.$listeners;
       return rest;
     },
+    sends() {
+      return this.secretsSaved?.sending || 0;
+    },
     saves() {
       return this.secretsSaved?.count || 0;
     },
+    snapshots() {
+      return this.secretsSaved?.snapshots || 0;
+    },
   },
   watch: {
+    sends() {
+      this.sent = this.emitted;
+    },
     saves() {
-      this.stored = this.emitted;
+      // What was sent is stored now and stands for the marker from here on,
+      // as after loading the page.
+      const sent = this.sent ?? this.emitted;
+      const stored = sent ? STORED_SECRET : "";
+      this.sent = null;
+      if (this.emitted !== sent) {
+        // Changed while the save ran: the input stays. The page's snapshot
+        // gets what is stored, the page the input again after it.
+        if (this.emitted) this.stored = stored;
+        this.later = this.emitted;
+        this.emit(stored);
+        return;
+      }
+      // The typed secret leaves the page.
+      this.stored = stored;
       this.draft = "";
       this.visible = false;
+      if (this.emitted !== this.stored) this.emit(this.stored);
+    },
+    snapshots() {
+      if (this.later === null) return;
+      const later = this.later;
+      this.later = null;
+      this.emit(later);
     },
     value(v) {
       // A value this field did not hand on is another stored secret, e.g.

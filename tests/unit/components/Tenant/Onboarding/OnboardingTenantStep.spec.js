@@ -83,6 +83,16 @@ describe("OnboardingTenantStep — the short description", () => {
     });
   });
 
+  it("says where the description appears, spelled right", () => {
+    const wrapper = mountStep();
+    const hint = textarea(wrapper).element.closest(".v-input").textContent;
+
+    expect(hint).toContain(
+      "Die Beschreibung erscheint beispielsweise im Katalog"
+    );
+    expect(hint).not.toContain("bespielsweise");
+  });
+
   it("counts up to 300 characters", () => {
     const wrapper = mountStep();
 

@@ -58,6 +58,9 @@
               filled
               dense
               label="Schlüssel"
+              :error-messages="
+                secretError('paymentSecret', modelApps.giroCockpit)
+              "
               v-model="modelApps.giroCockpit.paymentSecret"
             />
           </v-col>
@@ -130,6 +133,9 @@
               filled
               dense
               label="Salt Passwort"
+              :error-messages="
+                secretError('paymentSecret', modelApps.pmPayment)
+              "
               v-model="modelApps.pmPayment.paymentSecret"
             />
           </v-col>
@@ -289,6 +295,7 @@
               background-color="accent"
               filled
               label="Zertifikat-Passwort"
+              :error-messages="secretError('certPassphrase', modelApps.ePayBL)"
               :value="modelApps.ePayBL.certPassphrase"
               @input="update('certPassphrase', $event)"
             />
@@ -298,6 +305,9 @@
               background-color="accent"
               filled
               label="Benachrichtigungs-Geheimnis"
+              :error-messages="
+                secretError('notificationSecret', modelApps.ePayBL)
+              "
               :value="modelApps.ePayBL.notificationSecret"
               @input="update('notificationSecret', $event)"
             />
@@ -874,6 +884,11 @@ export default {
     PdfBookingLayoutPicker,
     SecretField,
   },
+  /**
+   * `TenantOverview.vue` provides `secretError(field, app)`: the message of a
+   * secret its last save was refused for.
+   */
+  inject: { secretError: { default: () => () => [] } },
   props: {
     tenant: { type: Object, required: true },
     apps: { type: Object, required: true },

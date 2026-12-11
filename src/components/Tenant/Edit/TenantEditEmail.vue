@@ -115,6 +115,13 @@ export default {
     MailTemplateStatus,
     BaseSection,
   },
+  /**
+   * The page that saves may provide `secretsSaved` (`TenantOverview.vue`):
+   * as a save begins the page waits a tick before it sends, after a save the
+   * password fields hand on the marker, and the page takes its snapshot a
+   * tick later.
+   */
+  inject: { secretsSaved: { default: null } },
   props: { tenant: Object },
   data: () => ({
     valid: false,
@@ -144,19 +151,21 @@ export default {
     ],
   }),
   created() {
-    this._emitDebounced = debounce((val) => {
-      this.$emit("update:tenant", { ...val });
+    // The tab hands on only the fields it changed, gathered over the
+    // debounce: the page applies them to its current tenant. Kept alive
+    // while another tab is open, its `tenant` is the one it saw last, and a
+    // whole tenant from it would undo what the other tab changed.
+    this._patch = {};
+    this._emitDebounced = debounce(() => {
+      const patch = this._patch;
+      this._patch = {};
+      this.$emit("update:tenant", patch);
     }, 200);
     this.fetchDefaultMailTemplates();
   },
   computed: {
-    model: {
-      get() {
-        return this.tenant;
-      },
-      set(v) {
-        this._emitDebounced(v);
-      },
+    model() {
+      return this.tenant;
     },
     tenantMailConfig() {
       const t = this.tenant;
@@ -181,6 +190,24 @@ export default {
       const value = this.tenant.mailBookingPeriodFormat;
       return BOOKING_PERIOD_FORMATS.includes(value) ? value : "default";
     },
+    sends() {
+      return this.secretsSaved?.sending || 0;
+    },
+    saves() {
+      return this.secretsSaved?.count || 0;
+    },
+  },
+  watch: {
+    sends() {
+      // What was typed goes with the save, not after the debounce.
+      this.$nextTick(() => this._emitDebounced.flush());
+    },
+    saves() {
+      // The password fields hand on the marker in this same flush, after
+      // this watcher. On the next tick, still before the page's snapshot,
+      // the change goes to the page at once instead of after the debounce.
+      this.$nextTick(() => this._emitDebounced.flush());
+    },
   },
   methods: {
     async fetchDefaultMailTemplates() {
@@ -194,35 +221,32 @@ export default {
         console.error("Standard-Mailvorlagen konnten nicht geladen werden", e);
       }
     },
+    /** Hands `fields` on to the page, after the debounce. */
+    patchTenant(fields) {
+      this._patch = { ...this._patch, ...fields };
+      this._emitDebounced();
+    },
     updateMailConfig(cfg) {
-      this.model = { ...this.tenant, ...cfg };
+      this.patchTenant(cfg);
     },
     onSubmitLayoutTemplate(newTemplate) {
-      this.model = {
-        ...this.tenant,
-        genericMailTemplate: newTemplate,
-      };
+      this.patchTenant({ genericMailTemplate: newTemplate });
     },
     onSupportFooterChange(value) {
-      this.model = {
-        ...this.tenant,
-        mailShowSupportFooter: !!value,
-      };
+      this.patchTenant({ mailShowSupportFooter: !!value });
     },
     onBookingPeriodFormatChange(value) {
-      this.model = {
-        ...this.tenant,
+      this.patchTenant({
         mailBookingPeriodFormat: BOOKING_PERIOD_FORMATS.includes(value)
           ? value
           : "default",
-      };
+      });
     },
     updateMailOverrides({ mailSnippets, mailSubjects }) {
-      this.model = {
-        ...this.tenant,
+      this.patchTenant({
         mailSnippets: mailSnippets || {},
         mailSubjects: mailSubjects || {},
-      };
+      });
     },
     async validate() {
       return this.$refs.form ? this.$refs.form.validate() : true;

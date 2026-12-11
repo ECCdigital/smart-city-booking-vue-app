@@ -108,3 +108,21 @@ describe("CheckoutQuickSummary — Buchungsart", () => {
     expect(wrapper.vm.compileBooking().isBusiness).toBe(sent);
   });
 });
+
+/** Beginn and Ende in German, whatever the browser's language (ECCdigital/tickets#1613). */
+describe("CheckoutQuickSummary — Zeitraum", () => {
+  it("shows Beginn as „30.11.2026, 12:00“", async () => {
+    const wrapper = mountComponent(CheckoutQuickSummary, {
+      propsData: {
+        leadItem: item("room", 1, { isScheduleRelated: true }),
+        subsequentItems: [],
+        timeBegin: new Date(2026, 10, 30, 12, 0).getTime(),
+        timeEnd: new Date(2026, 10, 30, 14, 0).getTime(),
+      },
+    });
+    await flushPromises();
+
+    expect(wrapper.text()).toMatch(/Beginn:\s*30\.11\.2026, 12:00(?!:)/);
+    expect(wrapper.text()).toMatch(/Ende:\s*30\.11\.2026, 14:00(?!:)/);
+  });
+});

@@ -5,6 +5,7 @@ import ApiTenantService from "@/services/api/ApiTenantService";
 import ApiAccessAppsService from "@/services/api/ApiAccessAppsService";
 import { mountComponent } from "@tests/unit/support/mount";
 import { flushPromises } from "@tests/unit/support/api";
+import { deferred } from "@tests/unit/support/deferred";
 import { STORED_SECRET } from "@/utilities/stored-secret";
 
 vi.mock("@/services/api/ApiTenantService", () => ({
@@ -125,11 +126,14 @@ async function chooseEnvironment(wrapper, text) {
   await settle(wrapper);
 }
 
-async function save(wrapper) {
-  const button = wrapper
+function saveButton(wrapper) {
+  return wrapper
     .findAll("button")
     .wrappers.find((b) => b.text() === "Speichern");
-  await button.trigger("click");
+}
+
+async function save(wrapper) {
+  await saveButton(wrapper).trigger("click");
   await settle(wrapper);
 }
 
@@ -298,6 +302,10 @@ describe("AccessPoints asks before the identity of Salto KS changes", () => {
 describe("AccessPoints saves the secrets of Salto KS write only", () => {
   const STORED = { clientSecret: STORED_SECRET, password: STORED_SECRET };
 
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
   function secretInput(wrapper) {
     return saltoPanel(wrapper).findAll("input[type='password']").at(0);
   }
@@ -341,5 +349,47 @@ describe("AccessPoints saves the secrets of Salto KS write only", () => {
     expect(
       saltoPanel(wrapper).find('[data-test="secret-visibility"]').exists()
     ).toBe(false);
+  });
+
+  it("reports no unsaved changes after saving a typed secret", async () => {
+    const wrapper = await mountPage({ salto: storedSalto(STORED) });
+
+    await secretInput(wrapper).setValue("neu-123");
+    await save(wrapper);
+
+    expect(saveButton(wrapper).attributes("disabled")).toBe("disabled");
+  });
+
+  it("hands the marker back, not the typed secret, with the next save", async () => {
+    const wrapper = await mountPage({ salto: storedSalto(STORED) });
+
+    await secretInput(wrapper).setValue("neu-123");
+    await save(wrapper);
+    await fieldWithValue(wrapper, "client-1").setValue("client-2");
+    await save(wrapper);
+
+    expect(ApiTenantService.submitTenant).toHaveBeenCalledTimes(2);
+    expect(savedSalto().clientId).toBe("client-2");
+    expect(savedSalto().clientSecret).toBe(STORED_SECRET);
+  });
+
+  it("keeps a secret typed while the save runs, unsaved, for the next save", async () => {
+    const wrapper = await mountPage({ salto: storedSalto(STORED) });
+    const answer = deferred();
+    await secretInput(wrapper).setValue("erst");
+    ApiTenantService.submitTenant.mockReturnValueOnce(answer.promise);
+    await save(wrapper);
+    await secretInput(wrapper).setValue("später");
+    answer.resolve({ data: {} });
+    await settle(wrapper);
+
+    expect(savedSalto().clientSecret).toBe("erst");
+    expect(secretInput(wrapper).element.value).toBe("später");
+    expect(saveButton(wrapper).attributes("disabled")).toBeUndefined();
+
+    await save(wrapper);
+
+    expect(ApiTenantService.submitTenant).toHaveBeenCalledTimes(2);
+    expect(savedSalto().clientSecret).toBe("später");
   });
 });

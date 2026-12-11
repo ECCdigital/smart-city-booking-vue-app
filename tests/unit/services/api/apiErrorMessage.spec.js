@@ -12,6 +12,7 @@ import {
   getReinstatementConflicts,
   isForbiddenError,
   isLockBusyError,
+  isMissingSecretOf,
   isOutOfReach,
   shouldRefetch,
   unpackBlobErrorBody,
@@ -99,6 +100,95 @@ describe("getApiErrorMessage", () => {
       expect(getApiErrorMessage(error, FALLBACK)).toBe(
         "In diesem Zustand kann keine Buchung angelegt werden."
       );
+    });
+
+    describe("`secret_required`", () => {
+      const secretRequired = (...missing) =>
+        lifecycleError(400, "secret_required", { missing });
+
+      it("names the field and why its stored secret no longer holds", () => {
+        const error = secretRequired({
+          field: "noreplyPassword",
+          reason: "noreply_host_changed",
+        });
+        expect(getApiErrorMessage(error, FALLBACK)).toBe(
+          "Der SMTP-Server ist neu. Geben Sie das Passwort erneut ein."
+        );
+      });
+
+      it("names every secret it asks for", () => {
+        const error = secretRequired(
+          { field: "noreplyPassword", reason: "noreply_user_changed" },
+          {
+            field: "noreplyGraphClientSecret",
+            reason: "noreply_graph_client_id_changed",
+          }
+        );
+        expect(getApiErrorMessage(error, FALLBACK)).toBe(
+          "Der SMTP-Benutzername ist neu. Geben Sie das Passwort erneut ein. " +
+            "Die Client ID der Graph API ist neu. Geben Sie das Client Secret erneut ein."
+        );
+      });
+
+      it("asks for the field's secret alone on a reason without its own text", () => {
+        const error = secretRequired({
+          field: "noreplyPassword",
+          reason: "foo_changed",
+        });
+        expect(getApiErrorMessage(error, FALLBACK)).toBe(
+          "Geben Sie das Passwort erneut ein."
+        );
+      });
+
+      it("names the payment provider of an application's secret", () => {
+        const error = secretRequired({
+          type: "payment",
+          id: "ePayBL",
+          field: "certPassphrase",
+          reason: "merchant_id_changed",
+        });
+        expect(getApiErrorMessage(error, FALLBACK)).toBe(
+          "ePayBL: Die Mandantennummer ist neu. Geben Sie das Zertifikat-Passwort erneut ein."
+        );
+      });
+
+      it("asks for a stored secret in general when it names none", () => {
+        expect(getApiErrorMessage(secretRequired(), FALLBACK)).toBe(
+          "Ein gespeichertes Geheimnis passt nicht mehr zu den geänderten Angaben. Geben Sie es erneut ein."
+        );
+      });
+
+      it("asks for a stored secret in general on a field without its own text", () => {
+        const error = secretRequired({
+          type: "lock",
+          id: "nuki",
+          field: "apiToken",
+          reason: "api_base_url_changed",
+        });
+        expect(getApiErrorMessage(error, FALLBACK)).toBe(
+          "Ein gespeichertes Geheimnis passt nicht mehr zu den geänderten Angaben. Geben Sie es erneut ein."
+        );
+      });
+
+      it("says the same sentence once for secrets that share it", () => {
+        const error = secretRequired(
+          {
+            type: "lock",
+            id: "nuki",
+            field: "apiToken",
+            reason: "api_base_url_changed",
+          },
+          {
+            type: "lock",
+            id: "pareva",
+            field: "password",
+            reason: "server_url_changed",
+          }
+        );
+        expect(getApiErrorMessage(error, FALLBACK)).toBe(
+          "Ein gespeichertes Geheimnis passt nicht mehr zu den geänderten Angaben. Geben Sie es erneut ein."
+        );
+      });
     });
   });
 
@@ -797,5 +887,33 @@ describe("getGroupReinstatementConflicts", () => {
     ).toBeNull();
     expect(getGroupReinstatementConflicts(serverError())).toBeNull();
     expect(getGroupReinstatementConflicts(undefined)).toBeNull();
+  });
+});
+
+describe("isMissingSecretOf", () => {
+  const ePayBL = { type: "payment", id: "ePayBL" };
+
+  it("matches the tenant's own secret without an app", () => {
+    const entry = { field: "noreplyPassword", reason: "noreply_host_changed" };
+    expect(isMissingSecretOf(entry, "noreplyPassword")).toBe(true);
+    expect(isMissingSecretOf(entry, "noreplyPassword", ePayBL)).toBe(false);
+  });
+
+  it("matches an app's secret by its type and id", () => {
+    const entry = {
+      type: "payment",
+      id: "ePayBL",
+      field: "certPassphrase",
+      reason: "merchant_id_changed",
+    };
+    expect(isMissingSecretOf(entry, "certPassphrase", ePayBL)).toBe(true);
+    expect(isMissingSecretOf(entry, "certPassphrase")).toBe(false);
+    expect(
+      isMissingSecretOf(entry, "certPassphrase", {
+        type: "payment",
+        id: "pmPayment",
+      })
+    ).toBe(false);
+    expect(isMissingSecretOf(entry, "clientP12", ePayBL)).toBe(false);
   });
 });

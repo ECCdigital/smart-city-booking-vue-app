@@ -15,10 +15,14 @@ export default {
 
   dateToLocaleString(d, showDate = true, showTime = true) {
     if (!d) return "-";
-    if (showDate && showTime) return new Date(d).toLocaleString();
+    // German like the rest of the Admin UI, whatever the browser's language.
+    const date = { year: "numeric", month: "2-digit", day: "2-digit" };
+    const time = { hour: "2-digit", minute: "2-digit" };
+    if (showDate && showTime)
+      return new Date(d).toLocaleString("de-DE", { ...date, ...time });
 
-    if (showDate) return new Date(d).toLocaleDateString();
-    if (showTime) return new Date(d).toLocaleTimeString();
+    if (showDate) return new Date(d).toLocaleDateString("de-DE", date);
+    if (showTime) return new Date(d).toLocaleTimeString("de-DE", time);
   },
 
   formatCurrency: function (value) {
