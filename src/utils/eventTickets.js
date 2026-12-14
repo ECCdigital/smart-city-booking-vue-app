@@ -86,9 +86,9 @@ export function applyTicketForm(bookable, form) {
 
 /**
  * A new ticket of the event from the tenant's bookable template: bookable
- * without a time, bookable and shown at once, as the tickets the backend
- * creates with an event (`withTickets`), confirmed without a review and
- * priced per item.
+ * without a time, bookable and shown at once, on websites and in the catalog,
+ * as the tickets the backend creates with an event (`withTickets`), confirmed
+ * without a review and priced per item.
  */
 export function newTicket(template, eventId, form) {
   const bookable = normalizeBookable({
@@ -97,6 +97,7 @@ export function newTicket(template, eventId, form) {
     eventId,
     isBookable: true,
     isPublic: true,
+    isListedInCatalog: true,
     autoCommitBooking: true,
   });
   applyBookingMode(bookable, "independent");

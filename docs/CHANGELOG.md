@@ -7,6 +7,10 @@ Every release `v<major>.<minor>.<patch>` is tagged on its branch `version/<major
 
 ## [Unreleased]
 
+### Fixed
+
+-   Own ticket of an event in the storefront ([ECCdigital/tickets#1676](https://github.com/ECCdigital/tickets/issues/1676)): a ticket created with „Ticket für diese Veranstaltung anlegen“ is saved with „Im Katalog anzeigen“ as well as „Auf Webseiten anzeigen“, whatever the tenant's template says, so the storefront offers it. Editing a ticket in the same dialog leaves both switches as they are
+
 ## [4.6.0] — rc.1, 2026-12-11
 
 Needs backend 4.6.0 and Storefront 1.5.0, rolled out together; see the backend's upgrade notes `docs/migrations/v4.6-upgrade.md`.

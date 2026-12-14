@@ -81,9 +81,20 @@ describe("newTicket", () => {
     expect(newTicket({}, "e-1", form({ amount: "" })).amount).toBe(null);
   });
 
-  it("is bookable and shown at once", () => {
+  it("is bookable and shown at once, on websites and in the catalog", () => {
     expect(ticket.isBookable).toBe(true);
     expect(ticket.isPublic).toBe(true);
+    expect(ticket.isListedInCatalog).toBe(true);
+  });
+
+  it("is shown in both channels, whatever the template says", () => {
+    const fromHiddenTemplate = newTicket(
+      { isPublic: false, isListedInCatalog: false },
+      "e-1",
+      form()
+    );
+    expect(fromHiddenTemplate.isPublic).toBe(true);
+    expect(fromHiddenTemplate.isListedInCatalog).toBe(true);
   });
 });
 
@@ -104,6 +115,11 @@ describe("applyTicketForm", () => {
     expect(next.priceCategories[0].priceEur).toBe(7);
     expect(next.flags).toEqual(["bleibt"]);
     expect(stored.title).toBe("Alt");
+  });
+
+  it("leaves a ticket out of the catalog that is not listed there", () => {
+    const unlisted = { ...stored, isPublic: true, isListedInCatalog: false };
+    expect(applyTicketForm(unlisted, form()).isListedInCatalog).toBe(false);
   });
 
   it("leaves tiered prices to the detail mode", () => {
