@@ -7,11 +7,7 @@ Every release `v<major>.<minor>.<patch>` is tagged on its branch `version/<major
 
 ## [Unreleased]
 
-### Fixed
-
--   Own ticket of an event in the storefront ([ECCdigital/tickets#1676](https://github.com/ECCdigital/tickets/issues/1676)): a ticket created with „Ticket für diese Veranstaltung anlegen“ is saved with „Im Katalog anzeigen“ as well as „Auf Webseiten anzeigen“, whatever the tenant's template says, so the storefront offers it. Editing a ticket in the same dialog leaves both switches as they are
-
-## [4.6.0] — rc.1, 2026-12-11
+## [4.6.0] — rc.2, 2026-12-14
 
 Needs backend 4.6.0 and Storefront 1.5.0, rolled out together; see the backend's upgrade notes `docs/migrations/v4.6-upgrade.md`.
 
@@ -96,6 +92,7 @@ Needs backend 4.6.0 and Storefront 1.5.0, rolled out together; see the backend's
 
 ### Fixed
 
+-   Own ticket of an event in the storefront ([ECCdigital/tickets#1676](https://github.com/ECCdigital/tickets/issues/1676)): a ticket created with „Ticket für diese Veranstaltung anlegen“ is saved with „Im Katalog anzeigen“ as well as „Auf Webseiten anzeigen“, whatever the tenant's template says, so the storefront offers it. Editing a ticket in the same dialog leaves both switches as they are
 -   The image builds again: the BFF's Node in the runtime image (nginx:alpine, Alpine 3.24) is pinned to `nodejs=24.24.0-r0`, as Alpine no longer offers 24.22.3-r0 ([ECCdigital/tickets#1648](https://github.com/ECCdigital/tickets/issues/1648))
 -   Refund range for a taken deadline ([ECCdigital/tickets#1611](https://github.com/ECCdigital/tickets/issues/1611)): while the deadline of a refund tier is already taken (e.g. „24 Stunden“ next to „1 Tag“), the refund field shows neither „Möglich: … bis … %“ nor a range with an empty tier name; only the deadline names the error. Once the deadline is unique, the range shows as before
 -   Checkout dates in German ([ECCdigital/tickets#1613](https://github.com/ECCdigital/tickets/issues/1613)): the checkout shows begin, end and the dates of a series or group booking as „30.11.2026, 12:00“ and calendar weeks as „30.11.2026 - 04.12.2026“, whatever the browser's language; an English browser showed „11/30/2026, 12:00:00 PM“
