@@ -7,7 +7,7 @@ Every release `v<major>.<minor>.<patch>` is tagged on its branch `version/<major
 
 ## [Unreleased]
 
-## [4.6.0] — rc.2, 2026-12-14
+## [4.6.0] — 2026-12-14
 
 Needs backend 4.6.0 and Storefront 1.5.0, rolled out together; see the backend's upgrade notes `docs/migrations/v4.6-upgrade.md`.
 
