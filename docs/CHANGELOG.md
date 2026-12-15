@@ -14,6 +14,7 @@ Every release `v<major>.<minor>.<patch>` is tagged on its branch `version/<major
 
 ### Changed
 
+-   Visibility of media explained and out of the way ([ECCdigital/tickets#181](https://github.com/ECCdigital/tickets/issues/181)): the upload in the Mediathek has a gear instead of the field „Sichtbarkeit“, and a lock with „intern“ while that is chosen; the choice holds until the Mediathek is left or the tenant changes. The choice and the detail panel explain both values, „intern“ by library. A medium of an offer with a publication wish or of a legal document of the tenant cannot turn „intern“: „Sichtbarkeit nicht änderbar“ lists the usages, a legal document as „Rechtsdokument“ with a link to it. „Dateien hierher ziehen …“ takes two lines at most from 1264 px on. Needs the backend from the same ticket
 -   „Buchung stornieren“ ([ECCdigital/tickets#1709](https://github.com/ECCdigital/tickets/issues/1709)): opens with the signed link of the mail and no longer asks for the name. It shows booking and expected refund and asks for the reason and, where the booking is paid, the bank details. Needs the backend with ECCdigital/tickets#1707
 -   „Stornierung bestätigen“ ([ECCdigital/tickets#1710](https://github.com/ECCdigital/tickets/issues/1710)): shows booking and refund and cancels on the click only, not on opening. It stays on instances with a storefront for mails already sent
 

@@ -4043,7 +4043,26 @@
       "title": "URL kopiert",
       "message": "Die Medien-URL wurde in die Zwischenablage kopiert. Das Medium ist intern — der Link ist nur mit Anmeldung aufrufbar."
     },
-    "search": "Titel, Dateiname oder Alt-Text"
+    "search": "Titel, Dateiname oder Alt-Text",
+    "visibility": {
+      "current": "Sichtbarkeit: {value}",
+      "public": {
+        "label": "öffentlich",
+        "summary": "für alle sichtbar",
+        "hint": "Ohne Anmeldung abrufbar, etwa in Storefront und Mails."
+      },
+      "intern": {
+        "label": "intern",
+        "tenant": {
+          "summary": "nur Mitglieder",
+          "hint": "Nur für Mitglieder des Mandanten, nicht wählbar für öffentliche Angebote."
+        },
+        "instance": {
+          "summary": "nur Angemeldete",
+          "hint": "Nur für Angemeldete, nicht wählbar für öffentliche Angebote."
+        }
+      }
+    }
   },
   "receipt": {
     "create": {
