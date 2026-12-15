@@ -352,7 +352,7 @@ export default {
         { text: "öffentlich", value: "public" },
         { text: "intern", value: "intern" },
       ],
-      // Holds for every file until the library is left.
+      // Holds for every file until the library is left or the tenant changes.
       uploadVisibility: "public",
       uploadQueue: [],
       uploading: false,
