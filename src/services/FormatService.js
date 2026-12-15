@@ -54,6 +54,20 @@ export default {
       timeStyle: "short",
     }).format(date instanceof Date ? date : new Date(date));
   },
+  /** "17.11.26, 10:00 – 12:00", the end with its date on another day. */
+  dateTimeRange(begin, end, locale = "de-DE") {
+    if (!begin) return "";
+    const from = this.dateTime(begin, locale);
+    if (!end) return from;
+    const sameDay =
+      new Date(begin).toDateString() === new Date(end).toDateString();
+    const to = sameDay
+      ? new Intl.DateTimeFormat(locale, { timeStyle: "short" }).format(
+          new Date(end)
+        )
+      : this.dateTime(end, locale);
+    return `${from} – ${to}`;
+  },
   time(time, timeStyle = "short", locale = "de-DE") {
     if (!time) return "";
     return new Intl.DateTimeFormat(locale, { timeStyle }).format(

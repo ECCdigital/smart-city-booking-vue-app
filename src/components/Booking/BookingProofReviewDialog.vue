@@ -138,21 +138,6 @@ import {
   MAX_PROOF_REASON_LENGTH,
 } from "@/utils/customerUploads";
 
-/** "17.11.26, 10:00 – 12:00", the end with its date on another day. */
-function timeRangeOf(begin, end) {
-  if (!begin) return "";
-  const from = FormatService.dateTime(begin);
-  if (!end) return from;
-  const sameDay =
-    new Date(begin).toDateString() === new Date(end).toDateString();
-  const to = sameDay
-    ? new Intl.DateTimeFormat("de-DE", { timeStyle: "short" }).format(
-        new Date(end)
-      )
-    : FormatService.dateTime(end);
-  return `${from} – ${to}`;
-}
-
 const ICONS = {
   accepted: "mdi-check-circle-outline",
   rejected: "mdi-close-circle-outline",
@@ -292,7 +277,10 @@ export default {
      * of another booking.
      */
     memberLabel(member, own = false) {
-      const time = timeRangeOf(member.timeBegin, member.timeEnd);
+      const time = FormatService.dateTimeRange(
+        member.timeBegin,
+        member.timeEnd
+      );
       const otherField =
         !own &&
         member.fieldLabel &&

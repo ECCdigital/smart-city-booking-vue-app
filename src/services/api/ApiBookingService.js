@@ -141,20 +141,15 @@ export default {
     );
     return response.data;
   },
-  async getPublicCancellationRefundPreview(id, tenantId, name) {
-    const t = tenantId || store.getters["tenants/currentTenantId"];
+  /**
+   * What confirming a cancellation request would cancel now, without a
+   * sign-in: the `bookings` of the request with the refund over all of them.
+   * 404 for a request replaced, confirmed or gone. `link` is
+   * `{ tenantId, bookingId, hookId }`.
+   */
+  async getHookCancellationRefundPreview(link) {
     const response = await ApiClient.get(
-      `api/${t}/bookings/${id}/cancellation-refund-preview/public`,
-      {
-        params: { name },
-      }
-    );
-    return response.data;
-  },
-  async getHookCancellationRefundPreview(id, tenantId, hookId) {
-    const t = tenantId || store.getters["tenants/currentTenantId"];
-    const response = await ApiClient.get(
-      `api/${t}/bookings/${id}/hooks/${hookId}/cancellation-refund-preview`
+      `${cancellationHookUrl(link)}/cancellation-refund-preview`
     );
     return response.data;
   },
@@ -179,17 +174,56 @@ export default {
     }
     return ApiClient.post(`api/${t}/bookings/${id}/reject`, payload);
   },
-  requestRejectBooking(id, tenantId, reason, bankDetails) {
-    const t = tenantId || store.getters["tenants/currentTenantId"];
-    const payload = { reason: reason };
+  /**
+   * What the page of the signed cancellation link shows, without a sign-in:
+   * booking, tenant, whether and why not it can be cancelled, the refund
+   * preview and whether a request is open. 404 for a link that does not
+   * count. `link` is `{ tenantId, bookingId, token }`.
+   */
+  async getCancellationRequestView({ tenantId, bookingId, token }) {
+    const response = await ApiClient.get(
+      cancellationRequestUrl(tenantId, bookingId),
+      { params: { token } }
+    );
+    return response.data;
+  },
+  /**
+   * The cancellation request of the signed link. The booking keeps its state
+   * until the link of the mail that follows is confirmed. `scope` goes along
+   * where the booker had the choice: „Dieser Termin“ (`booking`) or „Ganze
+   * Serie“ (`series`).
+   */
+  requestRejectBooking(
+    { tenantId, bookingId, token },
+    { reason, bankDetails, scope }
+  ) {
+    const payload = { token, reason };
+    if (scope) {
+      payload.scope = scope;
+    }
     if (bankDetails) {
       payload.bankDetails = bankDetails;
     }
-    return ApiClient.post(`api/${t}/bookings/${id}/request-reject`, payload);
+    return ApiClient.post(cancellationRequestUrl(tenantId, bookingId), payload);
   },
-  releaseBookingHook(id, tenantId, hookId) {
-    const t = tenantId || store.getters["tenants/currentTenantId"];
-    return ApiClient.get(`api/${t}/bookings/${id}/hooks/${hookId}/release`);
+  /**
+   * Confirms the cancellation request of the same link. The GET itself
+   * cancels: on the click only. Answers `{ bookings }`, each with `outcome`.
+   */
+  async releaseBookingHook(link) {
+    const response = await ApiClient.get(
+      `${cancellationHookUrl(link)}/release`
+    );
+    return response.data;
+  },
+  /**
+   * A new cancellation link, mailed to the address of the booking. The answer
+   * is the same whether there is such a booking or not.
+   */
+  requestCancellationLink({ tenantId, bookingId }) {
+    return ApiClient.post(
+      `${bookingUrl(tenantId, bookingId)}/cancellation-link`
+    );
   },
   /** `confirmed` sends the confirmation a confirmed or paid booking takes. */
   deleteBooking(id, { confirmed = false } = {}) {
@@ -296,16 +330,6 @@ export default {
         lastname: lastname,
       },
     });
-  },
-  verifyBookingOwnership(tenantId, bookingId, bookingName) {
-    return ApiClient.get(
-      `api/${tenantId}/bookings/${bookingId}/verify-ownership`,
-      {
-        params: {
-          name: bookingName,
-        },
-      }
-    );
   },
   /**
    * Checks a customer upload: `accepted`, or
@@ -443,4 +467,23 @@ function linkMultipart(link) {
       [CUSTOMER_UPLOAD_LINK_HEADER]: link,
     },
   };
+}
+
+/** A booking's routes for whoever holds one of its links. */
+function bookingUrl(tenantId, bookingId) {
+  return `api/${encodeURIComponent(tenantId)}/bookings/${encodeURIComponent(
+    bookingId
+  )}`;
+}
+
+/** The route of the signed cancellation link: the view and the request. */
+function cancellationRequestUrl(tenantId, bookingId) {
+  return `${bookingUrl(tenantId, bookingId)}/request-reject`;
+}
+
+/** The cancellation request the link of the second mail confirms. */
+function cancellationHookUrl({ tenantId, bookingId, hookId }) {
+  return `${bookingUrl(tenantId, bookingId)}/hooks/${encodeURIComponent(
+    hookId
+  )}`;
 }

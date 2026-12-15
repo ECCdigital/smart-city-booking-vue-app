@@ -7,6 +7,16 @@ Every release `v<major>.<minor>.<patch>` is tagged on its branch `version/<major
 
 ## [Unreleased]
 
+### Added
+
+-   „Dieser Termin“ or „Ganze Serie“ ([ECCdigital/tickets#1714](https://github.com/ECCdigital/tickets/issues/1714)): where the backend offers it, „Buchung stornieren“ takes one date or the whole series. „Stornierung bestätigen“ names for every date whether it is cancelled and lets a failed part be confirmed again
+-   „Neuen Link anfordern“ ([ECCdigital/tickets#1711](https://github.com/ECCdigital/tickets/issues/1711)): offered where a cancellation link does not count. The new one goes by mail to the address of the booking
+
+### Changed
+
+-   „Buchung stornieren“ ([ECCdigital/tickets#1709](https://github.com/ECCdigital/tickets/issues/1709)): opens with the signed link of the mail and no longer asks for the name. It shows booking and expected refund and asks for the reason and, where the booking is paid, the bank details. Needs the backend with ECCdigital/tickets#1707
+-   „Stornierung bestätigen“ ([ECCdigital/tickets#1710](https://github.com/ECCdigital/tickets/issues/1710)): shows booking and refund and cancels on the click only, not on opening. It stays on instances with a storefront for mails already sent
+
 ### Fixed
 
 -   The access log of nginx names paths without their query ([ECCdigital/tickets#1433](https://github.com/ECCdigital/tickets/issues/1433)), in the request and in the referer. Before, the SSO ticket, the OIDC code and the tokens of reset and invitation links stood in it
