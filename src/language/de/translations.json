@@ -2523,12 +2523,15 @@
       }
     },
     "userCancellation": {
-      "alreadyCancelled": "Diese Buchung wurde bereits storniert.",
       "bookingNumber": "Buchung #{id}",
       "notice": {
         "invalid": {
           "title": "Link ungültig",
           "text": "Dieser Link gilt nicht. Bitte nutzen Sie den Link aus Ihrer letzten E-Mail zur Buchung."
+        },
+        "outdated": {
+          "title": "Link gilt nicht mehr",
+          "text": "Über diesen Link gibt es nichts mehr zu bestätigen: Die Buchung ist schon storniert, oder die Stornoanfrage wurde ersetzt oder entfernt. Haben Sie danach eine neue Stornoanfrage gestellt, nutzen Sie bitte den Link aus Ihrer letzten E-Mail."
         },
         "error": {
           "title": "Buchung nicht geladen",
@@ -2553,6 +2556,10 @@
         "policy": {
           "title": "Stornierung hier nicht möglich",
           "text": "Diese Buchung kann nicht vom Buchenden storniert werden. Bitte wenden Sie sich an den Anbieter, falls Sie eine Stornierung wünschen."
+        },
+        "blocked": {
+          "title": "Stornierung nicht mehr möglich",
+          "text": "Diese Buchung lässt sich nicht mehr stornieren."
         }
       },
       "request": {
@@ -2585,22 +2592,28 @@
           "text": "Ihre Buchung ist noch nicht storniert. Wir haben eine E-Mail an die Mail-Adresse der Buchung geschickt. Storniert wird erst, wenn Sie den Link darin bestätigen."
         }
       },
+      "confirm": {
+        "title": "Stornierung bestätigen",
+        "loading": "Buchung wird geladen …",
+        "retry": "Erneut versuchen",
+        "intro": "Ihre Buchung ist noch nicht storniert. Storniert wird erst, wenn Sie hier bestätigen.",
+        "submit": "Jetzt stornieren",
+        "failed": "Die Stornierung konnte nicht bestätigt werden. Bitte versuchen Sie es erneut.",
+        "done": {
+          "title": "Buchung storniert",
+          "receipt": "Ihre Buchung ist storniert. Den Stornobeleg erhalten Sie per E-Mail.",
+          "free": "Ihre Buchung ist storniert. Eine Bestätigung erhalten Sie per E-Mail."
+        }
+      },
       "payment": {
         "free": "Kostenfreie Buchung",
         "paid": "Bereits bezahlt: {amount}",
         "unpaid": "Noch nicht bezahlt",
         "refund": "Sie bekommen voraussichtlich {amount} zurück.",
         "noRefund": "Sie bekommen nichts zurück.",
-        "refundUnknown": "Betrag unbekannt: Die Erstattung lässt sich gerade nicht berechnen. Sie bekommen trotzdem zurück, was die Stornierungsregeln vorsehen.",
         "feeDue": "Ein Betrag von voraussichtlich {amount} bleibt noch zu zahlen.",
-        "feeUnknown": "Betrag unbekannt: Der noch ausstehende Betrag lässt sich gerade nicht berechnen. Er richtet sich trotzdem nach den Stornierungsregeln.",
         "settled": "Es fallen für Sie keine Kosten an.",
-        "dropped": "Es fallen für Sie voraussichtlich keine Kosten an.",
-        "request": {
-          "paid": "Buchung bereits bezahlt",
-          "refund": "Ihre Buchungsanfrage wird kostenfrei storniert. Sie bekommen den vollständigen Betrag von {amount} zurück.",
-          "settled": "Ihre Buchungsanfrage wird kostenfrei storniert. Es fallen für Sie keine Kosten an."
-        }
+        "dropped": "Es fallen für Sie voraussichtlich keine Kosten an."
       }
     },
     "cancellationRefund": {
@@ -2653,7 +2666,6 @@
       "groupPolicyMixed": "Pro Termin (chronologisch nach Buchungsbeginn) können unterschiedliche Erstattungswerte gelten. Ohne Überschreibung werden die Einzelwerte je Termin angewendet.",
       "rejectionAudit": "Die Anfrage wurde abgelehnt. Das Ablehnen war für den Buchenden kostenfrei: Es wurde kein Betrag einbehalten.",
       "previewError": "Die Erstattungsvorschau konnte nicht geladen werden.",
-      "previewErrorUnpaid": "Der noch ausstehende Betrag lässt sich gerade nicht berechnen.",
       "finalAmountHint": "Der endgültige Erstattungsbetrag wird zum Zeitpunkt Ihrer Bestätigung berechnet.",
       "finalAmountHintUnpaid": "Der endgültige Betrag wird zum Zeitpunkt Ihrer Bestätigung berechnet.",
       "cancelGroup": "Gesamte Serie stornieren",

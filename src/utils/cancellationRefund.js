@@ -403,7 +403,7 @@ export function refundsNothing(preview, refundPercentage) {
  * cancellation link. A booking not paid yet gets nothing back: its texts
  * speak of what drops away and what is still due, not of a refund.
  *
- * @returns {{ title: string, footer: string, previewError: string, policyKey: string }} `policyKey` goes to `refundPolicyText`
+ * @returns {{ title: string, footer: string, policyKey: string }} `policyKey` goes to `refundPolicyText`
  */
 export function customerRefundWording(unpaid) {
   const suffix = unpaid ? "Unpaid" : "";
@@ -411,7 +411,6 @@ export function customerRefundWording(unpaid) {
   return {
     title: t("expectedTitle"),
     footer: t("finalAmountHint"),
-    previewError: t("previewError"),
     policyKey: `userPolicySummary${suffix}`,
   };
 }
@@ -427,7 +426,9 @@ export function customerRefundWording(unpaid) {
  * names it, else it is the price less the refund; `previewFailed` tells a failed preview from one still
  * loading - the amount is then unknown, though the tenant's tiers still apply.
  * `customer` words the same outcome for the booker on the pages of the
- * cancellation link, addressing them directly.
+ * cancellation link, addressing them directly. `request` and `previewFailed`
+ * have no text there: the pages always have a preview, which applies the
+ * tiers to a request too.
  *
  * @returns {{ type: string, status: string, text: string }} The alert's type, its bold line and the line under it
  */
