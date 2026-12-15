@@ -2578,6 +2578,10 @@
         "blocked": {
           "title": "Stornierung nicht mehr möglich",
           "text": "Diese Buchung lässt sich nicht mehr stornieren."
+        },
+        "none": {
+          "title": "Kein Termin mehr zu stornieren",
+          "text": "Über diesen Link lässt sich kein Termin mehr stornieren. Den Grund lesen Sie bei den Terminen."
         }
       },
       "newLink": {
@@ -2639,12 +2643,35 @@
         "loading": "Buchung wird geladen …",
         "retry": "Erneut versuchen",
         "intro": "Ihre Buchung ist noch nicht storniert. Storniert wird erst, wenn Sie hier bestätigen.",
+        "introSeries": "Ihre Termine sind noch nicht storniert. Storniert wird erst, wenn Sie hier bestätigen.",
+        "dates": {
+          "toCancel": "Diese Termine werden storniert",
+          "leftOut": "Diese Termine werden nicht storniert",
+          "cancelled": "Storniert",
+          "left": "Noch nicht storniert",
+          "notCancelled": "Nicht storniert"
+        },
+        "refund": {
+          "paid": "Bezahlte Termine",
+          "unpaid": "Noch nicht bezahlte Termine"
+        },
+        "changed": "Inzwischen hat sich etwas geändert, deshalb wurde eben nichts storniert. Bitte prüfen Sie die Angaben und bestätigen Sie erneut.",
+        "partial": {
+          "title": "Nicht alle Termine sind storniert",
+          "text": "Ein Teil der Termine konnte gerade nicht storniert werden. Sie können diese Termine hier noch einmal bestätigen."
+        },
         "submit": "Jetzt stornieren",
+        "submitRest": "Übrige Termine stornieren",
         "failed": "Die Stornierung konnte nicht bestätigt werden. Bitte versuchen Sie es erneut.",
         "done": {
           "title": "Buchung storniert",
           "receipt": "Ihre Buchung ist storniert. Den Stornobeleg erhalten Sie per E-Mail.",
           "free": "Ihre Buchung ist storniert. Eine Bestätigung erhalten Sie per E-Mail."
+        },
+        "doneSeries": {
+          "title": "Termine storniert",
+          "receipt": "Den Stornobeleg erhalten Sie per E-Mail.",
+          "free": "Eine Bestätigung erhalten Sie per E-Mail."
         }
       },
       "payment": {

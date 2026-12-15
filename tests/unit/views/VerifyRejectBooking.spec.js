@@ -337,6 +337,374 @@ describe("VerifyRejectBooking confirming", () => {
   });
 });
 
+const IDS = ["JQDK-AUYG", "KTPM-HJJP", "MUMQ-GXRB", "PPKA-FAUS"];
+
+const seriesDate = (index) => ({
+  ...BOOKING,
+  id: IDS[index],
+  timeBegin: new Date(2026, 5, 7 + 7 * index, 11, 0).getTime(),
+  timeEnd: new Date(2026, 5, 7 + 7 * index, 15, 0).getTime(),
+});
+
+/**
+ * The preview of a series' request as the contract has it: a date per entry
+ * of `reasons`, `null` where confirming cancels it. Each costs 40 € and
+ * refunds 25 %.
+ */
+function seriesView(reasons, overrides = {}) {
+  const left = reasons.filter((reason) => reason === null).length;
+  return {
+    ...Object.fromEntries(Object.keys(REFUND).map((key) => [key, null])),
+    originalAmountEur: left ? left * 40 : null,
+    refundAmountEur: left ? left * 10 : null,
+    cancellationFeeEur: left ? left * 30 : null,
+    unpaidRefundPreview: null,
+    bookingId: IDS[0],
+    tenantName: "Stadt Musterhausen",
+    paid: true,
+    cancellable: left > 0,
+    bookings: reasons.map((blockedReason, index) => ({
+      ...seriesDate(index),
+      status: blockedReason === "cancelled" ? "cancelled" : "confirmed",
+      paid: blockedReason !== "cancelled",
+      cancellable: blockedReason === null,
+      blockedReason,
+      refundPreview: blockedReason === null ? REFUND : null,
+    })),
+    ...overrides,
+  };
+}
+
+/** The answer of the confirmation: an outcome per date, or why it is left out. */
+const outcomes = (...entries) => ({
+  bookings: entries.map((entry, index) => ({
+    ...seriesDate(index),
+    ...(["cancelled", "failed"].includes(entry)
+      ? { outcome: entry, blockedReason: null }
+      : { outcome: "left_out", blockedReason: entry.leftOut }),
+  })),
+});
+
+/** The dates under the headings of the page: `{ heading: [text, …] }`. */
+function groupsOf(wrapper) {
+  return Object.fromEntries(
+    wrapper
+      .findAll('[data-test="cancellation-dates"]')
+      .wrappers.map((group) => [
+        group.find("h2").text(),
+        group
+          .findAll('[data-test="cancellation-date"]')
+          .wrappers.map((date) => textOf(date)),
+      ])
+  );
+}
+const idsIn = (dates = []) =>
+  IDS.filter((id) => dates.some((date) => date.includes(id)));
+
+describe("VerifyRejectBooking with the request of a series", () => {
+  it("shows every date with its period and the sum over all", async () => {
+    const wrapper = await mountPage({ view: seriesView([null, null, null]) });
+    const groups = groupsOf(wrapper);
+
+    expect(Object.keys(groups)).toEqual(["Diese Termine werden storniert (3)"]);
+    expect(groups["Diese Termine werden storniert (3)"][1]).toContain(
+      "14.06.26, 11:00 – 15:00"
+    );
+    expect(wrapper.text()).toContain("Stadt Musterhausen");
+    const text = textOf(wrapper);
+    expect(text).toContain("Bereits bezahlt: 120,00 €");
+    expect(text).toContain("Sie bekommen voraussichtlich 30,00 € zurück.");
+    expect(text).not.toContain("vor Beginn der Buchung");
+    expect(text).not.toContain("keinen festen Zeitraum");
+    expect(find(wrapper, "confirm").exists()).toBe(true);
+  });
+
+  it.each([
+    ["cancelled", "Bereits storniert."],
+    ["rejected", "Die Buchungsanfrage wurde abgelehnt."],
+    ["withdrawn", "Widerrufen."],
+    ["ended", "Der Termin ist vorbei."],
+    ["policy", "Dieser Termin kann nicht vom Buchenden storniert werden."],
+    ["replaced", "Für diesen Termin gibt es eine neuere Stornoanfrage."],
+    ["dropped", "Für diesen Termin gilt die Stornoanfrage nicht mehr."],
+    ["a reason to come", "Dieser Termin lässt sich nicht mehr stornieren."],
+  ])(
+    "names a date left out as „%s“ apart from the others",
+    async (reason, text) => {
+      const wrapper = await mountPage({
+        view: seriesView([null, reason, null]),
+      });
+      const groups = groupsOf(wrapper);
+
+      expect(idsIn(groups["Diese Termine werden storniert (2)"])).toEqual([
+        IDS[0],
+        IDS[2],
+      ]);
+      const leftOut = groups["Diese Termine werden nicht storniert (1)"];
+      expect(idsIn(leftOut)).toEqual([IDS[1]]);
+      expect(leftOut[0]).toContain(text);
+      expect(textOf(wrapper)).toContain("Bereits bezahlt: 80,00 €");
+      expect(find(wrapper, "confirm").exists()).toBe(true);
+    }
+  );
+
+  it("says where no date is left and offers no button", async () => {
+    const wrapper = await mountPage({ view: seriesView(["ended", "policy"]) });
+
+    expect(find(wrapper, "notice").text()).toContain(
+      "Kein Termin mehr zu stornieren"
+    );
+    expect(
+      idsIn(groupsOf(wrapper)["Diese Termine werden nicht storniert (2)"])
+    ).toEqual([IDS[0], IDS[1]]);
+    expect(find(wrapper, "refund").exists()).toBe(false);
+    expect(wrapper.find("button").exists()).toBe(false);
+  });
+
+  it("names what comes back for the paid dates and what the others still owe", async () => {
+    const view = seriesView([null, null, null], {
+      originalAmountEur: 80,
+      refundAmountEur: 20,
+      cancellationFeeEur: 60,
+      unpaidRefundPreview: {
+        originalAmountEur: 40,
+        refundAmountEur: 10,
+        cancellationFeeEur: 30,
+      },
+    });
+    const wrapper = await mountPage({ view });
+    const text = textOf(wrapper);
+
+    expect(text).toContain("Bezahlte Termine");
+    expect(text).toContain("Sie bekommen voraussichtlich 20,00 € zurück.");
+    expect(text).toContain("Noch nicht bezahlte Termine");
+    expect(text).toContain(
+      "Ein Betrag von voraussichtlich 30,00 € bleibt noch zu zahlen."
+    );
+  });
+
+  it("names no such halves where all dates are paid", async () => {
+    const wrapper = await mountPage({ view: seriesView([null, null]) });
+
+    expect(wrapper.text()).not.toContain("Bezahlte Termine");
+  });
+});
+
+describe("VerifyRejectBooking confirming the request of a series", () => {
+  it("says which dates are cancelled and which were left out", async () => {
+    ApiBookingService.releaseBookingHook.mockResolvedValue(
+      outcomes("cancelled", "cancelled", { leftOut: "ended" })
+    );
+    const wrapper = await mountPage({ view: seriesView([null, null, null]) });
+
+    await confirm(wrapper);
+
+    expect(find(wrapper, "done").text()).toContain("Termine storniert");
+    expect(find(wrapper, "done").text()).toContain("Stornobeleg");
+    const groups = groupsOf(wrapper);
+    expect(idsIn(groups["Storniert (2)"])).toEqual([IDS[0], IDS[1]]);
+    expect(idsIn(groups["Nicht storniert (1)"])).toEqual([IDS[2]]);
+    expect(groups["Nicht storniert (1)"][0]).toContain(
+      "Der Termin ist vorbei."
+    );
+    expect(wrapper.find("button").exists()).toBe(false);
+    expect(
+      ApiBookingService.getHookCancellationRefundPreview
+    ).toHaveBeenCalledTimes(1);
+  });
+
+  // A request without approval is cancelled without a document.
+  it("promises no receipt for dates only requested", async () => {
+    const view = seriesView([null, null], { paid: false });
+    view.bookings.forEach((booking) => {
+      booking.status = "requested";
+      booking.paid = false;
+    });
+    ApiBookingService.releaseBookingHook.mockResolvedValue(
+      outcomes("cancelled", "cancelled")
+    );
+    const wrapper = await mountPage({ view });
+
+    await confirm(wrapper);
+
+    expect(find(wrapper, "done").text()).toContain("per E-Mail");
+    expect(find(wrapper, "done").text()).not.toContain("Stornobeleg");
+  });
+
+  describe("where a part failed", () => {
+    async function partlyFailed(previewAfter) {
+      ApiBookingService.releaseBookingHook.mockResolvedValueOnce(
+        outcomes("cancelled", "failed", "failed")
+      );
+      const wrapper = await mountPage({ view: seriesView([null, null, null]) });
+      if (previewAfter instanceof Error) {
+        ApiBookingService.getHookCancellationRefundPreview.mockRejectedValue(
+          previewAfter
+        );
+      } else {
+        ApiBookingService.getHookCancellationRefundPreview.mockResolvedValue(
+          previewAfter
+        );
+      }
+      await confirm(wrapper);
+      return wrapper;
+    }
+
+    it("says which, with the refund of those left, and confirms them again", async () => {
+      const wrapper = await partlyFailed(seriesView(["cancelled", null, null]));
+
+      expect(find(wrapper, "done").exists()).toBe(false);
+      expect(find(wrapper, "partial").text()).toContain(
+        "Nicht alle Termine sind storniert"
+      );
+      let groups = groupsOf(wrapper);
+      expect(idsIn(groups["Storniert (1)"])).toEqual([IDS[0]]);
+      expect(idsIn(groups["Noch nicht storniert (2)"])).toEqual([
+        IDS[1],
+        IDS[2],
+      ]);
+      expect(textOf(wrapper)).toContain("Bereits bezahlt: 80,00 €");
+
+      ApiBookingService.releaseBookingHook.mockResolvedValueOnce(
+        outcomes({ leftOut: "cancelled" }, "cancelled", "cancelled")
+      );
+      await confirm(wrapper);
+
+      expect(ApiBookingService.releaseBookingHook.mock.calls).toEqual([
+        [LINK],
+        [LINK],
+      ]);
+      expect(find(wrapper, "partial").exists()).toBe(false);
+      expect(find(wrapper, "done").exists()).toBe(true);
+      groups = groupsOf(wrapper);
+      expect(Object.keys(groups)).toEqual(["Storniert (3)"]);
+      expect(wrapper.find("button").exists()).toBe(false);
+    });
+
+    it("names the reason where the rest can no longer be cancelled", async () => {
+      const wrapper = await partlyFailed(
+        seriesView(["cancelled", "ended", "replaced"])
+      );
+
+      expect(idsIn(groupsOf(wrapper)["Storniert (1)"])).toEqual([IDS[0]]);
+      expect(idsIn(groupsOf(wrapper)["Nicht storniert (2)"])).toEqual([
+        IDS[1],
+        IDS[2],
+      ]);
+      expect(find(wrapper, "confirm").exists()).toBe(false);
+    });
+
+    // A second click at the same moment has done the rest.
+    it("counts the rest as cancelled where the request is gone", async () => {
+      const wrapper = await partlyFailed(
+        lifecycleError(404, "booking_hook_not_found")
+      );
+
+      expect(find(wrapper, "done").exists()).toBe(true);
+      expect(Object.keys(groupsOf(wrapper))).toEqual(["Storniert (3)"]);
+      expect(wrapper.find("button").exists()).toBe(false);
+    });
+
+    it("offers no confirmation at an old amount where the new one is not read", async () => {
+      const wrapper = await partlyFailed(serverError());
+
+      expect(idsIn(groupsOf(wrapper)["Storniert (1)"])).toEqual([IDS[0]]);
+      expect(find(wrapper, "refund").exists()).toBe(false);
+      expect(find(wrapper, "confirm").exists()).toBe(false);
+
+      ApiBookingService.getHookCancellationRefundPreview.mockResolvedValue(
+        seriesView(["cancelled", null, null])
+      );
+      await find(wrapper, "retry").trigger("click");
+      await settle(wrapper);
+
+      expect(textOf(wrapper)).toContain("Bereits bezahlt: 80,00 €");
+      expect(find(wrapper, "confirm").exists()).toBe(true);
+    });
+  });
+
+  describe("refused", () => {
+    async function refusedWith(code, previewAfter) {
+      const wrapper = await mountPage({ view: seriesView([null, null, null]) });
+      ApiBookingService.releaseBookingHook.mockRejectedValue(
+        lifecycleError(409, code)
+      );
+      if (previewAfter instanceof Error) {
+        ApiBookingService.getHookCancellationRefundPreview.mockRejectedValue(
+          previewAfter
+        );
+      } else {
+        ApiBookingService.getHookCancellationRefundPreview.mockResolvedValue(
+          previewAfter
+        );
+      }
+      await confirm(wrapper);
+      return wrapper;
+    }
+
+    it("says on a no_date_cancellable that none is left, without another try", async () => {
+      const wrapper = await refusedWith(
+        "no_date_cancellable",
+        seriesView(["ended", "ended", "policy"])
+      );
+
+      expect(find(wrapper, "notice").text()).toContain(
+        "Kein Termin mehr zu stornieren"
+      );
+      expect(find(wrapper, "submit-error").exists()).toBe(false);
+      expect(wrapper.find("button").exists()).toBe(false);
+    });
+
+    // Unlike for a single booking the link may still count for the others.
+    it.each(["cancellation_request_changed", "invalid_transition"])(
+      "reads the dates again on a %s and lets the rest be confirmed",
+      async (code) => {
+        const wrapper = await refusedWith(
+          code,
+          seriesView([null, "replaced", null])
+        );
+
+        expect(find(wrapper, "changed").text()).toContain(
+          "Inzwischen hat sich etwas geändert"
+        );
+        expect(
+          idsIn(groupsOf(wrapper)["Diese Termine werden storniert (2)"])
+        ).toEqual([IDS[0], IDS[2]]);
+        expect(textOf(wrapper)).toContain("Bereits bezahlt: 80,00 €");
+        expect(find(wrapper, "confirm").exists()).toBe(true);
+      }
+    );
+
+    it("says that the link no longer counts where the request is gone", async () => {
+      const wrapper = await refusedWith(
+        "invalid_transition",
+        lifecycleError(404, "booking_hook_not_found")
+      );
+
+      expect(find(wrapper, "notice").text()).toContain("Link gilt nicht mehr");
+      expect(wrapper.find("button").exists()).toBe(false);
+    });
+
+    // All other dates of the series were deleted meanwhile.
+    it("names the reason of a last date on a no_date_cancellable", async () => {
+      const wrapper = await mountPage();
+      ApiBookingService.releaseBookingHook.mockRejectedValue(
+        lifecycleError(409, "no_date_cancellable")
+      );
+      ApiBookingService.getHookCancellationRefundPreview.mockResolvedValue(
+        blockedView("ended")
+      );
+
+      await confirm(wrapper);
+
+      expect(find(wrapper, "notice").text()).toContain(
+        "Diese Buchung ist vorbei"
+      );
+      expect(wrapper.find("button").exists()).toBe(false);
+    });
+  });
+});
+
 describe("VerifyRejectBooking keeping the id of the request", () => {
   it("sends no referrer and stays out of search engines while it is open", async () => {
     const wrapper = await mountPage();

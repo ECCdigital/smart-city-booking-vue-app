@@ -9,6 +9,7 @@ Every release `v<major>.<minor>.<patch>` is tagged on its branch `version/<major
 
 ### Added
 
+-   „Dieser Termin“ or „Ganze Serie“ ([ECCdigital/tickets#1714](https://github.com/ECCdigital/tickets/issues/1714)): „Buchung stornieren“ offers the choice where the backend offers the series, with its dates, the sum and the bank details by what is chosen; where only this date cannot be cancelled it offers the series alone. If the series changed meanwhile, it says so and reads the dates again, keeping what was entered. „Stornierung bestätigen“ lists every date of the request, names those left out with their reason, says which dates are cancelled and lets a failed part be confirmed again. Needs the backend with ECCdigital/tickets#1712 and ECCdigital/tickets#1713
 -   „Neuen Link anfordern“ ([ECCdigital/tickets#1711](https://github.com/ECCdigital/tickets/issues/1711)): „Buchung stornieren“ offers it for a link without a token, as in older mails, and for one that does not count. The new link goes by mail to the address of the booking; the page says the same for every booking number and, past the backend's limit per IP, how long to wait. Needs the backend with ECCdigital/tickets#1711, whose `TRUSTED_PROXIES` has to name the proxies in front of it, so that each visitor counts on their own
 
 ### Changed
