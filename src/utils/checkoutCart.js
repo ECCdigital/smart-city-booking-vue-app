@@ -196,8 +196,7 @@ export async function settleCheckoutItems(
     if (implied && !positions.has(bookableId)) subsequentItems.splice(i, 1);
   }
 
-  for (const position of positions.values()) {
-    const { id, amount, minAmount, isRequired, follows } = position;
+  for (const { id, amount, isRequired, follows } of positions.values()) {
     const item = [leadItem, ...subsequentItems].find(
       ({ bookableId }) => bookableId === id
     );
@@ -225,10 +224,10 @@ export async function settleCheckoutItems(
       item.amount = item.chosenAmount;
       item.chosenAmount = null;
     }
-    // At least 1, and no less than another position makes it.
-    if ((isRequired || minAmount > 1) && Number(item.amount) !== amount) {
-      item.amount = amount;
-    }
+    // No less than another position makes it. An invalid entry becomes 1 where
+    // the item is required, and stays for the backend to refuse elsewhere.
+    const entered = Number(item.amount);
+    if (entered !== amount && (isRequired || entered > 0)) item.amount = amount;
   }
 
   const items = [leadItem, ...subsequentItems];

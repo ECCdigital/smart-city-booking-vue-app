@@ -150,6 +150,16 @@ describe("a synchronous mandatory add-on", () => {
     expect(positionOf(raised.items, "a").minAmount).toBe(5);
     expect(positionOf(raised.items, "c").minAmount).toBe(1);
   });
+
+  it("raises an amount below 1 to that of an item it brings along", async () => {
+    const a = offer("a", [synchronous("b"), free("c")]);
+    const { items } = await settle(
+      [item(a, 0.5)],
+      [offer("b", [synchronous("a")]), offer("c", [synchronous("a")])]
+    );
+
+    expect(amountsOf(items)).toEqual({ a: 1, b: 1, c: 1 });
+  });
 });
 
 describe("the items of a checkout", () => {
