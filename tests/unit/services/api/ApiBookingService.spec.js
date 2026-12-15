@@ -146,4 +146,43 @@ describe("ApiBookingService", () => {
       ],
     ]);
   });
+
+  // The page of the cancellation link holds no sign-in: tenant, booking and
+  // token all come from the link (ECCdigital/tickets#1709).
+  describe("with the signed cancellation link", () => {
+    const LINK = { tenantId: "amt", bookingId: "BK 1", token: "eyJ0.c2ln" };
+
+    it("reads the view of the cancellation page", async () => {
+      global.ApiClient.get.mockResolvedValue({ data: { cancellable: true } });
+
+      const view = await ApiBookingService.getCancellationRequestView(LINK);
+
+      expect(global.ApiClient.get).toHaveBeenCalledWith(
+        "api/amt/bookings/BK%201/request-reject",
+        { params: { token: "eyJ0.c2ln" } }
+      );
+      expect(view).toEqual({ cancellable: true });
+    });
+
+    it("sends the cancellation request with the token", async () => {
+      const bankDetails = { iban: "DE89370400440532013000" };
+
+      await ApiBookingService.requestRejectBooking(LINK, {
+        reason: "Krank",
+        bankDetails,
+      });
+      await ApiBookingService.requestRejectBooking(LINK, { reason: "Krank" });
+
+      expect(global.ApiClient.post.mock.calls).toEqual([
+        [
+          "api/amt/bookings/BK%201/request-reject",
+          { token: "eyJ0.c2ln", reason: "Krank", bankDetails },
+        ],
+        [
+          "api/amt/bookings/BK%201/request-reject",
+          { token: "eyJ0.c2ln", reason: "Krank" },
+        ],
+      ]);
+    });
+  });
 });
