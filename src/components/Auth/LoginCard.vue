@@ -232,7 +232,13 @@ export default {
         this.password = "";
         this.$emit("success");
       } catch (error) {
-        if (isNotVerified(error)) {
+        const limit = rateLimitOf(error);
+        if (limit) {
+          const { key, params } = rateLimitMessage(limit);
+          await this.addToast(
+            ToastService.createToast(key, "error", undefined, params)
+          );
+        } else if (isNotVerified(error)) {
           this.unverifiedId = this.id;
         } else if (error.response?.status === 401) {
           await this.addToast(
