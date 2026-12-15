@@ -218,6 +218,23 @@ describe("ApiBookingService", () => {
       ]);
     });
 
+    it.each(["booking", "series"])(
+      "names what the request takes where it is chosen: %s",
+      async (scope) => {
+        await ApiBookingService.requestRejectBooking(LINK, {
+          reason: "Krank",
+          scope,
+        });
+
+        expect(global.ApiClient.post.mock.calls).toEqual([
+          [
+            "api/amt/bookings/BK%201/request-reject",
+            { token: "eyJ0.c2ln", reason: "Krank", scope },
+          ],
+        ]);
+      }
+    );
+
     it("asks for a new link with the booking number alone", async () => {
       await ApiBookingService.requestCancellationLink({
         tenantId: "amt",
