@@ -145,8 +145,7 @@ import {
   customerProofLinkRefusalOf,
   customerUploadLinkTarget,
 } from "@/utils/customerUploads";
-
-const one = (value) => (Array.isArray(value) ? value[0] : value);
+import { oneOf } from "@/utils/routeQuery";
 
 /**
  * The page „Nachweise einreichen“ for an instance without a storefront: the
@@ -175,10 +174,10 @@ export default {
       return process.env.BASE_URL + "/app-logo.png";
     },
     link() {
-      return one(this.$route.query.link) ?? "";
+      return oneOf(this.$route.query.link) ?? "";
     },
     targetFieldId() {
-      return one(this.$route.query.field) ?? null;
+      return oneOf(this.$route.query.field) ?? null;
     },
     target() {
       return customerUploadLinkTarget(this.link);

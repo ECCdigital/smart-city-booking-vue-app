@@ -1,7 +1,7 @@
 <template>
   <!--
     Why a page of the cancellation link has nothing to offer. The slot holds
-    what helps on: a hint of the tenant, a button.
+    what helps on, such as a button.
   -->
   <v-alert
     :type="look.type"
@@ -14,6 +14,7 @@
       {{ $t(`booking.userCancellation.notice.${shown}.title`) }}
     </div>
     <div>{{ $t(`booking.userCancellation.notice.${shown}.text`) }}</div>
+    <div v-if="hint" class="cancellation-notice__hint mt-2">{{ hint }}</div>
     <slot />
   </v-alert>
 </template>
@@ -47,6 +48,11 @@ export default {
       type: String,
       required: true,
     },
+    /** The tenant's own words whom to ask instead, line breaks kept. */
+    hint: {
+      type: String,
+      default: "",
+    },
   },
   computed: {
     shown() {
@@ -58,3 +64,9 @@ export default {
   },
 };
 </script>
+
+<style scoped>
+.cancellation-notice__hint {
+  white-space: pre-line;
+}
+</style>

@@ -132,7 +132,7 @@ describe("RequestRejectBooking with a valid link", () => {
     );
     expect(card).toContain("Buchung #JQDK-AUYG");
     expect(card).toContain("Großer Saal");
-    expect(card).toContain("21.06.26, 11:00 – 21.06.26, 15:00");
+    expect(card).toContain("21.06.26, 11:00 – 15:00");
     expect(card).toContain("Stadt Musterhausen");
     expect(textOf(wrapper)).toContain(
       "Sie bekommen voraussichtlich 10,00 € zurück."

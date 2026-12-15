@@ -74,7 +74,7 @@ const freeView = () =>
     refund: { originalAmountEur: 0, refundAmountEur: 0, cancellationFeeEur: 0 },
   });
 
-function blockedView(blockedReason) {
+function blockedView(blockedReason, contactHint = null) {
   return {
     ...Object.fromEntries(Object.keys(REFUND).map((key) => [key, null])),
     bookingId: "JQDK-AUYG",
@@ -88,6 +88,7 @@ function blockedView(blockedReason) {
         paid: true,
         cancellable: false,
         blockedReason,
+        contactHint,
         refundPreview: null,
       },
     ],
@@ -143,7 +144,7 @@ describe("VerifyRejectBooking with a link that counts", () => {
     ).toHaveBeenCalledWith(LINK);
     expect(card).toContain("Buchung #JQDK-AUYG");
     expect(card).toContain("Großer Saal");
-    expect(card).toContain("21.06.26, 11:00 – 21.06.26, 15:00");
+    expect(card).toContain("21.06.26, 11:00 – 15:00");
     expect(card).toContain("Stadt Musterhausen");
     expect(textOf(wrapper)).toContain("Bereits bezahlt: 40,00 €");
     expect(textOf(wrapper)).toContain(
@@ -202,6 +203,16 @@ describe("VerifyRejectBooking with nothing to confirm", () => {
     expect(find(wrapper, "booking").text()).toContain("JQDK-AUYG");
     expect(find(wrapper, "refund").exists()).toBe(false);
     expect(wrapper.find("button").exists()).toBe(false);
+  });
+
+  it("passes the tenant's hint on where the policy forbids it", async () => {
+    const wrapper = await mountPage({
+      view: blockedView("policy", "Bitte rufen Sie uns an: 0123 456789"),
+    });
+
+    expect(find(wrapper, "notice").text()).toContain(
+      "Bitte rufen Sie uns an: 0123 456789"
+    );
   });
 
   it("offers another try where the booking could not be loaded", async () => {
@@ -281,7 +292,7 @@ describe("VerifyRejectBooking confirming", () => {
     expect(wrapper.find("button").exists()).toBe(false);
   });
 
-  it.each([
+  describe.each([
     [409, "booking_ended", "Diese Buchung ist vorbei"],
     [
       403,
@@ -289,18 +300,55 @@ describe("VerifyRejectBooking confirming", () => {
       "Diese Buchung kann nicht vom Buchenden storniert werden.",
     ],
     [409, "invalid_transition", "Diese Buchung lässt sich nicht mehr"],
-  ])("names a %s %s, without another try", async (status, code, text) => {
-    ApiBookingService.releaseBookingHook.mockRejectedValue(
-      lifecycleError(status, code)
-    );
-    const wrapper = await mountPage();
+  ])("refused with a %s %s", (status, code, text) => {
+    /** The page after the click, `read` as the view read again. */
+    async function refused(read) {
+      ApiBookingService.releaseBookingHook.mockRejectedValueOnce(
+        lifecycleError(status, code)
+      );
+      const wrapper = await mountPage();
+      const view = ApiBookingService.getHookCancellationRefundPreview;
+      if (read instanceof Error) view.mockRejectedValue(read);
+      else view.mockResolvedValue(read);
+      await confirm(wrapper);
+      return wrapper;
+    }
 
-    await confirm(wrapper);
+    it("names the reason the view has by now, without another try", async () => {
+      const wrapper = await refused(blockedView("cancelled"));
 
-    expect(find(wrapper, "notice").text()).toContain(text);
-    expect(find(wrapper, "booking").text()).toContain("JQDK-AUYG");
-    expect(find(wrapper, "refund").exists()).toBe(false);
-    expect(wrapper.find("button").exists()).toBe(false);
+      expect(wrapper.findAll('[data-test="cancellation-notice"]')).toHaveLength(
+        1
+      );
+      expect(find(wrapper, "notice").text()).toContain(
+        "Diese Buchung wurde bereits storniert."
+      );
+      expect(find(wrapper, "booking").text()).toContain("JQDK-AUYG");
+      expect(find(wrapper, "refund").exists()).toBe(false);
+      expect(wrapper.find("button").exists()).toBe(false);
+    });
+
+    it("offers the button again where the booking can still be cancelled", async () => {
+      const wrapper = await refused(viewWith());
+
+      expect(find(wrapper, "changed").text()).toContain(
+        "Inzwischen hat sich etwas geändert"
+      );
+      expect(find(wrapper, "notice").exists()).toBe(false);
+
+      ApiBookingService.releaseBookingHook.mockResolvedValue(cancelled);
+      await confirm(wrapper);
+
+      expect(find(wrapper, "done").exists()).toBe(true);
+    });
+
+    it("names the refusal where the view cannot be read again", async () => {
+      const wrapper = await refused(serverError());
+
+      expect(find(wrapper, "notice").text()).toContain(text);
+      expect(find(wrapper, "booking").text()).toContain("JQDK-AUYG");
+      expect(wrapper.find("button").exists()).toBe(false);
+    });
   });
 
   it("says it failed where the answer names no cancelled booking", async () => {
@@ -448,6 +496,16 @@ describe("VerifyRejectBooking with the request of a series", () => {
     }
   );
 
+  it("passes the tenant's hint on at a date its policy leaves out", async () => {
+    const view = seriesView([null, "policy"]);
+    view.bookings[1].contactHint = "Bitte rufen Sie uns an: 0123 456789";
+    const wrapper = await mountPage({ view });
+
+    expect(
+      groupsOf(wrapper)["Diese Termine werden nicht storniert (1)"][0]
+    ).toContain("Bitte rufen Sie uns an: 0123 456789");
+  });
+
   it("says where no date is left and offers no button", async () => {
     const wrapper = await mountPage({ view: seriesView(["ended", "policy"]) });
 
@@ -513,6 +571,23 @@ describe("VerifyRejectBooking confirming the request of a series", () => {
     ).toHaveBeenCalledTimes(1);
   });
 
+  it("sets a date cancelled before the click apart, without a reason", async () => {
+    ApiBookingService.releaseBookingHook.mockResolvedValue(
+      outcomes("cancelled", { leftOut: "cancelled" })
+    );
+    const wrapper = await mountPage({ view: seriesView([null, null]) });
+
+    await confirm(wrapper);
+
+    const groups = groupsOf(wrapper);
+    expect(Object.keys(groups)).toEqual([
+      "Storniert (1)",
+      "Bereits storniert (1)",
+    ]);
+    expect(idsIn(groups["Bereits storniert (1)"])).toEqual([IDS[1]]);
+    expect(groups["Bereits storniert (1)"][0]).not.toContain("storniert");
+  });
+
   // The button goes or moves down under a long list.
   it.each([
     ["all", ["cancelled", "cancelled"], seriesView([null, null]), "done"],
@@ -554,6 +629,32 @@ describe("VerifyRejectBooking confirming the request of a series", () => {
     expect(find(wrapper, "done").text()).toContain("per E-Mail");
     expect(find(wrapper, "done").text()).not.toContain("Stornobeleg");
   });
+
+  // Alone in its state it is cancelled like a single booking, with a document.
+  it.each([
+    ["with a price", REFUND, true],
+    ["without one", { ...REFUND, originalAmountEur: 0 }, false],
+  ])(
+    "announces a receipt for a lone date requested %s",
+    async (_, refundPreview, expected) => {
+      const view = seriesView([null, "ended"], { paid: false });
+      Object.assign(view.bookings[0], {
+        status: "requested",
+        paid: false,
+        refundPreview,
+      });
+      ApiBookingService.releaseBookingHook.mockResolvedValue(
+        outcomes("cancelled", { leftOut: "ended" })
+      );
+      const wrapper = await mountPage({ view });
+
+      await confirm(wrapper);
+
+      expect(find(wrapper, "done").text().includes("Stornobeleg")).toBe(
+        expected
+      );
+    }
+  );
 
   describe("where a part failed", () => {
     async function partlyFailed(previewAfter) {
@@ -601,7 +702,11 @@ describe("VerifyRejectBooking confirming the request of a series", () => {
       expect(find(wrapper, "partial").exists()).toBe(false);
       expect(find(wrapper, "done").exists()).toBe(true);
       groups = groupsOf(wrapper);
-      expect(Object.keys(groups)).toEqual(["Storniert (3)"]);
+      expect(Object.keys(groups)).toEqual([
+        "Storniert (2)",
+        "Bereits storniert (1)",
+      ]);
+      expect(idsIn(groups["Bereits storniert (1)"])).toEqual([IDS[0]]);
       expect(wrapper.find("button").exists()).toBe(false);
     });
 
@@ -619,13 +724,16 @@ describe("VerifyRejectBooking confirming the request of a series", () => {
     });
 
     // A second click at the same moment has done the rest.
-    it("counts the rest as cancelled where the request is gone", async () => {
+    it("takes the rest for cancelled already where the request is gone", async () => {
       const wrapper = await partlyFailed(
         lifecycleError(404, "booking_hook_not_found")
       );
 
       expect(find(wrapper, "done").exists()).toBe(true);
-      expect(Object.keys(groupsOf(wrapper))).toEqual(["Storniert (3)"]);
+      expect(Object.keys(groupsOf(wrapper))).toEqual([
+        "Storniert (1)",
+        "Bereits storniert (2)",
+      ]);
       expect(wrapper.find("button").exists()).toBe(false);
     });
 

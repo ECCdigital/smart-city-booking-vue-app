@@ -1,19 +1,11 @@
 <template>
-  <v-container class="request-reject d-flex justify-center">
-    <v-card class="request-reject__card pa-6">
-      <v-img :src="appLogo" max-width="150" class="mb-4 mx-auto" />
-      <h1 class="text-h5 font-weight-bold mb-4">
-        {{ $t("booking.userCancellation.request.title") }}
-      </h1>
-
-      <div v-if="loading" class="d-flex flex-column align-center py-6">
-        <v-progress-circular indeterminate color="primary" />
-        <p class="mt-4 mb-0">
-          {{ $t("booking.userCancellation.request.loading") }}
-        </p>
-      </div>
-
-      <div v-else-if="sent" class="text-center" data-test="cancellation-sent">
+  <CancellationLinkPage
+    :title="$t('booking.userCancellation.request.title')"
+    :loading="loading"
+    :loading-text="$t('booking.userCancellation.request.loading')"
+  >
+    <template #default>
+      <div v-if="sent" class="text-center" data-test="cancellation-sent">
         <v-icon size="45" color="primary">mdi-email-outline</v-icon>
         <div class="text-h6 font-weight-bold mt-2">
           {{ $t("booking.userCancellation.request.sent.title") }}
@@ -56,11 +48,8 @@
         <CancellationNotice
           v-if="!view.cancellable"
           :state="view.blockedReason"
-        >
-          <div v-if="view.contactHint" class="request-reject__hint mt-2">
-            {{ view.contactHint }}
-          </div>
-        </CancellationNotice>
+          :hint="view.contactHint"
+        />
 
         <!-- The form has its own place for it, above the button. -->
         <v-alert
@@ -276,14 +265,15 @@
           </v-form>
         </template>
       </div>
-    </v-card>
-  </v-container>
+    </template>
+  </CancellationLinkPage>
 </template>
 
 <script>
 import CancellationBookingCard from "@/components/Booking/CancellationBookingCard.vue";
 import CancellationCustomerRefund from "@/components/Booking/CancellationCustomerRefund.vue";
 import CancellationDateList from "@/components/Booking/CancellationDateList.vue";
+import CancellationLinkPage from "@/components/Booking/CancellationLinkPage.vue";
 import CancellationNewLink from "@/components/Booking/CancellationNewLink.vue";
 import CancellationNotice from "@/components/Booking/CancellationNotice.vue";
 import signedLinkPage from "@/mixins/signedLinkPage";
@@ -297,14 +287,13 @@ import {
   isValidIban,
   normalizeBankCode,
 } from "@/utils/iban";
+import { oneOf } from "@/utils/routeQuery";
 
 /** How the refund of a paid booking reaches the booker. */
 const BANK_MODE = Object.freeze({ FORM: "form", EMAIL: "email" });
 
 /** What the request takes, as the backend's `scope` names it. */
 const SCOPE = Object.freeze({ BOOKING: "booking", SERIES: "series" });
-
-const one = (value) => (Array.isArray(value) ? value[0] : value);
 
 /**
  * The page „Buchung stornieren“ the mails link to on an instance without a
@@ -321,6 +310,7 @@ export default {
     CancellationBookingCard,
     CancellationCustomerRefund,
     CancellationDateList,
+    CancellationLinkPage,
     CancellationNewLink,
     CancellationNotice,
   },
@@ -349,14 +339,11 @@ export default {
     };
   },
   computed: {
-    appLogo() {
-      return process.env.BASE_URL + "/app-logo.png";
-    },
     link() {
       return {
         tenantId: this.tenantId,
-        bookingId: one(this.$route.query.id),
-        token: one(this.$route.query.token),
+        bookingId: oneOf(this.$route.query.id),
+        token: oneOf(this.$route.query.token),
       };
     },
     /** May be so where this date itself cannot be cancelled. */
@@ -539,17 +526,6 @@ export default {
 </script>
 
 <style scoped>
-.request-reject {
-  min-height: 100vh;
-  align-items: center;
-}
-
-.request-reject__card {
-  width: 100%;
-  border-radius: var(--scb-radius-popover) !important;
-  max-width: 560px;
-}
-
 .request-reject__content {
   display: flex;
   flex-direction: column;
@@ -559,7 +535,7 @@ export default {
 /* The legend stands above the choices, as a heading of the form. */
 .request-reject__scope >>> legend {
   height: auto;
-  font-size: 1rem;
+  font-size: var(--scb-font-size-header);
   font-weight: bold;
   color: var(--scb-text);
 }
@@ -568,9 +544,5 @@ export default {
   display: flex;
   flex-direction: column;
   gap: var(--scb-space-3);
-}
-
-.request-reject__hint {
-  white-space: pre-line;
 }
 </style>

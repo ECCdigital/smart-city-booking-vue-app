@@ -1,19 +1,11 @@
 <template>
-  <v-container class="verify-reject d-flex justify-center">
-    <v-card class="verify-reject__card pa-6">
-      <v-img :src="appLogo" max-width="150" class="mb-4 mx-auto" />
-      <h1 class="text-h5 font-weight-bold mb-4">
-        {{ $t("booking.userCancellation.confirm.title") }}
-      </h1>
-
-      <div v-if="loading" class="d-flex flex-column align-center py-6">
-        <v-progress-circular indeterminate color="primary" />
-        <p class="mt-4 mb-0">
-          {{ $t("booking.userCancellation.confirm.loading") }}
-        </p>
-      </div>
-
-      <CancellationNotice v-else-if="linkState" :state="linkState">
+  <CancellationLinkPage
+    :title="$t('booking.userCancellation.confirm.title')"
+    :loading="loading"
+    :loading-text="$t('booking.userCancellation.confirm.loading')"
+  >
+    <template #default>
+      <CancellationNotice v-if="linkState" :state="linkState">
         <v-btn
           v-if="linkState === 'error'"
           small
@@ -78,6 +70,7 @@
             v-if="booking.blockedReason"
             :key="`${booking.id}-notice`"
             :state="booking.blockedReason"
+            :hint="booking.contactHint"
           />
         </template>
 
@@ -152,23 +145,26 @@
         </template>
         <CancellationNotice v-else-if="isSeries && !done" state="none" />
       </div>
-    </v-card>
-  </v-container>
+    </template>
+  </CancellationLinkPage>
 </template>
 
 <script>
 import CancellationBookingCard from "@/components/Booking/CancellationBookingCard.vue";
 import CancellationCustomerRefund from "@/components/Booking/CancellationCustomerRefund.vue";
 import CancellationDateList from "@/components/Booking/CancellationDateList.vue";
+import CancellationLinkPage from "@/components/Booking/CancellationLinkPage.vue";
 import CancellationNotice from "@/components/Booking/CancellationNotice.vue";
 import signedLinkPage from "@/mixins/signedLinkPage";
 import ApiBookingService from "@/services/api/ApiBookingService";
 import { customerRefundWording } from "@/utils/cancellationRefund";
+import { oneOf } from "@/utils/routeQuery";
 
 /**
- * What the page says where the backend refuses the confirmation for good: the
- * state of `CancellationNotice` by the `code`. Every other failure may be
- * tried again.
+ * Where the backend refuses the confirmation, the booking has changed: the
+ * view, read again, says what can be confirmed by now. Where it cannot be
+ * read, this is what the page says: the state of `CancellationNotice` by the
+ * `code`. Every other failure may be tried again.
  */
 const REFUSALS = {
   booking_ended: "ended",
@@ -189,8 +185,6 @@ const isOutdated = (error) =>
   error?.response?.status === 404 ||
   codeOf(error) === "cancellation_request_changed";
 
-const one = (value) => (Array.isArray(value) ? value[0] : value);
-
 /**
  * The page „Stornierung bestätigen“ of the mail that follows a cancellation
  * request (`/booking/verify-reject/:tenantId?id=…&hookId=…`), without a
@@ -206,6 +200,7 @@ export default {
     CancellationBookingCard,
     CancellationCustomerRefund,
     CancellationDateList,
+    CancellationLinkPage,
     CancellationNotice,
   },
   mixins: [signedLinkPage],
@@ -223,13 +218,13 @@ export default {
       confirming: false,
       /** The confirmation failed and may be tried again. */
       failed: false,
-      /** Dates of the series had changed, so nothing was cancelled. */
+      /** The booking or dates had changed, so nothing was cancelled. */
       changed: false,
-      /** Why the backend refused it for good, else `null`. */
+      /** Why the backend refused it, where the view does not say; else `null`. */
       refusal: null,
-      /** The bookings cancelled here, over all tries. */
+      /** The bookings the last confirmation cancelled. */
       cancelledIds: [],
-      /** A cancellation receipt comes for one of them. */
+      /** A cancellation receipt comes for one cancelled here, over all tries. */
       receipt: false,
       /** The last confirmation cancelled a part only. */
       restFailed: false,
@@ -239,14 +234,11 @@ export default {
     };
   },
   computed: {
-    appLogo() {
-      return process.env.BASE_URL + "/app-logo.png";
-    },
     link() {
       return {
         tenantId: this.tenantId,
-        bookingId: one(this.$route.query.id),
-        hookId: one(this.$route.query.hookId),
+        bookingId: oneOf(this.$route.query.id),
+        hookId: oneOf(this.$route.query.hookId),
       };
     },
     isSeries() {
@@ -258,11 +250,17 @@ export default {
     },
     /** The dates of a series by what becomes or became of them. */
     groups() {
-      const isCancelled = ({ id }) => this.cancelledIds.includes(id);
       const t = (key) =>
         this.$t(`booking.userCancellation.confirm.dates.${key}`);
       const started = this.cancelledIds.length > 0;
       const { bookings } = this.view;
+      const isCancelled = ({ id }) => this.cancelledIds.includes(id);
+      const wasCancelled = (booking) =>
+        started &&
+        !isCancelled(booking) &&
+        booking.blockedReason === "cancelled";
+      // The heading says it already.
+      const withoutReason = (booking) => ({ ...booking, blockedReason: null });
       return [
         {
           key: "left",
@@ -272,16 +270,21 @@ export default {
         {
           key: "cancelled",
           heading: t("cancelled"),
-          // The heading says it: read again, the reason does too.
-          bookings: bookings
-            .filter(isCancelled)
-            .map((booking) => ({ ...booking, blockedReason: null })),
+          bookings: bookings.filter(isCancelled).map(withoutReason),
+        },
+        {
+          key: "alreadyCancelled",
+          heading: t("alreadyCancelled"),
+          bookings: bookings.filter(wasCancelled).map(withoutReason),
         },
         {
           key: "leftOut",
           heading: started ? t("notCancelled") : t("leftOut"),
           bookings: bookings.filter(
-            (booking) => !booking.cancellable && !isCancelled(booking)
+            (booking) =>
+              !booking.cancellable &&
+              !isCancelled(booking) &&
+              !wasCancelled(booking)
           ),
         },
       ].filter((group) => group.bookings.length > 0);
@@ -366,18 +369,7 @@ export default {
       this.receipt = this.receipt || cancelled.some(this.bringsReceipt);
       this.failed = cancelled.length === 0;
       this.restFailed = left.length > 0 && !this.failed;
-      this.settle(bookings, cancelled, left);
-      if (left.length > 0) await this.refresh();
-      // The button is gone or far below: lead on to what became of it.
-      await this.$nextTick();
-      this.$refs.outcome?.focus();
-    },
-    /** Takes over what became of the bookings; `left` can be confirmed again. */
-    settle(bookings, cancelled, left = []) {
-      this.cancelledIds = [
-        ...this.cancelledIds,
-        ...cancelled.map(({ id }) => id),
-      ];
+      if (!this.failed) this.cancelledIds = cancelled.map(({ id }) => id);
       this.view = {
         ...this.view,
         cancellable: left.length > 0,
@@ -386,29 +378,33 @@ export default {
           cancellable: left.includes(booking),
         })),
       };
+      if (left.length > 0) await this.refresh();
+      // The button is gone or far below: lead on to what became of it.
+      await this.$nextTick();
+      this.$refs.outcome?.focus();
     },
     async onRefused(error) {
       const code = codeOf(error);
-      if (
+      const ofSeries =
         code === "no_date_cancellable" ||
-        (this.isSeries && SERIES_CHANGES.includes(code))
-      ) {
-        this.restFailed = false;
-        this.changed = true;
-        await this.refresh();
-        return;
-      }
-      if (isOutdated(error)) {
+        (this.isSeries && SERIES_CHANGES.includes(code));
+      if (!ofSeries && isOutdated(error)) {
         this.linkState = "outdated";
         return;
       }
-      this.refusal = REFUSALS[code] || null;
-      this.failed = !this.refusal;
+      if (!ofSeries && !REFUSALS[code]) {
+        this.failed = true;
+        return;
+      }
+      this.restFailed = false;
+      this.changed = true;
+      await this.refresh();
+      if (!ofSeries && this.outdatedView) this.refusal = REFUSALS[code];
     },
     /**
-     * Reads the view again after a confirmation that left something. Where
-     * the request is gone after a part was cancelled, a second click at the
-     * same moment has done the rest.
+     * Reads the view again after a refusal or a confirmation that left
+     * something. Where the request is gone after a part was cancelled, a
+     * second click at the same moment has done the rest.
      */
     async refresh() {
       this.refreshing = true;
@@ -422,11 +418,15 @@ export default {
           this.outdatedView = true;
         } else if (this.restFailed) {
           this.outdatedView = false;
-          const { bookings } = this.view;
-          this.settle(
-            bookings,
-            bookings.filter(({ cancellable }) => cancellable)
-          );
+          this.view = {
+            ...this.view,
+            cancellable: false,
+            bookings: this.view.bookings.map((booking) =>
+              booking.cancellable
+                ? { ...booking, cancellable: false, blockedReason: "cancelled" }
+                : booking
+            ),
+          };
         } else {
           this.linkState = "outdated";
         }
@@ -435,14 +435,18 @@ export default {
       }
     },
     /**
-     * Whether a cancellation receipt comes for the booking: for one with a
-     * price, at a series not for a date only requested.
+     * Whether a cancellation receipt comes for the booking, by the view before
+     * the click: for one with a price. The dates of one state are cancelled
+     * together, and several only requested without a document.
      */
     bringsReceipt({ id }) {
-      if (!this.isSeries) return this.view.originalAmountEur > 0;
-      const { status, refundPreview } =
-        this.view.bookings.find((booking) => booking.id === id) || {};
-      return status !== "requested" && refundPreview?.originalAmountEur > 0;
+      const taken = this.view.bookings.filter(({ cancellable }) => cancellable);
+      const isRequested = ({ status }) => status === "requested";
+      const booking = taken.find((entry) => entry.id === id);
+      return (
+        booking?.refundPreview?.originalAmountEur > 0 &&
+        !(isRequested(booking) && taken.filter(isRequested).length > 1)
+      );
     },
     doneText(key) {
       return this.$t(
@@ -456,17 +460,6 @@ export default {
 </script>
 
 <style scoped>
-.verify-reject {
-  min-height: 100vh;
-  align-items: center;
-}
-
-.verify-reject__card {
-  width: 100%;
-  border-radius: var(--scb-radius-popover) !important;
-  max-width: 560px;
-}
-
 .verify-reject__outcome:focus {
   outline: none;
 }

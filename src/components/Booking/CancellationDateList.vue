@@ -27,6 +27,12 @@
         <div v-if="booking.blockedReason" class="text-caption">
           {{ reasonOf(booking) }}
         </div>
+        <div
+          v-if="booking.contactHint"
+          class="cancellation-date-list__hint text-caption"
+        >
+          {{ booking.contactHint }}
+        </div>
       </li>
     </ul>
     <v-btn
@@ -69,8 +75,8 @@ export default {
     /**
      * `{ title, timeBegin, timeEnd }` each, as the backend has them in the
      * order of the series; `id` where it names the booking, `blockedReason`
-     * where the date is not taken. A reason not known here reads as „nicht
-     * mehr stornierbar“.
+     * where the date is not taken, `contactHint` whom to ask instead. A
+     * reason not known here reads as „nicht mehr stornierbar“.
      */
     bookings: {
       type: Array,
@@ -137,6 +143,10 @@ export default {
 .cancellation-date-list__date {
   padding: var(--scb-space-2) var(--scb-space-3);
   overflow-wrap: anywhere;
+}
+
+.cancellation-date-list__hint {
+  white-space: pre-line;
 }
 
 .cancellation-date-list__date + .cancellation-date-list__date {

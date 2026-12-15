@@ -125,6 +125,18 @@ describe.each([
     expect(text).not.toContain("zurück");
   });
 
+  it("tells who only requested the booking of the fee, as before payment", async () => {
+    const wrapper = await mount("requested");
+    const text = wrapper.text();
+
+    expect(text).toContain("Noch nicht bezahlt");
+    expect(text).toContain("Ein Betrag von voraussichtlich 10,00");
+    expect(text).toContain("bleibt noch zu zahlen.");
+    expect(text).toContain("Noch ausstehend");
+    expect(text).not.toContain("Erstattung");
+    expect(text).not.toContain("zurück");
+  });
+
   it("says an unpaid booking without a fee leaves nothing to pay", async () => {
     const wrapper = await mount("requested", {
       ...PREVIEW,

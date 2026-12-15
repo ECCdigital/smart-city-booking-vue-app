@@ -2649,6 +2649,7 @@
           "toCancel": "Diese Termine werden storniert",
           "leftOut": "Diese Termine werden nicht storniert",
           "cancelled": "Storniert",
+          "alreadyCancelled": "Bereits storniert",
           "left": "Noch nicht storniert",
           "notCancelled": "Nicht storniert"
         },

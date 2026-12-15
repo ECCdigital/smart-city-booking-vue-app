@@ -32,10 +32,8 @@ export default {
   },
   computed: {
     period() {
-      return [this.booking.timeBegin, this.booking.timeEnd]
-        .filter(Boolean)
-        .map((time) => FormatService.dateTime(time))
-        .join(" – ");
+      const { timeBegin, timeEnd } = this.booking;
+      return FormatService.dateTimeRange(timeBegin, timeEnd);
     },
   },
 };
