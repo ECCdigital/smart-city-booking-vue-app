@@ -31,6 +31,7 @@ Source of truth in this repo: `bff/src/cookieContract.js`.
 location /api/ {
   proxy_pass http://storefront:3000/api/;
   proxy_set_header Host $host;
+  proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
   proxy_set_header X-Forwarded-Proto $scheme;
   proxy_set_header X-Forwarded-Host $host;
   proxy_set_header Cookie $http_cookie;
@@ -40,6 +41,7 @@ location /api/ {
 location / {
   proxy_pass http://storefront:3000/;
   proxy_set_header Host $host;
+  proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
   proxy_set_header X-Forwarded-Proto $scheme;
 }
 
@@ -47,11 +49,14 @@ location / {
 location /admin/ {
   proxy_pass http://admin-ui:80/admin/;
   proxy_set_header Host $host;
+  proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
   proxy_set_header X-Forwarded-Proto $scheme;
   proxy_set_header Cookie $http_cookie;
   proxy_pass_header Set-Cookie;
 }
 ```
+
+`X-Forwarded-For` carries the visitor's address to the BFF, which hands it on to the API for the limits per IP. Name the address the API sees the BFF under in the backend's `TRUSTED_PROXIES`, else all visitors of the Admin UI share one limit.
 
 If the edge must split `/admin/api` to a standalone BFF, keep a separate upstream; otherwise one `admin-ui` service is enough (`VUE_APP_AUTH_MODE=bff`).
 
