@@ -141,10 +141,15 @@ export default {
     );
     return response.data;
   },
-  async getHookCancellationRefundPreview(id, tenantId, hookId) {
-    const t = tenantId || store.getters["tenants/currentTenantId"];
+  /**
+   * What confirming a cancellation request would cancel now, without a
+   * sign-in: the `bookings` of the request with the refund over all of them.
+   * 404 for a request replaced, confirmed or gone. `link` is
+   * `{ tenantId, bookingId, hookId }`.
+   */
+  async getHookCancellationRefundPreview(link) {
     const response = await ApiClient.get(
-      `api/${t}/bookings/${id}/hooks/${hookId}/cancellation-refund-preview`
+      `${cancellationHookUrl(link)}/cancellation-refund-preview`
     );
     return response.data;
   },
@@ -196,9 +201,15 @@ export default {
     }
     return ApiClient.post(cancellationRequestUrl(tenantId, bookingId), payload);
   },
-  releaseBookingHook(id, tenantId, hookId) {
-    const t = tenantId || store.getters["tenants/currentTenantId"];
-    return ApiClient.get(`api/${t}/bookings/${id}/hooks/${hookId}/release`);
+  /**
+   * Confirms the cancellation request of the same link. The GET itself
+   * cancels: on the click only. Answers `{ bookings }`, each with `outcome`.
+   */
+  async releaseBookingHook(link) {
+    const response = await ApiClient.get(
+      `${cancellationHookUrl(link)}/release`
+    );
+    return response.data;
   },
   /** `confirmed` sends the confirmation a confirmed or paid booking takes. */
   deleteBooking(id, { confirmed = false } = {}) {
@@ -449,4 +460,11 @@ function cancellationRequestUrl(tenantId, bookingId) {
   return `api/${encodeURIComponent(tenantId)}/bookings/${encodeURIComponent(
     bookingId
   )}/request-reject`;
+}
+
+/** The cancellation request the link of the second mail confirms. */
+function cancellationHookUrl({ tenantId, bookingId, hookId }) {
+  return `api/${encodeURIComponent(tenantId)}/bookings/${encodeURIComponent(
+    bookingId
+  )}/hooks/${encodeURIComponent(hookId)}`;
 }

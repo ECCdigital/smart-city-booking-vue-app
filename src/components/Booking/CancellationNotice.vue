@@ -11,26 +11,29 @@
     data-test="cancellation-notice"
   >
     <div class="font-weight-bold">
-      {{ $t(`booking.userCancellation.notice.${state}.title`) }}
+      {{ $t(`booking.userCancellation.notice.${shown}.title`) }}
     </div>
-    <div>{{ $t(`booking.userCancellation.notice.${state}.text`) }}</div>
+    <div>{{ $t(`booking.userCancellation.notice.${shown}.text`) }}</div>
     <slot />
   </v-alert>
 </template>
 
 <script>
 /**
- * The link does not count, the page could not load, and the reasons the
- * backend names for a booking that cannot be cancelled (`blockedReason`).
+ * The link does not count or no longer does, the page could not load, and
+ * the reasons the backend names for a booking that cannot be cancelled
+ * (`blockedReason`). A reason not known here reads as `blocked`.
  */
 const LOOKS = {
   invalid: { type: "error", icon: "mdi-link-variant-off" },
+  outdated: { type: "info", icon: "mdi-link-variant-off" },
   error: { type: "error", icon: "mdi-alert-circle" },
   cancelled: { type: "info", icon: "mdi-close-circle" },
   rejected: { type: "info", icon: "mdi-cancel" },
   withdrawn: { type: "info", icon: "mdi-undo-variant" },
   ended: { type: "info", icon: "mdi-calendar-check" },
   policy: { type: "warning", icon: "mdi-cancel" },
+  blocked: { type: "info", icon: "mdi-cancel" },
 };
 
 export default {
@@ -39,12 +42,14 @@ export default {
     state: {
       type: String,
       required: true,
-      validator: (state) => state in LOOKS,
     },
   },
   computed: {
+    shown() {
+      return this.state in LOOKS ? this.state : "blocked";
+    },
     look() {
-      return LOOKS[this.state];
+      return LOOKS[this.shown];
     },
   },
 };

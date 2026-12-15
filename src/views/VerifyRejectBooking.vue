@@ -1,143 +1,136 @@
 <template>
-  <v-container
-    style="
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      min-height: 100vh;
-    "
-  >
-    <v-card
-      class="pa-4 rounded-sm"
-      style="overflow: hidden; width: 100%; min-width: 350px; max-width: 500px"
-    >
-      <v-card-text class="text-center" v-if="fetching">
-        <v-progress-circular
-          indeterminate
-          color="primary"
-          size="64"
-        ></v-progress-circular>
-        <p class="mt-4">Bitte warten, Ihre Stornierung wird verarbeitet...</p>
-      </v-card-text>
+  <v-container class="verify-reject d-flex justify-center">
+    <v-card class="verify-reject__card pa-6">
+      <v-img :src="appLogo" max-width="150" class="mb-4 mx-auto" />
+      <h1 class="text-h5 font-weight-bold mb-4">
+        {{ $t("booking.userCancellation.confirm.title") }}
+      </h1>
 
-      <v-card-text class="text-center" v-else-if="rejectSuccess">
-        <v-icon size="45px" color="success">mdi-check</v-icon>
-        <p class="text-h6 font-weight-bold">Stornierung bestätigt</p>
-        <p>
-          Ihre Stornierung wurde erfolgreich bestätigt. Sie erhalten in Kürze
-          eine Bestätigung per E-Mail.
+      <div v-if="loading" class="d-flex flex-column align-center py-6">
+        <v-progress-circular indeterminate color="primary" />
+        <p class="mt-4 mb-0">
+          {{ $t("booking.userCancellation.confirm.loading") }}
         </p>
-        <CancellationRefundPanel
-          v-if="showRefundPanel"
-          class="text-left mt-4"
-          :title="refundWording.title"
-          :original-amount-eur="refundPreview.originalAmountEur"
-          :refund-amount-eur="refundPreview.refundAmountEur"
-          :cancellation-fee-eur="refundPreview.cancellationFeeEur"
-          :policy-summary="refundPolicySummary"
-          :unpaid="unpaid"
-        />
-        <CancellationPaymentHint
-          v-if="paymentOutcome"
-          :outcome="paymentOutcome"
-          class="text-left"
-        />
-      </v-card-text>
+      </div>
 
-      <v-card-text class="text-center" v-else-if="rejectError">
-        <v-icon size="45px" color="error">mdi-close</v-icon>
-        <p class="text-h6 font-weight-bold">Stornierung nicht möglich</p>
-        <p v-if="alreadyCancelled">
-          {{ $t("booking.userCancellation.alreadyCancelled") }}
-        </p>
-        <p v-else>
-          Die Stornierung konnte nicht durchgeführt werden. Bitte versuchen Sie
-          es erneut oder kontaktieren Sie Ihren Ansprechpartner.
-        </p>
-
+      <CancellationNotice v-else-if="linkState" :state="linkState">
         <v-btn
-          v-if="!alreadyCancelled"
-          color="primary"
-          class="mt-4"
-          @click="releaseRejectHook"
-          :disabled="fetching"
+          v-if="linkState === 'error'"
+          small
+          outlined
+          color="error"
+          class="mt-3"
+          data-test="cancellation-retry"
+          @click="load"
         >
-          Erneut versuchen
+          {{ $t("booking.userCancellation.confirm.retry") }}
         </v-btn>
-      </v-card-text>
+      </CancellationNotice>
 
-      <v-card-text class="text-center" v-else>
-        <v-icon size="45px" color="warning">mdi-help-circle-outline</v-icon>
-        <p class="text-h6 font-weight-bold">Stornierung bestätigen</p>
-        <p>
-          Möchten Sie die Buchung mit der Nummer
-          <strong>{{ bookingNumber }}</strong> wirklich stornieren?
-        </p>
-
-        <v-skeleton-loader
-          v-if="loadingRefundPreview"
-          type="list-item-three-line"
-          class="mt-4 mb-2"
-        />
-        <CancellationRefundPanel
-          v-else-if="showRefundPanel"
-          class="text-left mt-4"
-          :title="refundWording.title"
-          :original-amount-eur="refundPreview.originalAmountEur"
-          :refund-amount-eur="refundPreview.refundAmountEur"
-          :cancellation-fee-eur="refundPreview.cancellationFeeEur"
-          :policy-summary="refundPolicySummary"
-          :unpaid="unpaid"
-        />
-        <v-alert
-          v-else-if="refundPreviewError"
-          type="warning"
-          text
-          dense
-          class="mt-4 mb-0 text-left"
-        >
-          {{ refundWording.previewError }}
-        </v-alert>
-        <CancellationPaymentHint
-          v-if="paymentOutcome"
-          :outcome="paymentOutcome"
-          class="text-left"
-        />
-        <!-- Right above the button: the amount is fixed at the confirmation. -->
-        <div
-          v-if="showFinalAmountHint"
-          class="text-left text-caption text--secondary mt-2"
-        >
-          {{ refundWording.footer }}
+      <div v-else class="verify-reject__content">
+        <div v-if="cancelled" class="text-center" data-test="cancellation-done">
+          <v-icon size="45" color="success">mdi-check-circle-outline</v-icon>
+          <div class="text-h6 font-weight-bold mt-2">
+            {{ $t("booking.userCancellation.confirm.done.title") }}
+          </div>
+          <p class="mb-0">
+            {{
+              free
+                ? $t("booking.userCancellation.confirm.done.free")
+                : $t("booking.userCancellation.confirm.done.receipt")
+            }}
+          </p>
         </div>
 
-        <div
-          class="mt-4"
-          style="display: flex; justify-content: center; gap: 8px"
-        >
+        <template v-for="booking in cancelled || view.bookings">
+          <CancellationBookingCard
+            :key="booking.id"
+            :booking="booking"
+            :tenant-name="view.tenantName"
+          />
+          <CancellationNotice
+            v-if="booking.blockedReason"
+            :key="`${booking.id}-notice`"
+            :state="booking.blockedReason"
+          />
+        </template>
+
+        <CancellationNotice v-if="refusal" :state="refusal" />
+        <template v-else-if="view.cancellable && !cancelled">
+          <p class="text-body-2 mb-0">
+            {{ $t("booking.userCancellation.confirm.intro") }}
+          </p>
+          <CancellationCustomerRefund :preview="refund" :paid="view.paid" />
+          <v-alert
+            v-if="failed"
+            type="error"
+            text
+            dense
+            class="mb-0"
+            data-test="cancellation-submit-error"
+          >
+            {{ $t("booking.userCancellation.confirm.failed") }}
+          </v-alert>
+          <!-- Right above the button: the amount is fixed at the confirmation. -->
+          <div v-if="finalAmountHint" class="text-caption text--secondary">
+            {{ finalAmountHint }}
+          </div>
           <v-btn
             color="primary"
-            @click="releaseRejectHook"
-            :disabled="fetching"
+            block
+            :loading="confirming"
+            data-test="cancellation-confirm"
+            @click="confirm"
           >
-            Stornierung bestätigen
+            {{ $t("booking.userCancellation.confirm.submit") }}
           </v-btn>
-        </div>
-      </v-card-text>
+        </template>
+      </div>
     </v-card>
   </v-container>
 </template>
 
 <script>
+import CancellationBookingCard from "@/components/Booking/CancellationBookingCard.vue";
+import CancellationCustomerRefund from "@/components/Booking/CancellationCustomerRefund.vue";
+import CancellationNotice from "@/components/Booking/CancellationNotice.vue";
+import signedLinkPage from "@/mixins/signedLinkPage";
 import ApiBookingService from "@/services/api/ApiBookingService";
-import CancellationPaymentHint from "@/components/Booking/CancellationPaymentHint.vue";
-import CancellationRefundPanel from "@/components/Booking/CancellationRefundPanel.vue";
-import customerCancellation from "@/mixins/customerCancellation";
+import { customerRefundWording } from "@/utils/cancellationRefund";
 
+/**
+ * What the page says where the backend refuses the confirmation for good: the
+ * state of `CancellationNotice` by the `code`. Every other failure may be
+ * tried again.
+ */
+const REFUSALS = {
+  booking_ended: "ended",
+  booking_user_cancellation_disabled: "policy",
+  invalid_transition: "blocked",
+};
+
+/** The link no longer counts: replaced, confirmed already or dropped. */
+const isOutdated = (error) =>
+  error?.response?.status === 404 ||
+  error?.response?.data?.code === "cancellation_request_changed";
+
+const one = (value) => (Array.isArray(value) ? value[0] : value);
+
+/**
+ * The page „Stornierung bestätigen“ of the mail that follows a cancellation
+ * request (`/booking/verify-reject/:tenantId?id=…&hookId=…`), without a
+ * sign-in. It shows what the request would cancel and refund now; the click
+ * cancels. Mails from before 4.7 link here also on an instance with a
+ * storefront, so the route stays there.
+ */
 export default {
   name: "VerifyRejectBooking",
-  components: { CancellationPaymentHint, CancellationRefundPanel },
-  mixins: [customerCancellation],
+  components: {
+    CancellationBookingCard,
+    CancellationCustomerRefund,
+    CancellationNotice,
+  },
+  mixins: [signedLinkPage],
   props: {
     tenantId: {
       type: String,
@@ -145,89 +138,111 @@ export default {
   },
   data() {
     return {
-      bookingNumber: this.$route.query.id,
-      hookId: this.$route.query.hookId,
-      rejectSuccess: false,
-      rejectError: false,
-      // `…/release` answers 409 on a booking that is already cancelled - a
-      // retry cannot succeed, so the page says so instead of offering one.
-      alreadyCancelled: false,
-      fetching: false,
-      refundPreview: null,
-      loadingRefundPreview: false,
-      refundPreviewError: false,
+      loading: true,
+      /** Why there is no view: `invalid`, `outdated` or `error`, else `null`. */
+      linkState: null,
+      view: null,
+      confirming: false,
+      /** The confirmation failed and may be tried again. */
+      failed: false,
+      /** Why the backend refused it for good, else `null`. */
+      refusal: null,
+      /** The bookings it cancelled, else `null`. */
+      cancelled: null,
     };
   },
   computed: {
-    showRefundPanel() {
-      return (
-        this.refundPreview && Number(this.refundPreview.originalAmountEur) > 0
-      );
+    appLogo() {
+      return process.env.BASE_URL + "/app-logo.png";
     },
+    link() {
+      return {
+        tenantId: this.tenantId,
+        bookingId: one(this.$route.query.id),
+        hookId: one(this.$route.query.hookId),
+      };
+    },
+    /**
+     * The refund over all bookings, which the view has at its top. Without
+     * the list: the payment hint would sum its entries instead.
+     */
+    refund() {
+      return { ...this.view, bookings: undefined };
+    },
+    /** Without a price there is neither an amount nor a receipt. */
+    free() {
+      return !(this.view.originalAmountEur > 0);
+    },
+    finalAmountHint() {
+      return this.free ? "" : customerRefundWording(!this.view.paid).footer;
+    },
+  },
+  created() {
+    this.load();
   },
   methods: {
-    /** Only informs the hint: a failure leaves it out, nothing else. */
-    async loadBookingStatus() {
-      if (!this.bookingNumber || !this.tenantId) return;
-      try {
-        this.bookingStatus = await this.fetchBookingStatus();
-      } catch (error) {
-        console.error(error);
-        this.bookingStatus = null;
-      }
-    },
-    async loadRefundPreview() {
-      if (!this.bookingNumber || !this.tenantId || !this.hookId) {
+    async load() {
+      this.linkState = null;
+      if (!this.link.bookingId || !this.link.hookId) {
+        this.linkState = "invalid";
+        this.loading = false;
         return;
       }
-
-      this.loadingRefundPreview = true;
-      this.refundPreviewError = false;
+      this.loading = true;
       try {
-        this.refundPreview =
-          await ApiBookingService.getHookCancellationRefundPreview(
-            this.bookingNumber,
-            this.tenantId,
-            this.hookId
-          );
-      } catch (error) {
-        console.error(error);
-        this.refundPreview = null;
-        this.refundPreviewError = true;
-      } finally {
-        this.loadingRefundPreview = false;
-      }
-    },
-    async releaseRejectHook() {
-      this.fetching = true;
-      this.rejectError = false;
-      this.alreadyCancelled = false;
-
-      try {
-        const response = await ApiBookingService.releaseBookingHook(
-          this.bookingNumber,
-          this.tenantId,
-          this.hookId
+        this.view = await ApiBookingService.getHookCancellationRefundPreview(
+          this.link
         );
-
-        if (response.status === 200) {
-          this.rejectSuccess = true;
-        } else {
-          this.rejectError = true;
-        }
       } catch (error) {
-        console.error(error);
-        this.rejectError = true;
-        this.alreadyCancelled = error?.response?.status === 409;
+        this.linkState = isOutdated(error) ? "outdated" : "error";
       } finally {
-        this.fetching = false;
+        this.loading = false;
       }
     },
-  },
-  async mounted() {
-    await Promise.all([this.loadBookingStatus(), this.loadRefundPreview()]);
+    async confirm() {
+      if (this.confirming) return;
+      this.confirming = true;
+      this.failed = false;
+      try {
+        const { bookings } = await ApiBookingService.releaseBookingHook(
+          this.link
+        );
+        // The list says what was cancelled, not the 200 alone.
+        const cancelled = bookings.filter(
+          ({ outcome }) => outcome === "cancelled"
+        );
+        this.cancelled = cancelled.length > 0 ? cancelled : null;
+        this.failed = !this.cancelled;
+      } catch (error) {
+        if (isOutdated(error)) {
+          this.linkState = "outdated";
+          return;
+        }
+        this.refusal = REFUSALS[error?.response?.data?.code] || null;
+        this.failed = !this.refusal;
+      } finally {
+        this.confirming = false;
+      }
+    },
   },
 };
 </script>
 
-<style scoped></style>
+<style scoped>
+.verify-reject {
+  min-height: 100vh;
+  align-items: center;
+}
+
+.verify-reject__card {
+  width: 100%;
+  border-radius: var(--scb-radius-popover) !important;
+  max-width: 560px;
+}
+
+.verify-reject__content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--scb-space-4);
+}
+</style>

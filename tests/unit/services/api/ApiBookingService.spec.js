@@ -147,6 +147,39 @@ describe("ApiBookingService", () => {
     ]);
   });
 
+  // The page of the confirmation link holds no sign-in either: the id of the
+  // request comes from the link (ECCdigital/tickets#1710).
+  describe("with the link that confirms a cancellation request", () => {
+    const LINK = { tenantId: "amt", bookingId: "BK 1", hookId: "a/../b" };
+
+    it("reads what the confirmation would cancel", async () => {
+      global.ApiClient.get.mockResolvedValue({ data: { cancellable: true } });
+
+      const view = await ApiBookingService.getHookCancellationRefundPreview(
+        LINK
+      );
+
+      expect(global.ApiClient.get.mock.calls).toEqual([
+        [
+          "api/amt/bookings/BK%201/hooks/a%2F..%2Fb/cancellation-refund-preview",
+        ],
+      ]);
+      expect(view).toEqual({ cancellable: true });
+    });
+
+    it("confirms the request and answers with its bookings", async () => {
+      const bookings = [{ id: "BK 1", outcome: "cancelled" }];
+      global.ApiClient.get.mockResolvedValue({ data: { bookings } });
+
+      const answer = await ApiBookingService.releaseBookingHook(LINK);
+
+      expect(global.ApiClient.get.mock.calls).toEqual([
+        ["api/amt/bookings/BK%201/hooks/a%2F..%2Fb/release"],
+      ]);
+      expect(answer).toEqual({ bookings });
+    });
+  });
+
   // The page of the cancellation link holds no sign-in: tenant, booking and
   // token all come from the link (ECCdigital/tickets#1709).
   describe("with the signed cancellation link", () => {
