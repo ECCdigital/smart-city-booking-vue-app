@@ -84,7 +84,7 @@ class DirectAuthTransport {
 
       // As in BFF mode: a public path carries on anonymously
       this.clearSession();
-      leaveInternalPageForLogin({ expired: true });
+      leaveInternalPageForLogin();
       return Promise.reject(error);
     }
 

@@ -151,7 +151,7 @@ class BffAuthTransport {
     } catch (refreshError) {
       this.onTokenRefreshed(false);
       if (!onPublicPath && this._sessionActive) {
-        await endAdminSession({ redirect: true, expired: true });
+        await endAdminSession({ redirect: true });
       } else {
         this.clearSession();
       }

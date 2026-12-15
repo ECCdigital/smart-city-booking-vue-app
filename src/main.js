@@ -14,11 +14,11 @@ import {
   endAdminSession,
   isAdminLoginPath,
   isPublicAuthPath,
+  leaveInternalPageForLogin,
   pathLikelyRequiresAuth,
   stripBasePath,
   subscribeSessionEnded,
 } from "@/services/auth/sessionSync";
-import { tellsExpiredSession } from "@/router/middlewares/auth";
 import "vuetify/dist/vuetify.min.css";
 import { mapActions } from "vuex";
 import VueTheMask from "vue-the-mask";
@@ -89,6 +89,7 @@ async function bootstrap() {
     ) {
       await trySilentSsoCheck();
     }
+    await endExpiredDirectSessionAtRoot();
 
     if (isLoginRoute) {
       localStorage.removeItem("authType");
@@ -103,6 +104,7 @@ async function bootstrap() {
  * - none: no session (public cold visit)
  */
 async function restoreBffSession() {
+  const signedInBefore = isUserStored();
   try {
     const response = await ApiAuthService.me();
     if (response?.data) {
@@ -122,15 +124,37 @@ async function restoreBffSession() {
 
   // Protected entry (e.g. /dashboard) without a valid cookie → login
   if (pathLikelyRequiresAuth(window.location.pathname)) {
-    const { route } = router.resolve(stripBasePath(window.location.pathname));
-    await endAdminSession({
-      redirect: true,
-      expired: tellsExpiredSession(route),
-    });
+    await endAdminSession({ redirect: true, expired: signedInBefore });
     return "ended";
   }
 
   return "none";
+}
+
+/**
+ * The user outlives a browser restart in the local storage and goes with the
+ * end of the session, so at the start it tells an expired session from a
+ * visitor who never signed in.
+ */
+function isUserStored() {
+  return !!store.getters["user/getUser"];
+}
+
+/**
+ * Direct mode asks for the session in the router guard, but the app root leads
+ * to the login past it. An expired session is therefore ended here.
+ */
+async function endExpiredDirectSessionAtRoot() {
+  if (stripBasePath(window.location.pathname) !== "/" || !isUserStored()) {
+    return;
+  }
+  try {
+    await ApiAuthService.me();
+  } catch (error) {
+    if (error?.response?.status !== 401) return;
+    await store.dispatch("user/delete");
+    leaveInternalPageForLogin({ expired: true });
+  }
 }
 
 function isKeycloakActive() {

@@ -9,7 +9,7 @@ Every release `v<major>.<minor>.<patch>` is tagged on its branch `version/<major
 
 ### Fixed
 
--   The login says „Sitzung abgelaufen“ when the Admin UI starts with an expired session, e.g. after a browser restart (ECCdigital/tickets#334), in auth mode `bff` and in `direct` with local login too: the redirect to the login loaded a new page and lost the toast. After the login the app returns to the last page in the last tenant, as before
+-   The login says „Sitzung abgelaufen“ when the Admin UI starts with an expired session, e.g. after a browser restart (ECCdigital/tickets#334). In auth mode `bff` and in `direct` with local login the redirect to the login lost the toast, and the app root never showed it
 -   A release builds its Docker image again ([ECCdigital/tickets#1319](https://github.com/ECCdigital/tickets/issues/1319)): `docker-publish.yml` runs on GitHub's `ubuntu-latest` unless the self-hosted runner is chosen on a manual start. Before, a release left the runner empty and the workflow failed before it started, and a manual start preset the self-hosted runner, which is offline
 
 ## [4.3.4] — 2026-11-20

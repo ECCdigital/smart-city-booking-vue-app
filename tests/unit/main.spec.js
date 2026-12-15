@@ -47,7 +47,7 @@ let redirects;
 let tenantPageSeen;
 let observer;
 
-function signIn() {
+function signInPayload() {
   return {
     user: { id: "mitglied@example.org" },
     permissions: {
@@ -75,11 +75,11 @@ function answer({ url }) {
     if (!server.sessionAlive) return unauthorized;
     return {
       status: 200,
-      data: bff ? { success: true, data: signIn() } : signIn(),
+      data: bff ? { success: true, data: signInPayload() } : signInPayload(),
     };
   }
   if (url.endsWith("auth/sso/verify")) {
-    return { status: 200, data: { success: true, ...signIn() } };
+    return { status: 200, data: { success: true, ...signInPayload() } };
   }
   if (url.endsWith("auth/refresh")) return unauthorized;
   if (url.endsWith("auth/login") || url.endsWith("auth/signin")) {
@@ -87,8 +87,8 @@ function answer({ url }) {
     return {
       status: 200,
       data: bff
-        ? { success: true, data: signIn() }
-        : { accessToken: "new", refreshToken: "new", ...signIn() },
+        ? { success: true, data: signInPayload() }
+        : { accessToken: "new", refreshToken: "new", ...signInPayload() },
     };
   }
   if (url.endsWith("card-methods")) return { status: 200, data: {} };
@@ -165,7 +165,8 @@ const onTenantPage = () => !!document.querySelector("[data-test=tenant-page]");
 const currentTenant = () => localStorage.getItem("currentTenantId");
 const pageText = () => document.body.textContent;
 const onLogin = () => !!document.querySelector("input[type=password]");
-const address = () => originalLocation.pathname + originalLocation.search;
+const currentAddress = () =>
+  originalLocation.pathname + originalLocation.search;
 
 beforeEach(() => {
   localStorage.clear();
@@ -178,7 +179,7 @@ beforeEach(() => {
   vi.stubGlobal("BroadcastChannel", undefined);
 
   localStorage.setItem("currentTenantId", "coaching");
-  localStorage.setItem("user", JSON.stringify(signIn()));
+  localStorage.setItem("user", JSON.stringify(signInPayload()));
 
   tenantPageSeen = false;
   observer = new MutationObserver(() => {
@@ -221,7 +222,7 @@ const MODES = {
 };
 
 describe.each(Object.entries(MODES))(
-  "start on a page of the tenant after a browser restart (%s)",
+  "start after a browser restart (%s)",
   // Every start evaluates the whole app anew.
   { timeout: 60000 },
   (_, signedInBefore) => {
@@ -231,9 +232,19 @@ describe.each(Object.entries(MODES))(
       await start(TENANT_PAGE);
 
       expect(onLogin()).toBe(true);
-      expect(address()).toBe(`/login?next=${encodeURIComponent(TENANT_PAGE)}`);
+      expect(currentAddress()).toBe(
+        `/login?next=${encodeURIComponent(TENANT_PAGE)}`
+      );
       expect(pageText()).toContain(EXPIRED);
       expect(tenantPageSeen).toBe(false);
+    });
+
+    it("shows the hint on the way from the root to the login, too", async () => {
+      await start("/");
+
+      expect(onLogin()).toBe(true);
+      expect(currentAddress()).toBe("/login");
+      expect(pageText()).toContain(EXPIRED);
     });
 
     it("returns to the last page in the last tenant after the login", async () => {
@@ -241,7 +252,7 @@ describe.each(Object.entries(MODES))(
       await signInAgain();
 
       expect(onTenantPage()).toBe(true);
-      expect(address()).toBe(TENANT_PAGE);
+      expect(currentAddress()).toBe(TENANT_PAGE);
       expect(currentTenant()).toBe("coaching");
     });
 
@@ -251,7 +262,7 @@ describe.each(Object.entries(MODES))(
       await signInAgain();
 
       expect(onTenantPage()).toBe(true);
-      expect(address()).toBe(TENANT_PAGE);
+      expect(currentAddress()).toBe(TENANT_PAGE);
       expect(currentTenant()).toBe("first");
     });
 
@@ -262,19 +273,19 @@ describe.each(Object.entries(MODES))(
       await start(TENANT_PAGE);
 
       expect(onTenantPage()).toBe(true);
-      expect(address()).toBe(TENANT_PAGE);
+      expect(currentAddress()).toBe(TENANT_PAGE);
       expect(currentTenant()).toBe("coaching");
       expect(pageText()).not.toContain(EXPIRED);
     });
   }
 );
 
-describe(
-  "start without ever having signed in (BFF)",
+describe.each(["bff", "direct"])(
+  "start without ever having signed in (%s)",
   { timeout: 60000 },
-  () => {
+  (mode) => {
     beforeEach(() => {
-      vi.stubEnv("VUE_APP_AUTH_MODE", "bff");
+      vi.stubEnv("VUE_APP_AUTH_MODE", mode);
       localStorage.clear();
     });
 
@@ -287,7 +298,7 @@ describe(
         await start(entry);
 
         expect(onLogin()).toBe(true);
-        expect(address()).toBe(login);
+        expect(currentAddress()).toBe(login);
         expect(pageText()).not.toContain(EXPIRED);
       }
     );

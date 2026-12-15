@@ -11,7 +11,10 @@ export const SHARED_AUTH_CHANNEL = "scb-shared-auth";
 export const MSG_SESSION_ENDED = "session-ended";
 export const STORAGE_SESSION_ENDED_KEY = "scb-shared-auth-ended";
 
-/** Set for the login page that the redirect loads; gone once it was read. */
+/**
+ * Set for the login page that the redirect loads; gone once it was read.
+ * Of the Admin UI alone, the Storefront does not know it.
+ */
 const SESSION_EXPIRED_HINT_KEY = "sessionExpiredHint";
 
 let channel = null;
