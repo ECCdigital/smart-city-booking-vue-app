@@ -175,6 +175,7 @@ export default {
       bookWithoutDiscount: false,
       // Price checks still waiting for their answer (ECCdigital/tickets#1303).
       runningChecks: 0,
+      checkCount: 0,
       // The latest price check of each item, so an older one that answers
       // late does not overwrite it. Vue 2 does not observe a WeakMap.
       latestChecks: new WeakMap(),
@@ -591,7 +592,7 @@ export default {
     },
 
     async validateItems() {
-      const check = {};
+      const check = ++this.checkCount;
       this.runningChecks++;
       try {
         const incomplete = await settleCheckoutItems(
@@ -608,6 +609,8 @@ export default {
     // `incomplete`: the items whose mandatory add-on did not load.
     async runPriceCheck(check, incomplete) {
       for (let item of [this.leadItem, ...this.subsequentItems]) {
+        // A newer check already took the item over.
+        if (this.latestChecks.get(item) > check) continue;
         this.latestChecks.set(item, check);
         const isLatest = () => this.latestChecks.get(item) === check;
         if (

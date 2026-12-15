@@ -81,6 +81,15 @@ describe("CheckoutQuickSummary - the amount of an item", () => {
     await flushPromises();
     expect(plusOf(wrapper, 1).attributes("disabled")).toBe("disabled");
   });
+
+  it("stops at the limit from an amount between two steps", async () => {
+    const lead = item("room", 1.5, { amount: 2 });
+    const wrapper = await mountSummary(lead);
+
+    await plusOf(wrapper, 0).trigger("click");
+
+    expect(lead.amount).toBe(2);
+  });
 });
 
 /** ECCdigital/tickets#250: synchronous or „frei wählbar“. */

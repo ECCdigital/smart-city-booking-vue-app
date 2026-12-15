@@ -163,6 +163,42 @@ describe("CheckoutMain — the mandatory add-ons", () => {
     expect(shownAmounts(wrapper)).toEqual({ room: 1, cleaning: 1 });
   });
 
+  it("stay loaded when an older check ends after the one that loaded them", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const offers = [
+      offer("room", [optional("drinks")]),
+      offer("drinks", [synchronous("glasses")]),
+    ];
+    const { wrapper } = await mountCheckout(offers);
+    let endOlderCheck;
+    ApiCheckoutService.validateCheckoutItem.mockReturnValueOnce(
+      new Promise((resolve) => (endOlderCheck = resolve))
+    );
+    addOns(wrapper).$emit("item-selected", {
+      bookableId: "drinks",
+      amount: 1,
+      valid: null,
+    });
+    await flushPromises();
+
+    offers.push(offer("glasses"));
+    const summary = wrapper.findComponent({ name: "CheckoutQuickSummary" }).vm;
+    summary.$emit("validate-items");
+    await flushPromises();
+    endOlderCheck({ status: 200, data: {} });
+    await flushPromises();
+
+    expect(
+      summary.$attrs["subsequent-items"].map(({ bookableId, valid }) => [
+        bookableId,
+        valid,
+      ])
+    ).toEqual([
+      ["drinks", true],
+      ["glasses", true],
+    ]);
+  });
+
   it("leave the lead's amount alone when set free", async () => {
     const { wrapper } = await mountCheckout([
       offer("room", [optional("drinks")]),

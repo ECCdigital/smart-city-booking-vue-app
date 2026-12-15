@@ -154,4 +154,38 @@ describe("CheckoutGroupBooking — the mandatory add-ons", () => {
     expect(amountsPerDate(wrapper)).toEqual([without, without]);
     expect(wrapper.vm.bookingAttempts[0].userPriceEur).toBe(2);
   });
+
+  it("stay loaded when an older check ends after the one that loaded them", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    let isCleaningLoadable = false;
+    ApiBookablesService.getPublicBookable.mockImplementation(async (id) => {
+      if (id === "cleaning" && !isCleaningLoadable) throw new Error("offline");
+      return { data: OFFERS.find((offer) => offer.id === id) };
+    });
+    const wrapper = await mountSeries();
+    wrapper.setData({ currentStep: 2 });
+    await flushPromises();
+    const addOns = wrapper.findComponent({ name: "AdditionalBookables" }).vm;
+    let endOlderCheck;
+    ApiCheckoutService.validateCheckoutItem.mockReturnValueOnce(
+      new Promise((resolve) => (endOlderCheck = resolve))
+    );
+    addOns.$emit("item-selected", {
+      bookableId: "drinks",
+      amount: 1,
+      valid: null,
+    });
+    await flushPromises();
+
+    isCleaningLoadable = true;
+    addOns.$emit("item-removed", "drinks");
+    await flushPromises();
+    endOlderCheck({ status: 200, data: {} });
+    await flushPromises();
+
+    expect(wrapper.vm.bookingAttempts.map(({ valid }) => valid)).toEqual([
+      true,
+      true,
+    ]);
+  });
 });

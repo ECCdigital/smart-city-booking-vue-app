@@ -57,7 +57,9 @@
                 <v-btn
                   icon
                   x-small
-                  :disabled="isFollowing"
+                  :disabled="
+                    isFollowing || leadItem.amount <= position.minAmount
+                  "
                   @click="decreaseItemAmount()"
                 >
                   <v-icon>mdi-minus</v-icon>
@@ -168,13 +170,16 @@ export default {
       this.leadItem.amount = amount;
     },
     decreaseItemAmount() {
-      if (this.leadItem.amount > 1) {
+      if (this.leadItem.amount > this.position.minAmount) {
         this.leadItem.amount--;
       }
     },
     increaseItemAmount() {
-      if (this.leadItem.amount < this.maxSquares || this.maxSquares === null) {
-        this.leadItem.amount++;
+      const next = Number(this.leadItem.amount) + 1;
+      if (this.maxSquares === null) {
+        this.leadItem.amount = next;
+      } else if (this.leadItem.amount < this.maxSquares) {
+        this.leadItem.amount = Math.min(next, this.maxSquares);
       }
     },
   },

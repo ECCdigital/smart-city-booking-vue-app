@@ -135,4 +135,33 @@ describe("CheckoutAmountSelector", () => {
     expect(wrapper.find(".amount-limit").exists()).toBe(false);
     expect(wrapper.text()).not.toContain("möglich");
   });
+
+  it("stops at the limit from an amount between two steps", async () => {
+    const item = leadItem({ amount: 2 }, 1.5);
+    const wrapper = await mountSelector(item);
+
+    plus(wrapper).click();
+
+    expect(item.amount).toBe(2);
+  });
+
+  it("is not lowered where an add-on holds it up", async () => {
+    const requires = (bookableId) => ({
+      checkoutBookableIds: [{ bookableId, mandatory: true }],
+    });
+    const addOn = (id, requiredId) => ({
+      bookableId: id,
+      amount: 5,
+      bookable: { id, title: id, ...requires(requiredId) },
+    });
+    const item = leadItem(requires("cleaning"), 5);
+    const wrapper = await mountSelector(item, [
+      addOn("cleaning", "b1"),
+      addOn("video", "b1"),
+    ]);
+
+    wrapper.find(".mdi-minus").element.closest("button").click();
+
+    expect(item.amount).toBe(5);
+  });
 });

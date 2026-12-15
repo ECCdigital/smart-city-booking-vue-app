@@ -502,7 +502,8 @@ export default {
 
     increaseItemAmount(item) {
       if (this.atAmountLimit(item)) return;
-      item.amount++;
+      const max = this.positionOf(item)?.limit.max ?? Infinity;
+      item.amount = Math.min(Number(item.amount) + 1, max);
 
       this.$emit("validate-items");
     },
