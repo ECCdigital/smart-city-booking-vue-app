@@ -159,6 +159,7 @@ async function startBackendStub({ keycloak = {} } = {}) {
       method: req.method,
       path: req.path,
       requestId: req.get("x-request-id"),
+      forwardedFor: req.get("x-forwarded-for"),
       closed: false,
     };
     requests.push(request);
@@ -334,8 +335,8 @@ function loadBff(destination) {
  * done; it also restores the env and checks the lines logged.
  *
  * `lines()` are the BFF's log lines so far, `backendRequests` what the stub
- * API saw of each request (`method`, `path`, `requestId`, and `closed` once
- * its connection is gone).
+ * API saw of each request (`method`, `path`, `requestId`, `forwardedFor`,
+ * and `closed` once its connection is gone).
  *
  * `keycloak` adds to or overrides the fields of the Keycloak application in
  * the stub's public instance, e.g. `{ kcIdpHint: "staff" }`.
