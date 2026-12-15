@@ -113,6 +113,14 @@ function loginReturnQuery(next) {
 }
 
 /**
+ * Whether the failed request says that the session is over. A gateway or
+ * network error leaves that open.
+ */
+export function isSessionExpiredError(error) {
+  return error?.response?.status === 401;
+}
+
+/**
  * Leave an internal page for the login, which returns to `next` afterwards.
  * A public path such as the checkout stays where it is, anonymously. Both
  * transports end a dead session through here.

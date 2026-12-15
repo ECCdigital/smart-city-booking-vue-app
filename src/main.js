@@ -14,6 +14,7 @@ import {
   endAdminSession,
   isAdminLoginPath,
   isPublicAuthPath,
+  isSessionExpiredError,
   leaveInternalPageForLogin,
   pathLikelyRequiresAuth,
   stripBasePath,
@@ -105,14 +106,19 @@ async function bootstrap() {
  */
 async function restoreBffSession() {
   const signedInBefore = isUserStored();
+  let expired = false;
   try {
     const response = await ApiAuthService.me();
     if (response?.data) {
       await store.dispatch("user/update", response.data);
       return "ok";
     }
-  } catch {
+  } catch (error) {
     // invalid / missing cookies — interceptor may already have redirected
+    expired = signedInBefore && isSessionExpiredError(error);
+    if (!isSessionExpiredError(error)) {
+      console.error("Failed to check the session:", error);
+    }
   }
 
   ApiClientService.clearTokens();
@@ -124,7 +130,7 @@ async function restoreBffSession() {
 
   // Protected entry (e.g. /dashboard) without a valid cookie → login
   if (pathLikelyRequiresAuth(window.location.pathname)) {
-    await endAdminSession({ redirect: true, expired: signedInBefore });
+    await endAdminSession({ redirect: true, expired });
     return "ended";
   }
 
@@ -151,7 +157,10 @@ async function endExpiredDirectSessionAtRoot() {
   try {
     await ApiAuthService.me();
   } catch (error) {
-    if (error?.response?.status !== 401) return;
+    if (!isSessionExpiredError(error)) {
+      console.error("Failed to check the session:", error);
+      return;
+    }
     await store.dispatch("user/delete");
     leaveInternalPageForLogin({ expired: true });
   }

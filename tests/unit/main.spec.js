@@ -41,7 +41,10 @@ const EXPIRED = "Sitzung abgelaufen";
 const originalLocation = window.location;
 const originalAdapter = axios.defaults.adapter;
 
-/** What the server knows: whether the session lives, and the memberships. */
+/**
+ * What the server knows: whether the session lives and the memberships; and
+ * the path that a gateway answers with 502, if any.
+ */
 let server;
 let redirects;
 let tenantPageSeen;
@@ -65,6 +68,9 @@ const unauthorized = { status: 401, data: {} };
 
 function answer({ url }) {
   const bff = process.env.VUE_APP_AUTH_MODE === "bff";
+  if (server.unreachable && url.endsWith(server.unreachable)) {
+    return { status: 502, data: {} };
+  }
   if (url.endsWith("api/instances/public")) {
     return {
       status: 200,
@@ -302,5 +308,63 @@ describe.each(["bff", "direct"])(
         expect(pageText()).not.toContain(EXPIRED);
       }
     );
+  }
+);
+
+/**
+ * A gateway error says nothing about the session (ECCdigital/tickets#334). The
+ * way to the login stays, but the login must not call the session expired.
+ */
+describe(
+  "start while the session cannot be checked",
+  { timeout: 60000 },
+  () => {
+    let logged;
+
+    beforeEach(() => {
+      logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    });
+
+    const loggedStatus = () =>
+      logged.mock.calls.flat().map((value) => value?.response?.status);
+
+    it.each(["/", TENANT_PAGE])(
+      "does not call the session expired after a 502 of /auth/me (BFF, %s)",
+      async (entry) => {
+        MODES.BFF();
+        server.sessionAlive = true;
+        server.unreachable = "auth/me";
+
+        await start(entry);
+
+        expect(onLogin()).toBe(true);
+        expect(pageText()).not.toContain(EXPIRED);
+        expect(loggedStatus()).toContain(502);
+      }
+    );
+
+    it.each(["/", TENANT_PAGE])(
+      "does not call the session expired after a 502 of the renewal (direct, %s)",
+      async (entry) => {
+        MODES["direct, local login"]();
+        server.unreachable = "auth/refresh";
+
+        await start(entry);
+
+        expect(onLogin()).toBe(true);
+        expect(pageText()).not.toContain(EXPIRED);
+      }
+    );
+
+    it("logs a 502 of /auth/me at the root (direct)", async () => {
+      MODES["direct, local login"]();
+      server.unreachable = "auth/me";
+
+      await start("/");
+
+      expect(onLogin()).toBe(true);
+      expect(pageText()).not.toContain(EXPIRED);
+      expect(loggedStatus()).toContain(502);
+    });
   }
 );
