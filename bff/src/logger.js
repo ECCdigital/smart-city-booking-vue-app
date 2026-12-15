@@ -118,12 +118,14 @@ const requestContext = new AsyncLocalStorage();
 
 /**
  * Runs `fn(state)` (the rest of the middleware chain) for a request with its
- * own `request_id`. `log()`, `currentRequest()` and the API wrapper read the
- * state from there.
+ * own `request_id` from the visitor at `clientAddress`. `log()`,
+ * `currentRequest()` and the calls to the API read the state from there.
  */
-function runInRequest(requestId, fn) {
+function runInRequest({ requestId, clientAddress }, fn) {
   const state = {
     requestId,
+    // For the API's limits per IP only, never on a line.
+    clientAddress,
     log: root.child({ request_id: requestId }),
     // The API's own error answer (`status`, `code`), handed on as `err_code`.
     apiError: null,

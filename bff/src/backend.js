@@ -79,21 +79,36 @@ function logApiCallFailed({ method, route, error }) {
 }
 
 /**
- * The wrapper for every call of the BFF to the API: `x-request-id` of the
- * request served, a timeout of 30 s. An unreachable API throws
- * BackendUnreachableError, a timeout BackendTimeoutError, each logged once as
- * `api.call`. An error answer of the API comes back as it is, its `code`
- * noted for the request line.
+ * What every call to the API carries of the request served, through the
+ * wrapper and the proxy alike: its `x-request-id`, and the visitor's address
+ * as `X-Forwarded-For`, against which the API counts its limits per IP once
+ * `TRUSTED_PROXIES` there names the BFF (ECCdigital/tickets#1512). None
+ * outside a request.
+ */
+function requestHeaders() {
+  const request = currentRequest();
+  if (!request) return {};
+  return {
+    "x-request-id": request.requestId,
+    "x-forwarded-for": request.clientAddress,
+  };
+}
+
+/**
+ * The wrapper for every call of the BFF to the API: the headers of the
+ * request served (`requestHeaders`), a timeout of 30 s. An unreachable API
+ * throws BackendUnreachableError, a timeout BackendTimeoutError, each logged
+ * once as `api.call`. An error answer of the API comes back as it is, its
+ * `code` noted for the request line.
  */
 async function backendFetch(path, options = {}) {
   const route = `/${String(path).replace(/^\//, "").split("?")[0]}`;
   const url = `${apiBaseUrl}${path.startsWith("/") ? path : `/${path}`}`;
   const method = options.method || "GET";
-  const request = currentRequest();
   const headers = {
     Accept: "application/json",
     ...(options.headers || {}),
-    ...(request ? { "x-request-id": request.requestId } : {}),
+    ...requestHeaders(),
   };
 
   let body = options.body;
@@ -155,5 +170,6 @@ module.exports = {
   BackendUnreachableError,
   fetchWithTimeout,
   logApiCallFailed,
+  requestHeaders,
   sendCaughtError,
 };
