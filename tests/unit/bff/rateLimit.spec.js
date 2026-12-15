@@ -25,6 +25,7 @@ describe("a spent limit of the backend — 429 with its Retry-After", () => {
   it.each([
     ["/auth/login", { id: RATE_LIMITED_ID, password: "geheim" }],
     ["/auth/card/signin", RATE_LIMITED_CARD],
+    ["/auth/card/signup", RATE_LIMITED_CARD],
     ["/auth/forgot-password", { id: RATE_LIMITED_ID }],
   ])("POST %s hands both on", async (path, body) => {
     bff = await startBff();

@@ -9,7 +9,7 @@ Every release `v<major>.<minor>.<patch>` is tagged on its branch `version/<major
 
 ### Fixed
 
--   The backend's limits per IP count the visitor, not the BFF ([ECCdigital/tickets#1512](https://github.com/ECCdigital/tickets/issues/1512)): every call of the BFF to the API, through `backendFetch` and the proxy, carries the visitor's address as `X-Forwarded-For`; an address the browser put there itself does not count. Set `TRUSTED_PROXIES` of the backend to the address it sees the BFF under, else it goes on counting the BFF. `/auth/login`, `/auth/card/signin`, `/auth/forgot-password` and `/auth/reset-password` hand the `Retry-After` of a `429` on, and the card sign-in names the wait
+-   The backend's limits per IP count the visitor, not the BFF ([ECCdigital/tickets#1512](https://github.com/ECCdigital/tickets/issues/1512)): every call of the BFF to the API, through `backendFetch` and the proxy, carries the visitor's address as `X-Forwarded-For`; an address the browser put there itself does not count. Set `TRUSTED_PROXIES` of the backend to the address it sees the BFF under, else it goes on counting the BFF. `/auth/login`, `/auth/card/signin`, `/auth/card/signup` ([ECCdigital/tickets#1705](https://github.com/ECCdigital/tickets/issues/1705)), `/auth/forgot-password` and `/auth/reset-password` hand the `Retry-After` of a `429` on, and the sign-in with password, the sign-in and the registration with card name the wait
 
 ## [4.6.0] — 2026-12-14
 

@@ -76,7 +76,8 @@ export const RESET_TOKEN = "hook-aus-der-mail";
 /**
  * An account whose limit is spent: the stub backend's `POST /auth/signin` and
  * `POST /auth/forgot-password` answer it with 429 and `RETRY_AFTER`, as its
- * `POST /auth/card/signin` does the card of `RATE_LIMITED_CARD`.
+ * `POST /auth/card/signin` and `POST /auth/card/signup` do the card of
+ * `RATE_LIMITED_CARD`.
  */
 export const RATE_LIMITED_ID = "zu-oft@example.de";
 export const RATE_LIMITED_CARD = {
@@ -251,12 +252,16 @@ async function startBackendStub({ keycloak = {} } = {}) {
     return res.status(200).end();
   });
 
-  app.post("/auth/card/signin", express.json(), (req, res) => {
-    if (req.body?.publicId === RATE_LIMITED_CARD.publicId) {
-      return tooManyRequests(res);
+  app.post(
+    ["/auth/card/signin", "/auth/card/signup"],
+    express.json(),
+    (req, res) => {
+      if (req.body?.publicId === RATE_LIMITED_CARD.publicId) {
+        return tooManyRequests(res);
+      }
+      return res.status(401).json({ reason: "secret_mismatch" });
     }
-    return res.status(401).json({ reason: "secret_mismatch" });
-  });
+  );
 
   // The password change of the signed-in account (backend 4.3.1): a
   // session and the current password, or nothing changes.

@@ -252,13 +252,22 @@ router.post("/card/signin", async (req, res) => {
 /** Same body-consumed reason as /signup — must not fall through to the proxy. */
 router.post("/card/signup", async (req, res) => {
   try {
-    const { ok, data, status } = await backendFetch("/auth/card/signup", {
-      method: "POST",
-      body: req.body || {},
-    });
+    const { ok, data, status, response } = await backendFetch(
+      "/auth/card/signup",
+      {
+        method: "POST",
+        body: req.body || {},
+      }
+    );
 
     if (!ok) {
-      return sendBackendError(res, status, data, "Card registration failed");
+      return sendBackendError(
+        res,
+        status,
+        data,
+        "Card registration failed",
+        response
+      );
     }
 
     return res.status(status || 201).json(data);
