@@ -20,13 +20,15 @@
 
 <script>
 /**
- * The link does not count or no longer does, the page could not load, and
- * the reasons the backend names for a booking that cannot be cancelled
- * (`blockedReason`). A reason not known here reads as `blocked`.
+ * The link does not count or no longer does, a new one is asked for, the
+ * page could not load, and the reasons the backend names for a booking that
+ * cannot be cancelled (`blockedReason`). A reason not known here reads as
+ * `blocked`.
  */
 const LOOKS = {
   invalid: { type: "error", icon: "mdi-link-variant-off" },
   outdated: { type: "info", icon: "mdi-link-variant-off" },
+  requested: { type: "info", icon: "mdi-email-outline" },
   error: { type: "error", icon: "mdi-alert-circle" },
   cancelled: { type: "info", icon: "mdi-close-circle" },
   rejected: { type: "info", icon: "mdi-cancel" },

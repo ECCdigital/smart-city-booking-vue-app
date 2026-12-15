@@ -2533,6 +2533,10 @@
           "title": "Link gilt nicht mehr",
           "text": "Über diesen Link gibt es nichts mehr zu bestätigen: Die Buchung ist schon storniert, oder die Stornoanfrage wurde ersetzt oder entfernt. Haben Sie danach eine neue Stornoanfrage gestellt, nutzen Sie bitte den Link aus Ihrer letzten E-Mail."
         },
+        "requested": {
+          "title": "Neuer Link angefordert",
+          "text": "Wenn sich die Buchung online stornieren lässt, ist ein neuer Link an die E-Mail-Adresse der Buchung unterwegs. Kommt keine E-Mail an, sehen Sie bitte im Spam-Ordner nach oder wenden Sie sich an den Anbieter."
+        },
         "error": {
           "title": "Buchung nicht geladen",
           "text": "Die Buchung konnte gerade nicht geladen werden. Bitte versuchen Sie es später noch einmal."
@@ -2561,6 +2565,11 @@
           "title": "Stornierung nicht mehr möglich",
           "text": "Diese Buchung lässt sich nicht mehr stornieren."
         }
+      },
+      "newLink": {
+        "hint": "Oder fordern Sie einen neuen Link an. Er geht an die E-Mail-Adresse der Buchung.",
+        "action": "Neuen Link anfordern",
+        "failed": "Der Link konnte nicht angefordert werden. Bitte versuchen Sie es erneut."
       },
       "request": {
         "title": "Buchung stornieren",

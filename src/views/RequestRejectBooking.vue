@@ -35,6 +35,12 @@
         >
           {{ $t("booking.userCancellation.request.retry") }}
         </v-btn>
+        <CancellationNewLink
+          v-if="linkState === 'invalid' && link.bookingId"
+          :tenant-id="link.tenantId"
+          :booking-id="link.bookingId"
+          @requested="linkState = 'requested'"
+        />
       </CancellationNotice>
 
       <div v-else class="request-reject__content">
@@ -203,6 +209,7 @@
 <script>
 import CancellationBookingCard from "@/components/Booking/CancellationBookingCard.vue";
 import CancellationCustomerRefund from "@/components/Booking/CancellationCustomerRefund.vue";
+import CancellationNewLink from "@/components/Booking/CancellationNewLink.vue";
 import CancellationNotice from "@/components/Booking/CancellationNotice.vue";
 import signedLinkPage from "@/mixins/signedLinkPage";
 import ApiBookingService from "@/services/api/ApiBookingService";
@@ -232,6 +239,7 @@ export default {
   components: {
     CancellationBookingCard,
     CancellationCustomerRefund,
+    CancellationNewLink,
     CancellationNotice,
   },
   mixins: [signedLinkPage],
@@ -243,7 +251,10 @@ export default {
   data() {
     return {
       loading: true,
-      /** Why there is no view: `invalid` or `error`, else `null`. */
+      /**
+       * Why there is no view: `invalid`, then `requested` once a new link is
+       * asked for, or `error`; else `null`.
+       */
       linkState: null,
       view: null,
       reason: "",

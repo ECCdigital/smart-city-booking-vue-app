@@ -211,6 +211,15 @@ export default {
     );
     return response.data;
   },
+  /**
+   * A new cancellation link, mailed to the address of the booking. The answer
+   * is the same whether there is such a booking or not.
+   */
+  requestCancellationLink({ tenantId, bookingId }) {
+    return ApiClient.post(
+      `${bookingUrl(tenantId, bookingId)}/cancellation-link`
+    );
+  },
   /** `confirmed` sends the confirmation a confirmed or paid booking takes. */
   deleteBooking(id, { confirmed = false } = {}) {
     return ApiClient.delete(
@@ -455,16 +464,21 @@ function linkMultipart(link) {
   };
 }
 
-/** The route of the signed cancellation link: the view and the request. */
-function cancellationRequestUrl(tenantId, bookingId) {
+/** A booking's routes for whoever holds one of its links. */
+function bookingUrl(tenantId, bookingId) {
   return `api/${encodeURIComponent(tenantId)}/bookings/${encodeURIComponent(
     bookingId
-  )}/request-reject`;
+  )}`;
+}
+
+/** The route of the signed cancellation link: the view and the request. */
+function cancellationRequestUrl(tenantId, bookingId) {
+  return `${bookingUrl(tenantId, bookingId)}/request-reject`;
 }
 
 /** The cancellation request the link of the second mail confirms. */
 function cancellationHookUrl({ tenantId, bookingId, hookId }) {
-  return `api/${encodeURIComponent(tenantId)}/bookings/${encodeURIComponent(
-    bookingId
-  )}/hooks/${encodeURIComponent(hookId)}`;
+  return `${bookingUrl(tenantId, bookingId)}/hooks/${encodeURIComponent(
+    hookId
+  )}`;
 }

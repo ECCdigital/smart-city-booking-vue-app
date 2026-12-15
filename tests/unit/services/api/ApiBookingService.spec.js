@@ -217,5 +217,16 @@ describe("ApiBookingService", () => {
         ],
       ]);
     });
+
+    it("asks for a new link with the booking number alone", async () => {
+      await ApiBookingService.requestCancellationLink({
+        tenantId: "amt",
+        bookingId: "BK 1",
+      });
+
+      expect(global.ApiClient.post.mock.calls).toEqual([
+        ["api/amt/bookings/BK%201/cancellation-link"],
+      ]);
+    });
   });
 });

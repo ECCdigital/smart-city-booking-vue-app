@@ -7,6 +7,10 @@ Every release `v<major>.<minor>.<patch>` is tagged on its branch `version/<major
 
 ## [Unreleased]
 
+### Added
+
+-   „Neuen Link anfordern“ ([ECCdigital/tickets#1711](https://github.com/ECCdigital/tickets/issues/1711)): „Buchung stornieren“ offers it for a link without a token, as in older mails, and for one that does not count. The new link goes by mail to the address of the booking; the page says the same for every booking number and, past the backend's limit per IP, how long to wait. Needs the backend with ECCdigital/tickets#1711, whose `TRUSTED_PROXIES` has to name the proxies in front of it, so that each visitor counts on their own
+
 ### Changed
 
 -   „Buchung stornieren“ with the signed link ([ECCdigital/tickets#1709](https://github.com/ECCdigital/tickets/issues/1709)): `/booking/request-reject/<tenant>?id=…` reads the `token` of the mail's link and no longer asks for the name. It shows booking, period, tenant and the refund or the amount still due with its tier, names an open cancellation request a new one replaces, asks for a reason and, where the booking is paid, for the bank details or „Klärung per E-Mail“, and says why a booking cannot be cancelled. Without a valid token it says that the link does not count. Like „Nachweise einreichen“ it sends no referrer and stays out of search engines. Needs the backend with ECCdigital/tickets#1707: the routes `verify-ownership` and `cancellation-refund-preview/public` are no longer called
