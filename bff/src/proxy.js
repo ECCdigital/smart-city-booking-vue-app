@@ -8,6 +8,7 @@ const {
   BackendTimeoutError,
   BackendUnreachableError,
   logApiCallFailed,
+  requestHeaders,
 } = require("./backend");
 
 /** At most this much of an error answer is read for the API's `code`. */
@@ -129,9 +130,8 @@ function createApiProxy() {
     on: {
       proxyReq: (proxyReq, req, res) => {
         proxyReq.removeHeader("cookie");
-        const request = currentRequest();
-        if (request) {
-          proxyReq.setHeader("x-request-id", request.requestId);
+        for (const [name, value] of Object.entries(requestHeaders())) {
+          proxyReq.setHeader(name, value);
         }
         const accessToken = getAccessToken(req);
         if (accessToken) {

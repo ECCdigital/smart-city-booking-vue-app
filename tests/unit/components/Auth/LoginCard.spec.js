@@ -224,3 +224,28 @@ describe("LoginCard — an account that is not verified yet", () => {
     );
   });
 });
+
+describe("LoginCard — too many attempts", () => {
+  it("names the wait", async () => {
+    ApiAuthService.login.mockRejectedValue(
+      refused(429, {}, { "retry-after": "120" })
+    );
+
+    await signIn(mountCard());
+
+    const toast = addToast.mock.calls.at(-1)[1];
+    expect(toast.type).toBe("error");
+    expect(toast.title).toBe("Zu viele Versuche");
+    expect(toast.message).toContain("Ein neuer Versuch ist in 2 Min. möglich.");
+  });
+
+  it("asks to try later when the answer names no wait", async () => {
+    ApiAuthService.login.mockRejectedValue(refused(429));
+
+    await signIn(mountCard());
+
+    const toast = addToast.mock.calls.at(-1)[1];
+    expect(toast.title).toBe("Zu viele Versuche");
+    expect(toast.message).toContain("Bitte versuchen Sie es später erneut.");
+  });
+});

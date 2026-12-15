@@ -38,14 +38,19 @@ function mountCard() {
   });
 }
 
-/** Signs in with a card no account has yet and sends its registration. */
-async function registerCard() {
+async function signInWithCard() {
   const wrapper = mountCard();
   const [publicId, secret] = wrapper.findAll("input").wrappers;
   await publicId.setValue("4711");
   await secret.setValue("1234");
   await wrapper.find("form").trigger("submit");
   await flushPromises();
+  return wrapper;
+}
+
+/** Signs in with a card no account has yet and sends its registration. */
+async function registerCard() {
+  const wrapper = await signInWithCard();
   await wrapper.find("form").trigger("submit");
   await flushPromises();
   return wrapper;
@@ -108,5 +113,52 @@ describe("CardLoginCard — an address on the blacklist", () => {
       false
     );
     expect(wrapper.text()).toContain("bereits einem Account zugeordnet");
+  });
+});
+
+/** A refused card sign-in with the answer's body and headers. */
+function refusedSignIn(status, data, headers = {}) {
+  const error = new Error(`Request failed with status code ${status}`);
+  error.response = { status, data, headers };
+  return error;
+}
+
+describe("CardLoginCard — too many attempts", () => {
+  it("names the wait", async () => {
+    api.cardLogin.mockRejectedValue(
+      refusedSignIn(
+        429,
+        { message: "Card authentication failed" },
+        { "retry-after": "120" }
+      )
+    );
+
+    const wrapper = await signInWithCard();
+
+    expect(wrapper.text()).toContain(
+      "Ein neuer Versuch ist in 2 Min. möglich."
+    );
+    expect(wrapper.text()).not.toContain("Card authentication failed");
+  });
+
+  it("asks to try later when the answer names no wait", async () => {
+    api.cardLogin.mockRejectedValue(refusedSignIn(429, {}));
+
+    const wrapper = await signInWithCard();
+
+    expect(wrapper.text()).toContain(
+      "Es gab zu viele Versuche in kurzer Zeit. Bitte versuchen Sie es später erneut."
+    );
+  });
+
+  it("keeps the error of a wrong secret", async () => {
+    api.cardLogin.mockRejectedValue(
+      refusedSignIn(401, { reason: "secret_mismatch" })
+    );
+
+    const wrapper = await signInWithCard();
+
+    expect(wrapper.text()).toContain("Ungültige(r/s) PIN.");
+    expect(wrapper.text()).not.toContain("zu viele Versuche");
   });
 });
