@@ -137,6 +137,34 @@ describe("CheckoutQuickSummary - the amount of a mandatory add-on", () => {
     expect(subsequentItems).toHaveLength(1);
     expect(wrapper.text()).not.toContain("richtet sich nach");
   });
+
+  it("is not lowered where another item holds it up", async () => {
+    const requires = (bookableId) => ({
+      checkoutBookableIds: [{ bookableId, mandatory: true }],
+    });
+    const lead = item("room", 3, requires("cleaning"));
+    const wrapper = await mountSummary(lead, [
+      item("cleaning", 3, requires("room")),
+      item("video", 3, requires("room")),
+    ]);
+
+    expect(rowOf(wrapper, 0).minus.attributes("disabled")).toBe("disabled");
+    expect(rowOf(wrapper, 2).minus.attributes("disabled")).toBeUndefined();
+  });
+
+  it("goes with the chosen item it requires in turn", async () => {
+    const free = (bookableId) => ({
+      checkoutBookableIds: [{ bookableId, mandatory: true, freeAmount: true }],
+    });
+    const drinks = item("drinks", 1, free("glasses"));
+    const glasses = { ...item("glasses", 1, free("drinks")), implied: true };
+    const subsequentItems = [drinks, glasses];
+    const wrapper = await mountSummary(item("room", 1), subsequentItems);
+
+    expect(rowOf(wrapper, 2).minus.attributes("disabled")).toBe("disabled");
+    await rowOf(wrapper, 1).minus.trigger("click");
+    expect(subsequentItems).toEqual([glasses]);
+  });
 });
 
 /** Private or business booking: shown in the summary and sent with the booking. */

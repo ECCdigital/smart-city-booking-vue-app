@@ -25,10 +25,12 @@ function stricter(a, b) {
  * (`freeAmount`) keeps the amount chosen, 1 without a choice. Of positions
  * that require each other the first is chosen and the others follow.
  *
- * Each position has its `amount`, `isRequired` (not to take out), `follows`
- * (the ids whose amount it has, empty where its own is chosen) and `limit`,
- * the limit of a chosen amount with those of the positions following it, and
- * the `bookable` that sets it.
+ * Each position has its `amount`, `minAmount` (the least it can be lowered to:
+ * another position may hold it up), `isRequired` (another chosen position
+ * requires it, so it is not to take out), `follows` (the ids whose amount it
+ * has, empty where its own is chosen) and `limit`, the limit of a chosen
+ * amount with those of the positions following it, and the `bookable` that
+ * sets it.
  *
  * `amounts` holds the chosen amounts by id, also of an add-on that only came
  * along; an id `bookableOf` has no bookable for is left out.
@@ -36,7 +38,6 @@ function stricter(a, b) {
 function resolveCheckoutCart(chosenIds, amounts, bookableOf) {
   // A Set keeps the ids added while it is walked: the add-ons of add-ons.
   const ids = new Set(chosenIds.filter((id) => bookableOf(id)));
-  const requiredIds = new Set();
   const leaders = new Map();
   for (const id of ids) {
     for (const { bookableId, freeAmount } of mandatoryAddonsOf(
@@ -44,7 +45,6 @@ function resolveCheckoutCart(chosenIds, amounts, bookableOf) {
     )) {
       if (bookableId === id || !bookableOf(bookableId)) continue;
       ids.add(bookableId);
-      requiredIds.add(bookableId);
       if (freeAmount !== true) {
         leaders.set(bookableId, [...(leaders.get(bookableId) ?? []), id]);
       }
@@ -75,12 +75,25 @@ function resolveCheckoutCart(chosenIds, amounts, bookableOf) {
     return own.size === 0 || mutual[0] === id;
   };
 
+  // Not where only its own add-ons do: those go with it.
+  const isRequired = (id) => {
+    const others = new Set(chosenIds.filter((other) => other !== id));
+    for (const other of others) {
+      for (const { bookableId } of mandatoryAddonsOf(bookableOf(other))) {
+        others.add(bookableId);
+      }
+    }
+    return others.has(id);
+  };
+  const chosenAmount = (id) => {
+    const amount = Number(amounts[id]);
+    return amount > 0 ? amount : 1;
+  };
+
   return order.map((id) => {
     const choosable = isChoosable(id);
-    const chosenAmounts = [id, ...allLeaders.get(id)]
-      .filter(isChoosable)
-      .map((source) => Number(amounts[source]))
-      .map((amount) => (amount > 0 ? amount : 1));
+    const sources = [id, ...allLeaders.get(id)].filter(isChoosable);
+    const others = sources.filter((source) => source !== id);
     const limits = order
       .filter(
         (other) => other === id || (choosable && allLeaders.get(other).has(id))
@@ -92,8 +105,9 @@ function resolveCheckoutCart(chosenIds, amounts, bookableOf) {
       });
     return {
       id,
-      amount: Math.max(...chosenAmounts),
-      isRequired: requiredIds.has(id),
+      amount: Math.max(...sources.map(chosenAmount)),
+      minAmount: Math.max(1, ...others.map(chosenAmount)),
+      isRequired: isRequired(id),
       follows: choosable ? [] : leaders.get(id) ?? [],
       limit: limits.reduce(stricter),
     };
@@ -182,7 +196,8 @@ export async function settleCheckoutItems(
     if (implied && !positions.has(bookableId)) subsequentItems.splice(i, 1);
   }
 
-  for (const { id, amount, isRequired, follows } of positions.values()) {
+  for (const position of positions.values()) {
+    const { id, amount, minAmount, isRequired, follows } = position;
     const item = [leadItem, ...subsequentItems].find(
       ({ bookableId }) => bookableId === id
     );
@@ -211,7 +226,9 @@ export async function settleCheckoutItems(
       item.chosenAmount = null;
     }
     // At least 1, and no less than another position makes it.
-    if (isRequired && Number(item.amount) !== amount) item.amount = amount;
+    if ((isRequired || minAmount > 1) && Number(item.amount) !== amount) {
+      item.amount = amount;
+    }
   }
 
   const items = [leadItem, ...subsequentItems];

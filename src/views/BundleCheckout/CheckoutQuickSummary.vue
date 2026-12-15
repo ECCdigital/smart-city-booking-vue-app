@@ -489,9 +489,15 @@ export default {
       return max !== null && Number(item.amount) >= max;
     },
 
-    // A mandatory add-on is not to take out.
+    minAmountOf(item) {
+      return this.positionOf(item)?.minAmount ?? 1;
+    },
+
+    // Neither the lead item nor a mandatory add-on is to take out.
     atRequiredMinimum(item) {
-      return !!this.positionOf(item)?.isRequired && !(item.amount > 1);
+      const stays =
+        item === this.leadItem || !!this.positionOf(item)?.isRequired;
+      return stays && !(item.amount > this.minAmountOf(item));
     },
 
     increaseItemAmount(item) {
@@ -501,7 +507,7 @@ export default {
       this.$emit("validate-items");
     },
     decreaseItemAmount(item) {
-      if (item.amount > 1) {
+      if (item.amount > this.minAmountOf(item)) {
         item.amount--;
       } else {
         const index = this.subsequentItems.indexOf(item);

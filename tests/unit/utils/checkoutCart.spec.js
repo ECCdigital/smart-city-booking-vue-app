@@ -147,6 +147,8 @@ describe("a synchronous mandatory add-on", () => {
 
     const raised = await settle([item(a, 2), item(b, 1), item(c, 5)]);
     expect(amountsOf(raised.items)).toEqual({ a: 5, b: 5, c: 5 });
+    expect(positionOf(raised.items, "a").minAmount).toBe(5);
+    expect(positionOf(raised.items, "c").minAmount).toBe(1);
   });
 });
 
@@ -182,6 +184,26 @@ describe("the items of a checkout", () => {
     subsequent.pop();
     await settleCheckoutItems(lead, subsequent, vi.fn());
     expect(subsequent[0]).toMatchObject({ amount: 2, mandatory: false });
+  });
+
+  it("can lose a chosen one that only its own add-ons require", async () => {
+    const drinks = offer("drinks", [free("glasses")]);
+    const glasses = offer("glasses", [free("drinks")]);
+    const { subsequent, items } = await settle(
+      [item(offer("room"), 1), item(drinks, 1)],
+      [glasses]
+    );
+    expect(subsequent).toMatchObject([
+      { bookableId: "drinks", mandatory: false },
+      { bookableId: "glasses", mandatory: true },
+    ]);
+
+    const video = item(offer("video", [free("drinks")]), 1);
+    expect(positionOf([...items, video], "drinks").isRequired).toBe(true);
+
+    subsequent.shift();
+    await settleCheckoutItems(items[0], subsequent, vi.fn());
+    expect(subsequent).toEqual([]);
   });
 
   it("name the item whose mandatory add-on did not load", async () => {
