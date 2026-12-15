@@ -8,6 +8,7 @@
  * without it, never in CI, where such a spec must not be skipped.
  */
 import { execFile, spawnSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import http from "node:http";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
@@ -41,9 +42,12 @@ function get(url, headers) {
  * Start nginx with the config generated for `env`. Call `close()` when done.
  */
 export async function startNginx(env = {}) {
-  const { stdout } = await run("docker", [
+  // Named before it exists, so that every failure below can remove it.
+  const container = `admin-ui-nginx-${randomUUID()}`;
+  const runArgs = [
     "run",
     "--detach",
+    `--name=${container}`,
     "--publish=127.0.0.1::80",
     `--volume=${SCRIPT}:/script.sh:ro`,
     ...Object.entries(env).map(([key, value]) => `--env=${key}=${value}`),
@@ -51,8 +55,7 @@ export async function startNginx(env = {}) {
     IMAGE,
     "-c",
     "mkdir /app && echo app > /app/index.html && exec sh /script.sh",
-  ]);
-  const container = stdout.trim();
+  ];
   const close = () => run("docker", ["rm", "--force", container]);
 
   let requests = 0;
@@ -79,16 +82,19 @@ export async function startNginx(env = {}) {
   }
 
   try {
+    await run("docker", runArgs);
     const { stdout: address } = await run("docker", ["port", container, "80"]);
     url = `http://${address.trim()}`;
     await vi.waitFor(() => get(url), { timeout: 10000, interval: 100 });
   } catch (error) {
-    // The container goes even when its log cannot be read.
+    // Best effort: without a container, both commands fail as well.
     const { stderr } = await run("docker", ["logs", container]).catch(
       (logError) => ({ stderr: logError.message })
     );
-    await close();
-    throw new Error(`nginx did not start: ${stderr}`, { cause: error });
+    await close().catch(() => {});
+    throw new Error(`nginx did not start: ${error.message}\n${stderr}`, {
+      cause: error,
+    });
   }
 
   return {
