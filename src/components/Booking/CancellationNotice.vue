@@ -20,11 +20,12 @@
 
 <script>
 /**
- * The link does not count, the page could not load, and the reasons the
+ * The link does not count, a new one is asked for, the page could not load, and the reasons the
  * backend names for a booking that cannot be cancelled (`blockedReason`).
  */
 const LOOKS = {
   invalid: { type: "error", icon: "mdi-link-variant-off" },
+  requested: { type: "info", icon: "mdi-email-outline" },
   error: { type: "error", icon: "mdi-alert-circle" },
   cancelled: { type: "info", icon: "mdi-close-circle" },
   rejected: { type: "info", icon: "mdi-cancel" },

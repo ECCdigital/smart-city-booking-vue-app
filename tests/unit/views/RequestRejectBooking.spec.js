@@ -8,6 +8,7 @@ vi.mock("@/services/api/ApiBookingService", () => ({
   default: {
     getCancellationRequestView: vi.fn(),
     requestRejectBooking: vi.fn(),
+    requestCancellationLink: vi.fn(),
   },
 }));
 
@@ -236,6 +237,78 @@ describe("RequestRejectBooking without a link that counts", () => {
     await settle(wrapper);
 
     expect(wrapper.find("form").exists()).toBe(true);
+  });
+});
+
+// The answer is the same for every booking number, so is what the page says.
+describe("RequestRejectBooking asking for a new link", () => {
+  const SENT = "Wenn sich die Buchung online stornieren lässt, ";
+  const requestLink = async (wrapper) => {
+    await find(wrapper, "new-link").trigger("click");
+    await settle(wrapper);
+  };
+
+  it.each([
+    ["without a token", { query: { id: "JQDK-AUYG" } }],
+    [
+      "with a token that does not count",
+      { error: refusal(404, "booking_not_found") },
+    ],
+  ])("sends one to the booking %s", async (_, options) => {
+    const wrapper = await mountPage(options);
+    ApiBookingService.requestCancellationLink.mockResolvedValue({});
+
+    expect(find(wrapper, "new-link").text()).toBe("Neuen Link anfordern");
+    await requestLink(wrapper);
+
+    expect(ApiBookingService.requestCancellationLink.mock.calls).toEqual([
+      [{ tenantId: "stadthalle", bookingId: "JQDK-AUYG" }],
+    ]);
+    expect(find(wrapper, "notice").text()).toContain(SENT);
+    expect(find(wrapper, "new-link").exists()).toBe(false);
+  });
+
+  it("offers none without a booking number", async () => {
+    const wrapper = await mountPage({ query: { token: TOKEN } });
+
+    expect(find(wrapper, "notice").text()).toContain("Link ungültig");
+    expect(find(wrapper, "new-link").exists()).toBe(false);
+  });
+
+  it.each([
+    [
+      "names the wait",
+      { "retry-after": "1500" },
+      "Ein neuer Versuch ist in 25 Min. möglich.",
+    ],
+    ["says later", {}, "Bitte versuchen Sie es später erneut."],
+  ])("%s on a 429 and keeps the button", async (_, headers, message) => {
+    const wrapper = await mountPage({ query: { id: "JQDK-AUYG" } });
+    const error = refusal(429, "too_many_requests");
+    error.response.headers = headers;
+    ApiBookingService.requestCancellationLink.mockRejectedValue(error);
+
+    await requestLink(wrapper);
+
+    expect(find(wrapper, "new-link-error").text()).toContain(message);
+    expect(find(wrapper, "new-link").exists()).toBe(true);
+    expect(wrapper.text()).not.toContain(SENT);
+  });
+
+  it("says so where the request does not get through", async () => {
+    const wrapper = await mountPage({ query: { id: "JQDK-AUYG" } });
+    ApiBookingService.requestCancellationLink.mockRejectedValue(refusal(500));
+
+    await requestLink(wrapper);
+
+    expect(find(wrapper, "new-link-error").text()).toContain(
+      "Der Link konnte nicht angefordert werden."
+    );
+
+    ApiBookingService.requestCancellationLink.mockResolvedValue({});
+    await requestLink(wrapper);
+
+    expect(find(wrapper, "notice").text()).toContain(SENT);
   });
 });
 

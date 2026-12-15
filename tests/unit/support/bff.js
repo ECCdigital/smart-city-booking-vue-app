@@ -52,6 +52,14 @@ export const MISSING_BOOKING_PATH = "/api/tenant-a/bookings/unbekannt";
 /** The `code` the stub backend answers for `MISSING_BOOKING_PATH`. */
 export const MISSING_BOOKING_CODE = "booking_not_found";
 
+/** Asks for a new cancellation link; the stub backend accepts it. */
+export const CANCELLATION_LINK_PATH =
+  "/api/tenant-a/bookings/JQDK-AUYG/cancellation-link";
+
+/** The same for a visitor past the limit: 429, `Retry-After` 1500. */
+export const LIMITED_CANCELLATION_LINK_PATH =
+  "/api/tenant-a/bookings/LIMI-TED1/cancellation-link";
+
 /** A path the stub backend answers with 200 after `SLOW_API_MS`. */
 export const SLOW_PATH = "/api/tenant-a/report";
 
@@ -159,6 +167,7 @@ async function startBackendStub({ keycloak = {} } = {}) {
       method: req.method,
       path: req.path,
       requestId: req.get("x-request-id"),
+      forwardedFor: req.get("x-forwarded-for"),
       closed: false,
     };
     requests.push(request);
@@ -177,6 +186,20 @@ async function startBackendStub({ keycloak = {} } = {}) {
       statusCode: 404,
       params: {},
     });
+  });
+
+  app.post(CANCELLATION_LINK_PATH, (_req, res) => res.sendStatus(202));
+
+  app.post(LIMITED_CANCELLATION_LINK_PATH, (_req, res) => {
+    res
+      .status(429)
+      .set("Retry-After", "1500")
+      .json({
+        error: "TooManyRequestsError",
+        code: "too_many_requests",
+        statusCode: 429,
+        params: { retryAfterSeconds: 1500 },
+      });
   });
 
   app.get(SLOW_PATH, (_req, res) => {
@@ -334,8 +357,8 @@ function loadBff(destination) {
  * done; it also restores the env and checks the lines logged.
  *
  * `lines()` are the BFF's log lines so far, `backendRequests` what the stub
- * API saw of each request (`method`, `path`, `requestId`, and `closed` once
- * its connection is gone).
+ * API saw of each request (`method`, `path`, `requestId`, `forwardedFor`, and
+ * `closed` once its connection is gone).
  *
  * `keycloak` adds to or overrides the fields of the Keycloak application in
  * the stub's public instance, e.g. `{ kcIdpHint: "staff" }`.

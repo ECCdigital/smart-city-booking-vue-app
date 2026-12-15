@@ -196,6 +196,15 @@ export default {
     }
     return ApiClient.post(cancellationRequestUrl(tenantId, bookingId), payload);
   },
+  /**
+   * A new cancellation link, mailed to the address of the booking. The answer
+   * is the same whether there is such a booking or not.
+   */
+  requestCancellationLink({ tenantId, bookingId }) {
+    return ApiClient.post(
+      `${bookingUrl(tenantId, bookingId)}/cancellation-link`
+    );
+  },
   releaseBookingHook(id, tenantId, hookId) {
     const t = tenantId || store.getters["tenants/currentTenantId"];
     return ApiClient.get(`api/${t}/bookings/${id}/hooks/${hookId}/release`);
@@ -445,8 +454,12 @@ function linkMultipart(link) {
 }
 
 /** The route of the signed cancellation link: the view and the request. */
-function cancellationRequestUrl(tenantId, bookingId) {
+function bookingUrl(tenantId, bookingId) {
   return `api/${encodeURIComponent(tenantId)}/bookings/${encodeURIComponent(
     bookingId
-  )}/request-reject`;
+  )}`;
+}
+
+function cancellationRequestUrl(tenantId, bookingId) {
+  return `${bookingUrl(tenantId, bookingId)}/request-reject`;
 }
