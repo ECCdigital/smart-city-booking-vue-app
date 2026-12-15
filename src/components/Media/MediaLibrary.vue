@@ -759,9 +759,10 @@ export default {
   border-color: var(--v-primary-base);
 }
 
-/* Just above 1264px the facets, the list and the panel share the row, and the
-   list is at its narrowest: the text drops what the page says anyway, so it
-   keeps to two lines beside the lock with „intern“. */
+/* Above 1264px ($scb-bp-md) the facets, the list and the panel share the row,
+   and the list is at its narrowest: the text drops what the page says anyway,
+   so it keeps to two lines beside the lock with „intern“. From 1400px on, no
+   breakpoint but the width measured for it, the whole text does. */
 @media (min-width: 1265px) and (max-width: 1400px) {
   .media-library__dropzone-target {
     display: none;

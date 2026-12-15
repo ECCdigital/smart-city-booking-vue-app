@@ -28,11 +28,13 @@
               data-test="media-visibility"
               v-bind="attrs"
               v-on="{ ...hover, ...menu }"
-              @focus="onFocus"
+              @focus="tooltip = true"
+              @blur="tooltip = false"
+              @keydown.esc="tooltip = false"
             >
               <template v-if="intern">
-                <v-icon left small color="warning">mdi-lock-outline</v-icon>
-                {{ $t("media.visibility.intern.label") }}
+                <v-icon left small color="warning">{{ selected.icon }}</v-icon>
+                {{ $t(selected.label) }}
               </template>
               <v-icon v-else>mdi-cog-outline</v-icon>
             </v-btn>
@@ -99,14 +101,20 @@ export default {
     options() {
       return mediaVisibilities(this.scope);
     },
+    selected() {
+      return this.options.find(({ value }) => value === this.value);
+    },
     current() {
-      const { label } = this.options.find(({ value }) => value === this.value);
-      return this.$t("media.visibility.current", { value: this.$t(label) });
+      return this.$t("media.visibility.current", {
+        value: this.$t(this.selected.label),
+      });
     },
   },
   watch: {
     // The menu takes the pointer and the focus, so the tooltip would miss
-    // that both have left the trigger and stay.
+    // that both have left the trigger and stay. After a choice the trigger has
+    // the focus again, without the tooltip: `@focus` opens it at once rather
+    // than after Vuetify's delay, so this comes last.
     open() {
       this.tooltip = false;
     },
@@ -122,11 +130,6 @@ export default {
     );
   },
   methods: {
-    // Only for the keyboard: after a choice by mouse or touch the trigger has
-    // the focus as well, and the tooltip would cover what is above it.
-    onFocus({ target }) {
-      this.tooltip = target.matches(":focus-visible");
-    },
     optionElements() {
       return [...this.$refs.options.$el.querySelectorAll("button")];
     },

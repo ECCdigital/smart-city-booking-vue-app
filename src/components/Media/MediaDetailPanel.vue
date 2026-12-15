@@ -514,19 +514,24 @@ export default {
           return null;
       }
     },
-    // 409 carries the usage proof as its body — the same list the usage
-    // endpoint answers.
+    // 409 carries the usage proof as its body, in the shape the usage endpoint
+    // answers.
     isUsageConflict(error) {
       return (
         error.response?.status === 409 && Array.isArray(error.response.data)
       );
     },
     async adoptUsageConflict(reason, entries) {
-      // The proof is fresher than the list fetched when the medium was picked,
-      // so the usage list adopts it beside the dialog.
       const resolved = await this.resolveUsageRoutes(entries);
       this.blockingUsage = resolved;
-      this.usage = resolved;
+      // The proof is fresher than the list fetched when the medium was picked,
+      // so the usage list adopts it beside the dialog. A refused „intern“ names
+      // only the usages that keep the medium public, not all of them.
+      if (reason === "visibility") {
+        this.fetchUsage();
+      } else {
+        this.usage = resolved;
+      }
       this.blockedReason = reason;
       this.blockedDialog = true;
     },

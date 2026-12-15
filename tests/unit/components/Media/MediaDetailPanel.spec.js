@@ -326,6 +326,22 @@ describe("MediaDetailPanel visibility downgrade refused", () => {
     expect(addToast).not.toHaveBeenCalled();
   });
 
+  // The proof names only what keeps the medium public, not every usage.
+  it("keeps the other usages in the list", async () => {
+    const booking = { type: "booking", id: "booking-1", title: "B-1" };
+    const wrapper = await mountPanel({ usage: [booking, heroUsage()] });
+    ApiMediaService.updateMedia.mockRejectedValueOnce(
+      usageConflict([heroUsage()])
+    );
+
+    await switchToIntern(wrapper);
+    await buttonByLabel(wrapper, "Speichern").trigger("click");
+    await settle(wrapper);
+
+    expect(activeDialogText()).not.toContain("B-1");
+    expect(usageRows(wrapper)[0].text()).toContain("B-1");
+  });
+
   // A save the proof stops without a downgrade must not claim the downgrade was
   // refused - only the title changed here.
   it("stays neutral when the refused save left the visibility alone", async () => {

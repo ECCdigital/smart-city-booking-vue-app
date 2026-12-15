@@ -272,6 +272,9 @@ describe("MediaLibrary visibility of an upload", () => {
     expect(chooser).not.toHaveBeenCalled();
   });
 
+  const tooltip = () =>
+    document.querySelector(".v-tooltip__content.menuable__content__active");
+
   it("names the visibility and its value to screen readers", async () => {
     const wrapper = await mountLibrary();
     const label = () =>
@@ -290,11 +293,30 @@ describe("MediaLibrary visibility of an upload", () => {
     );
 
     await vi.waitFor(() =>
-      expect(
-        document.querySelector(".v-tooltip__content.menuable__content__active")
-          ?.textContent
-      ).toContain("Sichtbarkeit: öffentlich")
+      expect(tooltip()?.textContent).toContain("Sichtbarkeit: öffentlich")
     );
+  });
+
+  it.each([
+    ["the focus leaves", (trigger) => trigger.blur()],
+    [
+      "Escape is pressed",
+      (trigger) =>
+        trigger.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "Escape", keyCode: 27 })
+        ),
+    ],
+  ])("shows the tooltip on focus until %s", async (_, dismiss) => {
+    const wrapper = await mountLibrary();
+    const trigger = visibilityTrigger(dropzone(wrapper));
+
+    trigger.focus();
+    await vi.waitFor(() =>
+      expect(tooltip()?.textContent).toContain("Sichtbarkeit: öffentlich")
+    );
+
+    dismiss(trigger);
+    await vi.waitFor(() => expect(tooltip()).toBeNull());
   });
 
   it("moves the focus to the value in force and back to the gear", async () => {
@@ -307,6 +329,7 @@ describe("MediaLibrary visibility of an upload", () => {
 
     await chooseVisibility("intern");
     expect(document.activeElement).toBe(visibilityTrigger(dropzone(wrapper)));
+    expect(tooltip()).toBeNull();
   });
 
   it("shows a lock with „intern“ in place of the gear, and opens from it", async () => {
