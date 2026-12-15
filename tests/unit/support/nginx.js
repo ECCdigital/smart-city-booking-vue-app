@@ -83,7 +83,10 @@ export async function startNginx(env = {}) {
     url = `http://${address.trim()}`;
     await vi.waitFor(() => get(url), { timeout: 10000, interval: 100 });
   } catch (error) {
-    const { stderr } = await run("docker", ["logs", container]);
+    // The container goes even when its log cannot be read.
+    const { stderr } = await run("docker", ["logs", container]).catch(
+      (logError) => ({ stderr: logError.message })
+    );
     await close();
     throw new Error(`nginx did not start: ${stderr}`, { cause: error });
   }
