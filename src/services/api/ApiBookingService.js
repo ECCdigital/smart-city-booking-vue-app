@@ -189,13 +189,18 @@ export default {
   },
   /**
    * The cancellation request of the signed link. The booking keeps its state
-   * until the link of the mail that follows is confirmed.
+   * until the link of the mail that follows is confirmed. `scope` goes along
+   * where the booker had the choice: „Dieser Termin“ (`booking`) or „Ganze
+   * Serie“ (`series`).
    */
   requestRejectBooking(
     { tenantId, bookingId, token },
-    { reason, bankDetails }
+    { reason, bankDetails, scope }
   ) {
     const payload = { token, reason };
+    if (scope) {
+      payload.scope = scope;
+    }
     if (bankDetails) {
       payload.bankDetails = bankDetails;
     }

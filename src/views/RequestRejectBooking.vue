@@ -19,7 +19,11 @@
           {{ $t("booking.userCancellation.request.sent.title") }}
         </div>
         <p class="mb-0">
-          {{ $t("booking.userCancellation.request.sent.text") }}
+          {{
+            takesSeries
+              ? $t("booking.userCancellation.request.sent.textSeries")
+              : $t("booking.userCancellation.request.sent.text")
+          }}
         </p>
       </div>
 
@@ -58,12 +62,68 @@
           </div>
         </CancellationNotice>
 
-        <template v-else>
+        <!-- The form has its own place for it, above the button. -->
+        <v-alert
+          v-if="!chosen && submitError"
+          type="error"
+          text
+          dense
+          class="mb-0"
+          data-test="cancellation-submit-error"
+        >
+          {{ submitError }}
+        </v-alert>
+
+        <template v-if="chosen">
+          <v-radio-group
+            v-if="choosesScope"
+            v-model="scope"
+            class="request-reject__scope mt-0 pt-0"
+            hide-details
+            :label="$t('booking.userCancellation.request.scope.legend')"
+            :disabled="sending"
+            data-test="cancellation-scope"
+            @change="onScopeChosen"
+          >
+            <v-radio :value="SCOPE.BOOKING">
+              <template #label>
+                <div>
+                  {{ $t("booking.userCancellation.request.scope.booking") }}
+                  <div v-if="bookingPeriod" class="text-caption">
+                    {{ bookingPeriod }}
+                  </div>
+                </div>
+              </template>
+            </v-radio>
+            <v-radio :value="SCOPE.SERIES">
+              <template #label>
+                <div>
+                  {{ $t("booking.userCancellation.request.scope.series") }}
+                  <div class="text-caption">
+                    {{
+                      $t("booking.userCancellation.request.scope.seriesHint", {
+                        count: view.series.bookings.length,
+                      })
+                    }}
+                  </div>
+                </div>
+              </template>
+            </v-radio>
+          </v-radio-group>
+          <div v-else-if="takesSeries">
+            <h2 class="text-subtitle-1 font-weight-bold">
+              {{ $t("booking.userCancellation.request.scope.series") }}
+            </h2>
+            <p class="text-body-2 mb-0">
+              {{ $t("booking.userCancellation.request.scope.seriesOnly") }}
+            </p>
+          </div>
+
           <p class="text-body-2 mb-0">
             {{ $t("booking.userCancellation.request.intro") }}
           </p>
           <v-alert
-            v-if="view.openRequest"
+            v-if="chosen.openRequest"
             type="info"
             text
             dense
@@ -73,11 +133,16 @@
             <div class="font-weight-bold">
               {{ $t("booking.userCancellation.request.open.title") }}
             </div>
-            <div>{{ $t("booking.userCancellation.request.open.text") }}</div>
+            <div>{{ openRequestText }}</div>
           </v-alert>
+          <CancellationDateList
+            v-if="takesSeries"
+            :heading="$t('booking.userCancellation.request.scope.dates')"
+            :bookings="view.series.bookings"
+          />
           <CancellationCustomerRefund
-            :preview="view.refundPreview"
-            :paid="view.paid"
+            :preview="chosen.refundPreview"
+            :paid="chosen.paid"
           />
           <v-form
             ref="form"
@@ -98,18 +163,23 @@
               data-test="cancellation-reason"
             />
 
-            <div v-if="view.paid">
+            <div v-if="chosen.paid">
               <div class="text-subtitle-2 font-weight-bold">
                 {{ $t("booking.userCancellation.request.bank.title") }}
               </div>
               <div class="text-body-2">
-                {{ $t("booking.userCancellation.request.bank.hint") }}
+                {{
+                  takesSeries
+                    ? $t("booking.userCancellation.request.bank.hintSeries")
+                    : $t("booking.userCancellation.request.bank.hint")
+                }}
               </div>
               <v-radio-group
                 v-model="bankMode"
                 class="mt-2"
                 hide-details
                 :disabled="sending"
+                @change="syncRadios"
               >
                 <v-radio
                   :value="BANK_MODE.FORM"
@@ -197,7 +267,11 @@
               {{ finalAmountHint }}
             </div>
             <v-btn type="submit" color="primary" block :loading="sending">
-              {{ $t("booking.userCancellation.request.submit") }}
+              {{
+                takesSeries
+                  ? $t("booking.userCancellation.request.submitSeries")
+                  : $t("booking.userCancellation.request.submit")
+              }}
             </v-btn>
           </v-form>
         </template>
@@ -209,9 +283,11 @@
 <script>
 import CancellationBookingCard from "@/components/Booking/CancellationBookingCard.vue";
 import CancellationCustomerRefund from "@/components/Booking/CancellationCustomerRefund.vue";
+import CancellationDateList from "@/components/Booking/CancellationDateList.vue";
 import CancellationNewLink from "@/components/Booking/CancellationNewLink.vue";
 import CancellationNotice from "@/components/Booking/CancellationNotice.vue";
 import signedLinkPage from "@/mixins/signedLinkPage";
+import FormatService from "@/services/FormatService";
 import ApiBookingService from "@/services/api/ApiBookingService";
 import { getApiErrorMessage } from "@/services/api/apiErrorMessage";
 import { customerRefundWording } from "@/utils/cancellationRefund";
@@ -225,13 +301,18 @@ import {
 /** How the refund of a paid booking reaches the booker. */
 const BANK_MODE = Object.freeze({ FORM: "form", EMAIL: "email" });
 
+/** What the request takes, as the backend's `scope` names it. */
+const SCOPE = Object.freeze({ BOOKING: "booking", SERIES: "series" });
+
 const one = (value) => (Array.isArray(value) ? value[0] : value);
 
 /**
  * The page „Buchung stornieren“ the mails link to on an instance without a
  * storefront (`/booking/request-reject/:tenantId?id=…&token=…`): whoever
  * holds the signed link sends a cancellation request, without a sign-in.
- * Everything shown comes from the view of the link. The booking is cancelled
+ * Everything shown comes from the view of the link. Where the backend offers
+ * the series of the booking, the request takes this date or the whole series;
+ * the series alone where only this date cannot be cancelled. It is cancelled
  * once the link of the mail that follows is confirmed (`VerifyRejectBooking`).
  */
 export default {
@@ -239,6 +320,7 @@ export default {
   components: {
     CancellationBookingCard,
     CancellationCustomerRefund,
+    CancellationDateList,
     CancellationNewLink,
     CancellationNotice,
   },
@@ -257,6 +339,7 @@ export default {
        */
       linkState: null,
       view: null,
+      scope: SCOPE.BOOKING,
       reason: "",
       bankMode: BANK_MODE.EMAIL,
       bankDetails: { accountHolder: "", iban: "", bic: "", bankName: "" },
@@ -276,15 +359,48 @@ export default {
         token: one(this.$route.query.token),
       };
     },
+    /** May be so where this date itself cannot be cancelled. */
+    offersSeries() {
+      return this.view.series?.offered === true;
+    },
+    choosesScope() {
+      return this.view.cancellable && this.offersSeries;
+    },
+    takesSeries() {
+      return (
+        this.offersSeries &&
+        (!this.view.cancellable || this.scope === SCOPE.SERIES)
+      );
+    },
+    /**
+     * What the request takes, with `paid`, `refundPreview` and `openRequest`
+     * alike for this date and the series; `null` where nothing is left.
+     */
+    chosen() {
+      if (this.takesSeries) return this.view.series;
+      return this.view.cancellable ? this.view : null;
+    },
+    bookingPeriod() {
+      const { timeBegin, timeEnd } = this.view.booking;
+      return FormatService.dateTimeRange(timeBegin, timeEnd);
+    },
+    /** At a date of a series an earlier link may go on counting for others. */
+    openRequestText() {
+      const t = (key) =>
+        this.$t(`booking.userCancellation.request.open.${key}`);
+      if (this.takesSeries) return t("textSeries");
+      return this.view.series ? t("textDate") : t("text");
+    },
     /** None for a free booking. */
     finalAmountHint() {
-      return this.view.refundPreview.originalAmountEur > 0
-        ? customerRefundWording(!this.view.paid).footer
+      return this.chosen.refundPreview.originalAmountEur > 0
+        ? customerRefundWording(!this.chosen.paid).footer
         : "";
     },
   },
   created() {
     this.BANK_MODE = BANK_MODE;
+    this.SCOPE = SCOPE;
     this.rules = {
       reason: [
         (value) =>
@@ -326,9 +442,26 @@ export default {
         this.loading = false;
       }
     },
+    onScopeChosen() {
+      this.submitError = "";
+      this.syncRadios();
+    },
+    /**
+     * Vuetify cancels the click of a radio, so the browser takes back its own
+     * state, the one a screen reader tells: the choice before. Hands it the
+     * one shown once the click is through.
+     */
+    syncRadios() {
+      setTimeout(() => {
+        this.$el.querySelectorAll('input[type="radio"]').forEach((input) => {
+          input.checked = input.getAttribute("aria-checked") === "true";
+        });
+      });
+    },
     /** `undefined` says „per E-Mail klären“, as does a form left empty. */
     bankDetailsToSend() {
-      if (!this.view.paid || this.bankMode !== BANK_MODE.FORM) return undefined;
+      if (!this.chosen.paid || this.bankMode !== BANK_MODE.FORM)
+        return undefined;
       const details = {
         accountHolder: this.bankDetails.accountHolder?.trim(),
         iban: normalizeBankCode(this.bankDetails.iban),
@@ -336,6 +469,11 @@ export default {
         bankName: this.bankDetails.bankName?.trim(),
       };
       return Object.values(details).some(Boolean) ? details : undefined;
+    },
+    /** Named where the series is offered, else the request is as ever. */
+    scopeToSend() {
+      if (!this.offersSeries) return undefined;
+      return this.takesSeries ? SCOPE.SERIES : SCOPE.BOOKING;
     },
     async send() {
       if (this.sending || !this.$refs.form.validate()) return;
@@ -345,6 +483,7 @@ export default {
         await ApiBookingService.requestRejectBooking(this.link, {
           reason: this.reason.trim(),
           bankDetails: this.bankDetailsToSend(),
+          scope: this.scopeToSend(),
         });
         this.sent = true;
       } catch (error) {
@@ -356,7 +495,8 @@ export default {
     /**
      * A 403 or 409 says the booking can no longer be cancelled: the view,
      * read again, names the reason. Where it cannot be read or still lets
-     * the booker cancel, the refusal speaks for itself above the button.
+     * the booker cancel, the refusal speaks for itself above the button. Of
+     * a series it says that its dates have changed and what is left now.
      */
     async onRefused(error) {
       const status = error?.response?.status;
@@ -369,13 +509,30 @@ export default {
         this.$t("booking.userCancellation.request.failed")
       );
       if (status !== 403 && status !== 409) return;
+      const wasSeries = this.takesSeries;
+      if (wasSeries) this.submitError = this.seriesChangedText("unread");
       try {
         this.view = await ApiBookingService.getCancellationRequestView(
           this.link
         );
       } catch {
         // The refusal is already named.
+        return;
       }
+      if (wasSeries) {
+        this.submitError = this.seriesChangedText(this.seriesLeft());
+      } else if (!this.view.cancellable) {
+        // Named as the reason of this date, where the series is still offered.
+        this.submitError = "";
+      }
+      if (!this.offersSeries) this.scope = SCOPE.BOOKING;
+    },
+    seriesLeft() {
+      if (this.offersSeries) return "offered";
+      return this.view.cancellable ? "bookingOnly" : "gone";
+    },
+    seriesChangedText(left) {
+      return this.$t(`booking.userCancellation.request.seriesChanged.${left}`);
     },
   },
 };
@@ -397,6 +554,14 @@ export default {
   display: flex;
   flex-direction: column;
   gap: var(--scb-space-4);
+}
+
+/* The legend stands above the choices, as a heading of the form. */
+.request-reject__scope >>> legend {
+  height: auto;
+  font-size: 1rem;
+  font-weight: bold;
+  color: var(--scb-text);
 }
 
 .request-reject__bank {

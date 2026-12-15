@@ -22,7 +22,8 @@
 /**
  * The link does not count or no longer does, a new one is asked for, the
  * page could not load, and the reasons the backend names for a booking that
- * cannot be cancelled (`blockedReason`). A reason not known here reads as
+ * cannot be cancelled (`blockedReason`); `none` where no date of a series
+ * is left. A reason not known here reads as
  * `blocked`.
  */
 const LOOKS = {
@@ -36,6 +37,7 @@ const LOOKS = {
   ended: { type: "info", icon: "mdi-calendar-check" },
   policy: { type: "warning", icon: "mdi-cancel" },
   blocked: { type: "info", icon: "mdi-cancel" },
+  none: { type: "info", icon: "mdi-calendar-remove" },
 };
 
 export default {

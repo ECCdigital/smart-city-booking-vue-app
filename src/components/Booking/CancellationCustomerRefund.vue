@@ -34,7 +34,11 @@ export default {
   name: "CancellationCustomerRefund",
   components: { CancellationPaymentHint, CancellationRefundPanel },
   props: {
-    /** The refund preview as the backend has it for the booker. */
+    /**
+     * The refund preview as the backend has it for the booker, of a series
+     * the sums alone. Without its `bookings`: the payment hint would sum
+     * those instead.
+     */
     preview: {
       type: Object,
       required: true,
@@ -52,7 +56,9 @@ export default {
     wording() {
       return customerRefundWording(!this.paid);
     },
+    /** None for the sum of a series: tier and time differ per date. */
     policySummary() {
+      if (!Number.isFinite(this.preview.suggestedRefundPercentage)) return "";
       return refundPolicyText(this.wording.policyKey, {
         time: formatTimeBeforeStartForBooker(this.preview),
         tier: formatAppliedTierRule(this.preview),

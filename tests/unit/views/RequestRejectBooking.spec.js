@@ -550,6 +550,374 @@ describe("RequestRejectBooking refused by the backend", () => {
   );
 });
 
+const seriesDate = (day) => ({
+  title: "Großer Saal",
+  bookableTitles: ["Großer Saal"],
+  timeBegin: new Date(2026, 5, day, 11, 0).getTime(),
+  timeEnd: new Date(2026, 5, day, 15, 0).getTime(),
+});
+
+/** The field `series` as the contract has it: three paid dates left. */
+function seriesWith(overrides = {}) {
+  return {
+    offered: true,
+    // In the order of the series, which is not that of time.
+    bookings: [21, 28, 7].map(seriesDate),
+    paid: true,
+    refundPreview: {
+      originalAmountEur: 120,
+      refundAmountEur: 30,
+      cancellationFeeEur: 90,
+    },
+    openRequest: false,
+    ...overrides,
+  };
+}
+
+const NOT_OFFERED = {
+  offered: false,
+  bookings: [],
+  paid: false,
+  refundPreview: null,
+  openRequest: false,
+};
+
+const scopeInput = (wrapper, scope) =>
+  wrapper.find(`[data-test="cancellation-scope"] input[value="${scope}"]`);
+const datesOf = (wrapper) =>
+  wrapper
+    .findAll('[data-test="cancellation-date"]')
+    .wrappers.map((date) => textOf(date));
+
+describe("RequestRejectBooking choosing between this date and the series", () => {
+  it.each([
+    ["a single booking", null],
+    ["a series that is not offered", NOT_OFFERED],
+  ])("offers no choice for %s", async (_, series) => {
+    const wrapper = await mountPage({ view: viewWith({ series }) });
+
+    expect(find(wrapper, "scope").exists()).toBe(false);
+    expect(wrapper.text()).not.toContain("Ganze Serie");
+    expect(wrapper.find("form").exists()).toBe(true);
+  });
+
+  it("offers it where the series is, with this date chosen", async () => {
+    const wrapper = await mountPage({
+      view: viewWith({ series: seriesWith() }),
+    });
+
+    expect(find(wrapper, "scope").text()).toContain("Dieser Termin");
+    expect(find(wrapper, "scope").text()).toContain("Ganze Serie");
+    expect(find(wrapper, "scope").text()).toContain("3 Termine");
+    expect(scopeInput(wrapper, "booking").element.checked).toBe(true);
+    expect(datesOf(wrapper)).toEqual([]);
+    expect(textOf(wrapper)).toContain("Bereits bezahlt: 40,00 €");
+  });
+
+  it("names the choice as a group for screen readers", async () => {
+    const wrapper = await mountPage({
+      view: viewWith({ series: seriesWith() }),
+    });
+    const group = wrapper.find('[role="radiogroup"]');
+    const label = wrapper.find(`#${group.attributes("aria-labelledby")}`);
+
+    expect(label.text()).toBe("Was möchten Sie stornieren?");
+  });
+
+  // Vuetify cancels the click, so the browser takes its own state back.
+  it("tells the browser the choice made, which screen readers read", async () => {
+    const wrapper = await mountPage({
+      view: viewWith({ series: seriesWith() }),
+    });
+
+    scopeInput(wrapper, "series").element.click();
+    await wrapper.vm.$nextTick();
+    await wrapper.vm.$nextTick();
+    scopeInput(wrapper, "booking").element.checked = true;
+    await settle(wrapper);
+
+    expect(datesOf(wrapper)).toHaveLength(3);
+    expect(scopeInput(wrapper, "series").element.checked).toBe(true);
+    expect(scopeInput(wrapper, "booking").element.checked).toBe(false);
+  });
+
+  it("names the bookable once where it is the same at every date", async () => {
+    const view = viewWith({ series: seriesWith() });
+    const wrapper = await mountPage({ view });
+    await choose(wrapper, "series");
+
+    expect(
+      find(wrapper, "dates")
+        .text()
+        .match(/Großer Saal/g)
+    ).toHaveLength(1);
+
+    view.series.bookings[0].title = "Kleiner Saal";
+    const other = await mountPage({ view });
+    await choose(other, "series");
+
+    expect(datesOf(other)).toEqual([
+      expect.stringContaining("Großer Saal"),
+      expect.stringContaining("Kleiner Saal"),
+      expect.stringContaining("Großer Saal"),
+    ]);
+  });
+
+  it("shows the dates in the order of time and their sum for the series", async () => {
+    const wrapper = await mountPage({
+      view: viewWith({ series: seriesWith() }),
+    });
+
+    await choose(wrapper, "series");
+
+    expect(datesOf(wrapper)).toEqual([
+      expect.stringContaining("07.06.26, 11:00 – 15:00"),
+      expect.stringContaining("21.06.26, 11:00 – 15:00"),
+      expect.stringContaining("28.06.26, 11:00 – 15:00"),
+    ]);
+    const text = textOf(wrapper);
+    expect(text).toContain("Bereits bezahlt: 120,00 €");
+    expect(text).toContain("Sie bekommen voraussichtlich 30,00 € zurück.");
+    // Tier, time and percentage differ per date, so none is named.
+    expect(text).not.toContain("vor Beginn der Buchung");
+    expect(text).not.toContain("keinen festen Zeitraum");
+
+    await choose(wrapper, "booking");
+
+    expect(datesOf(wrapper)).toEqual([]);
+    expect(textOf(wrapper)).toContain("Bereits bezahlt: 40,00 €");
+    expect(textOf(wrapper)).toContain("vor Beginn der Buchung");
+  });
+
+  it("folds a long series and unfolds it on request", async () => {
+    const bookings = Array.from({ length: 20 }, (_, i) => seriesDate(i + 1));
+    const wrapper = await mountPage({
+      view: viewWith({ series: seriesWith({ bookings }) }),
+    });
+    await choose(wrapper, "series");
+    const toggle = find(wrapper, "dates-toggle");
+
+    expect(datesOf(wrapper)).toHaveLength(5);
+    expect(toggle.text()).toBe("Alle 20 Termine anzeigen");
+    expect(toggle.attributes("aria-expanded")).toBe("false");
+
+    await toggle.trigger("click");
+
+    expect(datesOf(wrapper)).toHaveLength(20);
+    expect(toggle.text()).toBe("Weniger anzeigen");
+    expect(toggle.attributes("aria-expanded")).toBe("true");
+  });
+
+  it("asks for the bank details only where the choice is paid", async () => {
+    const wrapper = await mountPage({
+      view: viewWith({ series: seriesWith({ paid: false }) }),
+    });
+
+    expect(wrapper.text()).toContain("Bankverbindung für die Erstattung");
+
+    await choose(wrapper, "series");
+
+    expect(wrapper.text()).not.toContain("Bankverbindung für die Erstattung");
+    expect(textOf(wrapper)).toContain(
+      "Ein Betrag von voraussichtlich 90,00 € bleibt noch zu zahlen."
+    );
+  });
+
+  it.each([
+    ["booking", { openRequest: true }, {}, "an diesem Termin"],
+    ["series", {}, { openRequest: true }, "an allen Terminen"],
+  ])(
+    "says where a new request replaces an open one: %s",
+    async (scope, view, series, where) => {
+      const wrapper = await mountPage({
+        view: viewWith({ ...view, series: seriesWith(series) }),
+      });
+
+      for (const chosen of ["booking", "series"]) {
+        await choose(wrapper, chosen);
+
+        const notice = find(wrapper, "open-request");
+        expect(notice.exists()).toBe(chosen === scope);
+        if (chosen === scope) expect(notice.text()).toContain(where);
+      }
+    }
+  );
+
+  // The date of the link is over, cancelled or not allowed; others are left.
+  it("offers the series alone where this date cannot be cancelled", async () => {
+    ApiBookingService.requestRejectBooking.mockResolvedValue({ status: 201 });
+    const wrapper = await mountPage({
+      view: { ...blockedView("ended"), series: seriesWith() },
+    });
+
+    expect(find(wrapper, "notice").text()).toContain(
+      "Diese Buchung ist vorbei"
+    );
+    expect(find(wrapper, "scope").exists()).toBe(false);
+    expect(wrapper.text()).not.toContain("Dieser Termin");
+    expect(wrapper.text()).toContain("Ganze Serie");
+    expect(datesOf(wrapper)).toHaveLength(3);
+    expect(textOf(wrapper)).toContain("Bereits bezahlt: 120,00 €");
+
+    await fill(wrapper, "reason", "Krank");
+    await submit(wrapper);
+
+    expect(
+      ApiBookingService.requestRejectBooking.mock.calls[0][1]
+    ).toMatchObject({ scope: "series" });
+  });
+});
+
+describe("RequestRejectBooking sending the choice", () => {
+  beforeEach(() => {
+    ApiBookingService.requestRejectBooking.mockResolvedValue({ status: 201 });
+  });
+
+  it.each(["booking", "series"])("names the scope %s", async (scope) => {
+    const wrapper = await mountPage({
+      view: viewWith({ series: seriesWith() }),
+    });
+    await choose(wrapper, scope);
+    await fill(wrapper, "reason", "Krank");
+    await submit(wrapper);
+
+    expect(ApiBookingService.requestRejectBooking.mock.calls).toEqual([
+      [LINK, { reason: "Krank", bankDetails: undefined, scope }],
+    ]);
+    expect(find(wrapper, "sent").text()).toContain("noch nicht storniert");
+  });
+
+  it.each([
+    ["a single booking", null],
+    ["a series that is not offered", NOT_OFFERED],
+  ])("names none for %s", async (_, series) => {
+    const wrapper = await mountPage({ view: viewWith({ series }) });
+    await fill(wrapper, "reason", "Krank");
+    await submit(wrapper);
+
+    expect(
+      ApiBookingService.requestRejectBooking.mock.calls[0][1].scope
+    ).toBeUndefined();
+  });
+
+  it("sends the bank details by what is paid in the choice", async () => {
+    const wrapper = await mountPage({
+      view: viewWith({ series: seriesWith({ paid: false }) }),
+    });
+    await fill(wrapper, "reason", "Krank");
+    await choose(wrapper, "form");
+    await fill(wrapper, "iban", "DE89370400440532013000");
+    await choose(wrapper, "series");
+    await submit(wrapper);
+
+    expect(ApiBookingService.requestRejectBooking.mock.calls).toEqual([
+      [LINK, { reason: "Krank", bankDetails: undefined, scope: "series" }],
+    ]);
+  });
+});
+
+describe("RequestRejectBooking refused for the series", () => {
+  async function refusedSeries(viewAfter, code = "series_not_cancellable") {
+    const wrapper = await mountPage({
+      view: viewWith({ series: seriesWith() }),
+    });
+    await choose(wrapper, "series");
+    await fill(wrapper, "reason", "Krank");
+    await choose(wrapper, "form");
+    await fill(wrapper, "iban", "DE89370400440532013000");
+    ApiBookingService.requestRejectBooking.mockRejectedValue(
+      refusal(409, code)
+    );
+    if (viewAfter instanceof Error) {
+      ApiBookingService.getCancellationRequestView.mockRejectedValue(viewAfter);
+    } else {
+      ApiBookingService.getCancellationRequestView.mockResolvedValue(viewAfter);
+    }
+    await submit(wrapper);
+    return wrapper;
+  }
+  const CHANGED = "Bei der Serie hat sich inzwischen etwas geändert.";
+  const expectInputsKept = (wrapper) => {
+    expect(find(wrapper, "reason").element.value).toBe("Krank");
+    expect(find(wrapper, "iban").element.value).toBe(
+      "DE89 3704 0044 0532 0130 00"
+    );
+  };
+
+  it("says so and leaves this date where the series is no longer offered", async () => {
+    const wrapper = await refusedSeries(viewWith({ series: NOT_OFFERED }));
+
+    expect(find(wrapper, "submit-error").text()).toContain(CHANGED);
+    expect(find(wrapper, "submit-error").text()).toContain(
+      "nur noch diesen Termin"
+    );
+    expect(find(wrapper, "scope").exists()).toBe(false);
+    expect(datesOf(wrapper)).toEqual([]);
+    expect(textOf(wrapper)).toContain("Bereits bezahlt: 40,00 €");
+    expectInputsKept(wrapper);
+  });
+
+  it.each(["series_not_cancellable", "invalid_transition"])(
+    "keeps the series chosen where it is still offered after %s",
+    async (code) => {
+      const wrapper = await refusedSeries(
+        viewWith({
+          series: seriesWith({ bookings: [21, 28].map(seriesDate) }),
+        }),
+        code
+      );
+
+      expect(find(wrapper, "submit-error").text()).toContain(CHANGED);
+      expect(scopeInput(wrapper, "series").element.checked).toBe(true);
+      expect(datesOf(wrapper)).toHaveLength(2);
+      expectInputsKept(wrapper);
+    }
+  );
+
+  it("says so beside the reason where nothing is left to cancel", async () => {
+    const wrapper = await refusedSeries({
+      ...blockedView("cancelled"),
+      series: NOT_OFFERED,
+    });
+
+    expect(wrapper.text()).toContain(CHANGED);
+    expect(find(wrapper, "notice").text()).toContain(
+      "Diese Buchung wurde bereits storniert."
+    );
+    expect(wrapper.find("form").exists()).toBe(false);
+  });
+
+  it("says so and keeps the form where the view cannot be read again", async () => {
+    const wrapper = await refusedSeries(refusal(500));
+
+    expect(find(wrapper, "submit-error").text()).toContain(CHANGED);
+    expectInputsKept(wrapper);
+  });
+
+  // The refusal was of this date, the form left is of the series.
+  it("names the reason of this date once where only the series is left", async () => {
+    const wrapper = await mountPage({
+      view: viewWith({ series: seriesWith() }),
+    });
+    await fill(wrapper, "reason", "Krank");
+    ApiBookingService.requestRejectBooking.mockRejectedValue(
+      refusal(409, "booking_ended")
+    );
+    ApiBookingService.getCancellationRequestView.mockResolvedValue({
+      ...blockedView("ended"),
+      series: seriesWith(),
+    });
+    await submit(wrapper);
+
+    expect(find(wrapper, "notice").text()).toContain(
+      "Diese Buchung ist vorbei"
+    );
+    expect(find(wrapper, "submit-error").exists()).toBe(false);
+    expect(datesOf(wrapper)).toHaveLength(3);
+    expect(find(wrapper, "reason").element.value).toBe("Krank");
+  });
+});
+
 // The token is the key to the booking.
 describe("RequestRejectBooking in the browser", () => {
   it("sends no referrer and keeps out of search engines until it is left", async () => {
