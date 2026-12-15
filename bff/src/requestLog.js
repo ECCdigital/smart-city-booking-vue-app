@@ -1,4 +1,5 @@
 const { randomUUID } = require("node:crypto");
+const { clientAddress } = require("./clientAddress");
 const { runInRequest } = require("./logger");
 
 /** A request slower than this writes its line even when it succeeds. */
@@ -96,7 +97,7 @@ function createRequestLog() {
     const requestId = randomUUID();
     delete req.headers["x-request-id"];
     res.setHeader("x-request-id", requestId);
-    runInRequest(requestId, (state) => {
+    runInRequest({ requestId, clientAddress: clientAddress(req) }, (state) => {
       res.on("finish", () => writeRequestLine(req, res, state, startedAt));
       next();
     });

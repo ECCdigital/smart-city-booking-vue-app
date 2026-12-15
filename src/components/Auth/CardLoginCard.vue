@@ -213,6 +213,7 @@ import ToastService from "@/services/ToastService";
 import { legalDocumentHref } from "@/utils/instanceLegalDocuments";
 import { mapActions, mapGetters } from "vuex";
 import { addressBlacklistedRefusal } from "@/utils/checkoutErrors";
+import { rateLimitMessage, rateLimitOf } from "@/utils/rateLimit";
 import CheckoutAddressBlacklistedAlert from "@/components/Checkout/CheckoutAddressBlacklistedAlert.vue";
 
 export default {
@@ -406,6 +407,12 @@ export default {
         return;
       }
       this.state = "error";
+      const limit = rateLimitOf(error);
+      if (limit) {
+        const { key, params } = rateLimitMessage(limit);
+        this.errorMessage = this.$t(`${key}.message`, params);
+        return;
+      }
       const reason = error.response?.data?.reason;
       const status = error.response?.status;
       const backendMsg = error.response?.data?.message;
