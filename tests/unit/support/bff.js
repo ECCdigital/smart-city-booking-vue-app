@@ -74,6 +74,32 @@ export const UNREACHABLE_API = "http://127.0.0.1:1";
 export const RESET_TOKEN = "hook-aus-der-mail";
 
 /**
+ * An account whose limit is spent: the stub backend's `POST /auth/signin` and
+ * `POST /auth/forgot-password` answer it with 429 and `RETRY_AFTER`, as its
+ * `POST /auth/card/signin` does the card of `RATE_LIMITED_CARD`.
+ */
+export const RATE_LIMITED_ID = "zu-oft@example.de";
+export const RATE_LIMITED_CARD = {
+  appId: "library-card",
+  publicId: "zu-oft",
+  secret: "1234",
+};
+/** The seconds to wait a spent limit names in `Retry-After`. */
+export const RETRY_AFTER = "120";
+
+function tooManyRequests(res) {
+  return res
+    .status(429)
+    .set("Retry-After", RETRY_AFTER)
+    .json({
+      error: "TooManyRequestsError",
+      code: "too_many_requests",
+      statusCode: 429,
+      params: { retryAfterSeconds: Number(RETRY_AFTER) },
+    });
+}
+
+/**
  * The pending SSO token of an address on the blacklist: the stub backend's
  * `POST /auth/sso/signup` refuses it.
  */
@@ -220,7 +246,17 @@ async function startBackendStub({ keycloak = {} } = {}) {
 
   // A sign-in the stub answers with an empty 200: the BFF finds no
   // tokens in it and fails on its own.
-  app.post("/auth/signin", (_req, res) => res.status(200).end());
+  app.post("/auth/signin", express.json(), (req, res) => {
+    if (req.body?.id === RATE_LIMITED_ID) return tooManyRequests(res);
+    return res.status(200).end();
+  });
+
+  app.post("/auth/card/signin", express.json(), (req, res) => {
+    if (req.body?.publicId === RATE_LIMITED_CARD.publicId) {
+      return tooManyRequests(res);
+    }
+    return res.status(401).json({ reason: "secret_mismatch" });
+  });
 
   // The password change of the signed-in account (backend 4.3.1): a
   // session and the current password, or nothing changes.
@@ -237,6 +273,7 @@ async function startBackendStub({ keycloak = {} } = {}) {
   // „Passwort vergessen“ (backend 4.3.1): public, answers every address
   // alike, and echoes what it got so a spec sees what the BFF forwarded.
   app.post("/auth/forgot-password", express.json(), (req, res) => {
+    if (req.body?.id === RATE_LIMITED_ID) return tooManyRequests(res);
     return res
       .status(200)
       .json({ received: req.body, message: "If the email exists" });

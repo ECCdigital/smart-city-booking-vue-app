@@ -96,13 +96,13 @@ router.post("/login", async (req, res) => {
       });
     }
 
-    const { ok, data, status } = await backendFetch("/auth/signin", {
+    const { ok, data, status, response } = await backendFetch("/auth/signin", {
       method: "POST",
       body: { id, password },
     });
 
     if (!ok) {
-      return sendBackendError(res, status, data, "Login failed");
+      return sendBackendError(res, status, data, "Login failed", response);
     }
 
     const { accessToken, refreshToken, user, permissions } = data;
@@ -197,13 +197,22 @@ router.post("/card/signin", async (req, res) => {
       });
     }
 
-    const { ok, data, status } = await backendFetch("/auth/card/signin", {
-      method: "POST",
-      body: { appId, publicId, secret },
-    });
+    const { ok, data, status, response } = await backendFetch(
+      "/auth/card/signin",
+      {
+        method: "POST",
+        body: { appId, publicId, secret },
+      }
+    );
 
     if (!ok) {
-      return sendBackendError(res, status, data, "Card authentication failed");
+      return sendBackendError(
+        res,
+        status,
+        data,
+        "Card authentication failed",
+        response
+      );
     }
 
     if (data?.requiresRegistration) {
@@ -265,13 +274,13 @@ router.post("/card/signup", async (req, res) => {
 function forwardPublic(path, failure) {
   return async (req, res) => {
     try {
-      const { ok, data, status } = await backendFetch(path, {
+      const { ok, data, status, response } = await backendFetch(path, {
         method: "POST",
         body: req.body || {},
       });
 
       if (!ok) {
-        return sendBackendError(res, status, data, failure);
+        return sendBackendError(res, status, data, failure, response);
       }
 
       if (data !== null && data !== undefined) {
