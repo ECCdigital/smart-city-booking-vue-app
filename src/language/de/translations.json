@@ -155,6 +155,7 @@
       "customer_upload_already_reviewed": "Dieser Nachweis wurde inzwischen schon geprüft. Bitte laden Sie die Seite neu.",
       "customer_upload_field_not_reviewed": "Dieses Feld ist nicht geprüft oder hat noch ungeprüfte Nachweise.",
       "customer_upload_nothing_missing": "Für diese Buchung fehlt kein Pflicht-Nachweis mehr.",
+      "booking_ended": "Diese Buchung ist vorbei und lässt sich nicht mehr stornieren.",
       "withdrawal_request_changed": "Die Widerrufsanfrage hat sich inzwischen geändert. Bitte prüfen Sie die aktuelle Anfrage."
     },
     "not-found-codes": {
@@ -167,6 +168,9 @@
       "customer_upload_not_found": "Der Nachweis wurde nicht gefunden. Bitte laden Sie die Seite neu."
     },
     "bad-request-codes": {
+      "reason_required": "Bitte geben Sie einen Grund an.",
+      "iban_invalid": "Diese IBAN ist ungültig.",
+      "bic_invalid": "Dieser BIC ist ungültig.",
       "customer_upload_settings_invalid": "Die Einstellungen zu Nachweisen sind ungültig.",
       "customer_upload_limit_out_of_range": "Eine Grenze für Nachweise muss eine ganze Zahl von 1 bis {max} sein.",
       "customer_upload_reason_missing": "Bitte nennen Sie einen Grund.",
@@ -2520,7 +2524,67 @@
     },
     "userCancellation": {
       "alreadyCancelled": "Diese Buchung wurde bereits storniert.",
-      "disabledByPolicy": "Diese Buchung kann nicht vom Buchenden storniert werden. Bitte wenden Sie sich an den Anbieter, falls Sie eine Stornierung wünschen.",
+      "bookingNumber": "Buchung #{id}",
+      "notice": {
+        "invalid": {
+          "title": "Link ungültig",
+          "text": "Dieser Link gilt nicht. Bitte nutzen Sie den Link aus Ihrer letzten E-Mail zur Buchung."
+        },
+        "error": {
+          "title": "Buchung nicht geladen",
+          "text": "Die Buchung konnte gerade nicht geladen werden. Bitte versuchen Sie es später noch einmal."
+        },
+        "cancelled": {
+          "title": "Buchung bereits storniert",
+          "text": "Diese Buchung wurde bereits storniert. Sie müssen nichts weiter tun."
+        },
+        "rejected": {
+          "title": "Buchungsanfrage abgelehnt",
+          "text": "Diese Buchungsanfrage wurde abgelehnt. Eine Stornierung ist nicht nötig."
+        },
+        "withdrawn": {
+          "title": "Buchung widerrufen",
+          "text": "Diese Buchung wurde widerrufen. Eine Stornierung ist nicht nötig."
+        },
+        "ended": {
+          "title": "Buchung vorbei",
+          "text": "Diese Buchung ist vorbei und lässt sich nicht mehr stornieren."
+        },
+        "policy": {
+          "title": "Stornierung hier nicht möglich",
+          "text": "Diese Buchung kann nicht vom Buchenden storniert werden. Bitte wenden Sie sich an den Anbieter, falls Sie eine Stornierung wünschen."
+        }
+      },
+      "request": {
+        "title": "Buchung stornieren",
+        "loading": "Buchung wird geladen …",
+        "retry": "Erneut versuchen",
+        "intro": "Nach dem Absenden erhalten Sie eine E-Mail. Storniert wird erst, wenn Sie den Link darin bestätigen.",
+        "open": {
+          "title": "Stornoanfrage offen",
+          "text": "Für diese Buchung wartet schon eine Stornoanfrage auf Ihre Bestätigung per E-Mail. Eine neue ersetzt sie: Dann gilt nur noch der Link aus der neuen E-Mail."
+        },
+        "reason": "Grund",
+        "reasonPlaceholder": "Zum Beispiel: Termin verschoben, Veranstaltung abgesagt.",
+        "bank": {
+          "title": "Bankverbindung für die Erstattung",
+          "hint": "Die Buchung ist bezahlt. Wie möchten Sie die Rückzahlung klären?",
+          "form": "Bankverbindung jetzt angeben",
+          "formHint": "Alle Felder sind optional. Mit IBAN geht die Rückzahlung schneller.",
+          "email": "Klärung per E-Mail",
+          "emailHint": "Der Anbieter meldet sich wegen der Rückzahlung bei Ihnen.",
+          "accountHolder": "Kontoinhaber",
+          "iban": "IBAN",
+          "bic": "BIC",
+          "bankName": "Bank"
+        },
+        "submit": "Stornierung anfragen",
+        "failed": "Die Stornoanfrage konnte nicht gesendet werden. Bitte versuchen Sie es erneut.",
+        "sent": {
+          "title": "Bitte bestätigen Sie die Stornierung",
+          "text": "Ihre Buchung ist noch nicht storniert. Wir haben eine E-Mail an die Mail-Adresse der Buchung geschickt. Storniert wird erst, wenn Sie den Link darin bestätigen."
+        }
+      },
       "payment": {
         "free": "Kostenfreie Buchung",
         "paid": "Bereits bezahlt: {amount}",

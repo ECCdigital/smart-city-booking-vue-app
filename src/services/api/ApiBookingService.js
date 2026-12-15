@@ -141,16 +141,6 @@ export default {
     );
     return response.data;
   },
-  async getPublicCancellationRefundPreview(id, tenantId, name) {
-    const t = tenantId || store.getters["tenants/currentTenantId"];
-    const response = await ApiClient.get(
-      `api/${t}/bookings/${id}/cancellation-refund-preview/public`,
-      {
-        params: { name },
-      }
-    );
-    return response.data;
-  },
   async getHookCancellationRefundPreview(id, tenantId, hookId) {
     const t = tenantId || store.getters["tenants/currentTenantId"];
     const response = await ApiClient.get(
@@ -179,13 +169,32 @@ export default {
     }
     return ApiClient.post(`api/${t}/bookings/${id}/reject`, payload);
   },
-  requestRejectBooking(id, tenantId, reason, bankDetails) {
-    const t = tenantId || store.getters["tenants/currentTenantId"];
-    const payload = { reason: reason };
+  /**
+   * What the page of the signed cancellation link shows, without a sign-in:
+   * booking, tenant, whether and why not it can be cancelled, the refund
+   * preview and whether a request is open. 404 for a link that does not
+   * count. `link` is `{ tenantId, bookingId, token }`.
+   */
+  async getCancellationRequestView({ tenantId, bookingId, token }) {
+    const response = await ApiClient.get(
+      cancellationRequestUrl(tenantId, bookingId),
+      { params: { token } }
+    );
+    return response.data;
+  },
+  /**
+   * The cancellation request of the signed link. The booking keeps its state
+   * until the link of the mail that follows is confirmed.
+   */
+  requestRejectBooking(
+    { tenantId, bookingId, token },
+    { reason, bankDetails }
+  ) {
+    const payload = { token, reason };
     if (bankDetails) {
       payload.bankDetails = bankDetails;
     }
-    return ApiClient.post(`api/${t}/bookings/${id}/request-reject`, payload);
+    return ApiClient.post(cancellationRequestUrl(tenantId, bookingId), payload);
   },
   releaseBookingHook(id, tenantId, hookId) {
     const t = tenantId || store.getters["tenants/currentTenantId"];
@@ -296,16 +305,6 @@ export default {
         lastname: lastname,
       },
     });
-  },
-  verifyBookingOwnership(tenantId, bookingId, bookingName) {
-    return ApiClient.get(
-      `api/${tenantId}/bookings/${bookingId}/verify-ownership`,
-      {
-        params: {
-          name: bookingName,
-        },
-      }
-    );
   },
   /**
    * Checks a customer upload: `accepted`, or
@@ -443,4 +442,11 @@ function linkMultipart(link) {
       [CUSTOMER_UPLOAD_LINK_HEADER]: link,
     },
   };
+}
+
+/** The route of the signed cancellation link: the view and the request. */
+function cancellationRequestUrl(tenantId, bookingId) {
+  return `api/${encodeURIComponent(tenantId)}/bookings/${encodeURIComponent(
+    bookingId
+  )}/request-reject`;
 }

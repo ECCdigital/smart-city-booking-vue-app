@@ -2,11 +2,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { mountComponent } from "@tests/unit/support/mount";
 import { flushPromises } from "@tests/unit/support/api";
 
+// Only the routes of the signed link are there: a call of the public status
+// route or of one of the routes gone would throw.
 vi.mock("@/services/api/ApiBookingService", () => ({
   default: {
-    getBookingStatus: vi.fn(),
-    verifyBookingOwnership: vi.fn(),
-    getPublicCancellationRefundPreview: vi.fn(),
+    getCancellationRequestView: vi.fn(),
     requestRejectBooking: vi.fn(),
   },
 }));
@@ -14,244 +14,480 @@ vi.mock("@/services/api/ApiBookingService", () => ({
 import RequestRejectBooking from "@/views/RequestRejectBooking.vue";
 import ApiBookingService from "@/services/api/ApiBookingService";
 
-const NAME_MISMATCH = "Die eingegebene Name entspricht nicht der Buchung.";
-const USER_CANCELLATION_DISABLED =
-  "Diese Buchung kann nicht vom Buchenden storniert werden.";
-const ALREADY_CANCELLED = "Diese Buchung wurde bereits storniert.";
-const DISABLED_BY_POLICY =
-  "Diese Buchung kann nicht vom Buchenden storniert werden. Bitte wenden Sie sich an den Anbieter, falls Sie eine Stornierung wünschen.";
-const CANCEL_QUESTION = "wirklich stornieren?";
-const BANK_DETAILS = "Bankverbindung für die Rückzahlung";
+const TOKEN = "eyJ0Ijoic3RhZHRoYWxsZSJ9.c2ln";
+const LINK = {
+  tenantId: "stadthalle",
+  bookingId: "JQDK-AUYG",
+  token: TOKEN,
+};
 
-/** The customer route's error body: `{ code, message }`, no `statusCode`. */
-function customerError(status, code) {
-  const error = new Error(`Request failed with status code ${status}`);
-  error.response = { status, data: { code, message: code } };
-  return error;
-}
+const BOOKING = {
+  id: "JQDK-AUYG",
+  tenantId: "stadthalle",
+  title: "Großer Saal",
+  bookableTitles: ["Großer Saal"],
+  timeBegin: new Date(2026, 5, 21, 11, 0).getTime(),
+  timeEnd: new Date(2026, 5, 21, 15, 0).getTime(),
+};
 
-/** One entry of the bare array `GET /:tenant/bookings/:ids/status` answers with. */
-function statusEntry(overrides = {}) {
+const PAID_PREVIEW = {
+  bookingId: "JQDK-AUYG",
+  originalAmountEur: 40,
+  refundAmountEur: 10,
+  cancellationFeeEur: 30,
+  suggestedRefundPercentage: 25,
+  appliedRefundPercentage: 25,
+  hoursBeforeStart: 60,
+  appliedTierHours: 48,
+  timeBeforeStart: { days: 2, hours: 12 },
+};
+
+/** The view as `notes/api-contract.md` has it: cancellable and paid. */
+function viewWith(overrides = {}) {
   return {
-    bookingId: "bk-1",
-    priceEur: 0,
-    status: "requested",
-    cancellationPolicy: { userCancellable: true, contactHint: "" },
+    booking: BOOKING,
+    tenantName: "Stadt Musterhausen",
+    paid: true,
+    cancellable: true,
+    blockedReason: null,
+    contactHint: null,
+    refundPreview: PAID_PREVIEW,
+    openRequest: false,
     ...overrides,
   };
 }
 
-async function mountPage(entry = statusEntry()) {
-  ApiBookingService.getBookingStatus.mockResolvedValue({ data: [entry] });
-  ApiBookingService.verifyBookingOwnership.mockResolvedValue({ status: 200 });
-  ApiBookingService.getPublicCancellationRefundPreview.mockResolvedValue({
-    originalAmountEur: 0,
+const unpaidView = (preview = {}) =>
+  viewWith({ paid: false, refundPreview: { ...PAID_PREVIEW, ...preview } });
+
+const freeView = () =>
+  viewWith({
+    paid: false,
+    refundPreview: {
+      ...PAID_PREVIEW,
+      originalAmountEur: 0,
+      refundAmountEur: 0,
+      cancellationFeeEur: 0,
+    },
   });
 
-  const wrapper = mountComponent(RequestRejectBooking, {
-    propsData: { tenantId: "tenant-1" },
-    mocks: { $route: { query: { id: "bk-1" } } },
+const blockedView = (blockedReason, contactHint = null) =>
+  viewWith({
+    paid: false,
+    cancellable: false,
+    blockedReason,
+    contactHint,
+    refundPreview: null,
   });
+
+/** The error body of the link's routes: `{ code, message }`. */
+function refusal(status, code) {
+  const error = new Error(`Request failed with status code ${status}`);
+  error.response = { status, data: code ? { code, message: code } : "oops" };
+  return error;
+}
+
+async function settle(wrapper) {
   await flushPromises();
   await wrapper.vm.$nextTick();
+}
+
+async function mountPage({
+  view = viewWith(),
+  error,
+  query = { id: "JQDK-AUYG", token: TOKEN },
+} = {}) {
+  if (error) {
+    ApiBookingService.getCancellationRequestView.mockRejectedValue(error);
+  } else {
+    ApiBookingService.getCancellationRequestView.mockResolvedValue(view);
+  }
+  const wrapper = mountComponent(RequestRejectBooking, {
+    propsData: { tenantId: "stadthalle" },
+    mocks: { $route: { query } },
+  });
+  await settle(wrapper);
   return wrapper;
 }
 
-async function submitWith(wrapper, error) {
-  ApiBookingService.requestRejectBooking.mockRejectedValue(error);
-  await wrapper.find("input[type='text']").setValue("Erika Muster");
-  await wrapper.find("textarea").setValue("Verhindert");
-  await wrapper.vm.$nextTick();
-  await wrapper.find("form").trigger("submit");
-  await flushPromises();
+/** The text with the no-break spaces of the amounts read as spaces. */
+const textOf = (wrapper) => wrapper.text().replace(/\u00a0/g, " ");
+const find = (wrapper, name) =>
+  wrapper.find(`[data-test="cancellation-${name}"]`);
+const metaOf = (name) =>
+  document.head.querySelector(`meta[name="${name}"]`)?.content;
+
+beforeEach(() => {
+  vi.clearAllMocks();
+});
+
+describe("RequestRejectBooking with a valid link", () => {
+  it("shows booking and refund without asking for a name", async () => {
+    const wrapper = await mountPage();
+    const card = find(wrapper, "booking").text();
+
+    expect(ApiBookingService.getCancellationRequestView).toHaveBeenCalledWith(
+      LINK
+    );
+    expect(card).toContain("Buchung #JQDK-AUYG");
+    expect(card).toContain("Großer Saal");
+    expect(card).toContain("21.06.26, 11:00 – 21.06.26, 15:00");
+    expect(card).toContain("Stadt Musterhausen");
+    expect(textOf(wrapper)).toContain(
+      "Sie bekommen voraussichtlich 10,00 € zurück."
+    );
+    expect(textOf(wrapper)).toContain(
+      "Sie stornieren 2 Tage und 12 Stunden vor Beginn der Buchung. Es gilt die Erstattungsstufe: bis 2 Tage vor Beginn."
+    );
+    expect(wrapper.find("form").exists()).toBe(true);
+    expect(wrapper.find("input[type='text']").exists()).toBe(false);
+    expect(wrapper.text()).not.toContain("Ihr Name");
+  });
+
+  it.each([
+    [
+      "the hours below one day",
+      { hoursBeforeStart: 13, appliedTierHours: null },
+      "Sie stornieren 13 Stunden vor Beginn der Buchung.",
+    ],
+    [
+      "a booking without a time span",
+      { hoursBeforeStart: null, appliedTierHours: null },
+      "Die Buchung hat keinen festen Zeitraum. Die Erstattung beträgt 25 %.",
+    ],
+    [
+      "a booking that has begun",
+      { hoursBeforeStart: -2, appliedTierHours: 0 },
+      "Die Buchung hat bereits begonnen. Es gilt die Erstattungsstufe: nach Beginn.",
+    ],
+  ])("words the refund for %s", async (_, preview, text) => {
+    const wrapper = await mountPage({
+      view: viewWith({ refundPreview: { ...PAID_PREVIEW, ...preview } }),
+    });
+
+    expect(textOf(wrapper)).toContain(text);
+  });
+
+  it("tells a free booking that nothing is to pay, without amounts", async () => {
+    const wrapper = await mountPage({ view: freeView() });
+    const text = textOf(wrapper);
+
+    expect(text).toContain("Es fallen für Sie keine Kosten an.");
+    expect(text).not.toContain("€");
+    expect(text).not.toContain("endgültige");
+  });
+
+  it("leaves the period out for a booking without times", async () => {
+    const wrapper = await mountPage({
+      view: viewWith({
+        booking: { ...BOOKING, timeBegin: null, timeEnd: null },
+      }),
+    });
+
+    expect(find(wrapper, "booking").text()).not.toContain("–");
+  });
+
+  it("says that an open request is replaced by a new one", async () => {
+    const wrapper = await mountPage({ view: viewWith({ openRequest: true }) });
+
+    expect(find(wrapper, "open-request").text()).toContain(
+      "Stornoanfrage offen"
+    );
+    expect(find(wrapper, "open-request").text()).toContain("ersetzt");
+    expect(wrapper.find("form").exists()).toBe(true);
+  });
+
+  it("says nothing of an open request where there is none", async () => {
+    const wrapper = await mountPage();
+
+    expect(find(wrapper, "open-request").exists()).toBe(false);
+  });
+});
+
+describe("RequestRejectBooking without a link that counts", () => {
+  it.each([
+    ["without a token", { id: "JQDK-AUYG" }],
+    ["without a booking number", { token: TOKEN }],
+  ])("says so %s and asks the backend nothing", async (_, query) => {
+    const wrapper = await mountPage({ query });
+
+    expect(find(wrapper, "notice").text()).toContain("Link ungültig");
+    expect(wrapper.find("form").exists()).toBe(false);
+    expect(ApiBookingService.getCancellationRequestView).not.toHaveBeenCalled();
+  });
+
+  it("says so on a 404 of the view", async () => {
+    const wrapper = await mountPage({
+      error: refusal(404, "booking_not_found"),
+    });
+
+    expect(find(wrapper, "notice").text()).toContain("Link ungültig");
+    expect(wrapper.find("form").exists()).toBe(false);
+  });
+
+  it("offers another try where the view could not be read", async () => {
+    const wrapper = await mountPage({ error: refusal(500) });
+
+    expect(find(wrapper, "notice").text()).toContain("Buchung nicht geladen");
+    expect(wrapper.find("form").exists()).toBe(false);
+
+    ApiBookingService.getCancellationRequestView.mockResolvedValue(viewWith());
+    await find(wrapper, "retry").trigger("click");
+    await settle(wrapper);
+
+    expect(wrapper.find("form").exists()).toBe(true);
+  });
+});
+
+describe("RequestRejectBooking for a booking that cannot be cancelled", () => {
+  it.each([
+    ["cancelled", "Diese Buchung wurde bereits storniert."],
+    ["rejected", "Diese Buchungsanfrage wurde abgelehnt."],
+    ["withdrawn", "Diese Buchung wurde widerrufen."],
+    ["ended", "Diese Buchung ist vorbei"],
+    ["policy", "Diese Buchung kann nicht vom Buchenden storniert werden."],
+  ])("names the reason %s, with the booking", async (reason, text) => {
+    const wrapper = await mountPage({ view: blockedView(reason) });
+
+    expect(find(wrapper, "notice").text()).toContain(text);
+    expect(find(wrapper, "booking").text()).toContain("JQDK-AUYG");
+    expect(wrapper.find("form").exists()).toBe(false);
+  });
+
+  it("passes the tenant's hint on where the policy forbids it", async () => {
+    const wrapper = await mountPage({
+      view: blockedView("policy", "Bitte rufen Sie uns an: 0123 456789"),
+    });
+
+    expect(find(wrapper, "notice").text()).toContain(
+      "Bitte rufen Sie uns an: 0123 456789"
+    );
+  });
+});
+
+async function choose(wrapper, mode) {
+  await wrapper.find(`input[type="radio"][value="${mode}"]`).setChecked();
   await wrapper.vm.$nextTick();
 }
 
-/**
- * `POST …/request-reject` answers in the `{ code, message }` form (spec §1.2).
- * A 403 `booking_user_cancellation_disabled` is the tenant's policy, not a
- * wrong name - the page used to read every 403 as a failed verification. A
- * 409 says the booking is already cancelled.
- */
-describe("RequestRejectBooking", () => {
+async function fill(wrapper, name, value) {
+  const input = find(wrapper, name);
+  await input.trigger("focus");
+  await input.setValue(value);
+  await input.trigger("blur");
+  await settle(wrapper);
+}
+
+async function submit(wrapper) {
+  await wrapper.find("form").trigger("submit");
+  await settle(wrapper);
+}
+
+describe("RequestRejectBooking sending the request", () => {
   beforeEach(() => {
-    vi.spyOn(console, "error").mockImplementation(() => {});
+    ApiBookingService.requestRejectBooking.mockResolvedValue({
+      status: 201,
+      data: "Created",
+    });
   });
 
-  it("names a disabled user cancellation instead of a failed verification", async () => {
+  it("sends reason and token and announces the second mail", async () => {
     const wrapper = await mountPage();
 
-    await submitWith(
-      wrapper,
-      customerError(403, "booking_user_cancellation_disabled")
-    );
+    await fill(wrapper, "reason", "  Krank ");
+    await submit(wrapper);
 
-    expect(wrapper.text()).toContain(USER_CANCELLATION_DISABLED);
-    expect(wrapper.text()).not.toContain(NAME_MISMATCH);
+    // „Klärung per E-Mail“ is the choice made beforehand.
+    expect(ApiBookingService.requestRejectBooking.mock.calls).toEqual([
+      [LINK, { reason: "Krank", bankDetails: undefined }],
+    ]);
+    expect(find(wrapper, "sent").text()).toContain("noch nicht storniert");
+    expect(find(wrapper, "sent").text()).toContain("E-Mail");
+    expect(wrapper.find("form").exists()).toBe(false);
   });
 
-  it("says the booking is already cancelled on a 409", async () => {
+  it.each(["", "   "])("sends nothing with the reason „%s“", async (reason) => {
     const wrapper = await mountPage();
 
-    await submitWith(wrapper, customerError(409, "invalid_transition"));
+    await fill(wrapper, "reason", reason);
+    await submit(wrapper);
 
-    expect(wrapper.text()).toContain(ALREADY_CANCELLED);
+    expect(wrapper.text()).toContain("Bitte geben Sie einen Grund an.");
+    expect(ApiBookingService.requestRejectBooking).not.toHaveBeenCalled();
   });
 
-  it("still reads a 403 without a code as a failed verification", async () => {
+  it("sends the bank details of a paid booking, IBAN and BIC compact", async () => {
     const wrapper = await mountPage();
-    const error = new Error("Request failed with status code 403");
-    error.response = { status: 403, data: "Forbidden" };
 
-    await submitWith(wrapper, error);
-
-    expect(wrapper.text()).toContain(NAME_MISMATCH);
-  });
-
-  /**
-   * Whether the form is offered at all is read off the poll (spec E12): the
-   * state says whether there is anything left to cancel, the tenant's policy
-   * whether the customer may do it. The 403 on submit stays the net behind it.
-   */
-  describe("before the form", () => {
-    it.each(["requested", "payment_due", "confirmed"])(
-      "offers the form at %s",
-      async (status) => {
-        const wrapper = await mountPage(statusEntry({ status, priceEur: 50 }));
-
-        expect(wrapper.find("form").exists()).toBe(true);
-        expect(wrapper.text()).toContain(CANCEL_QUESTION);
-      }
+    await fill(wrapper, "reason", "Krank");
+    await choose(wrapper, "form");
+    await fill(wrapper, "account-holder", "Erika Musterfrau ");
+    await fill(wrapper, "iban", "de89370400440532013000");
+    await fill(wrapper, "bic", "cobadeffxxx");
+    await fill(wrapper, "bank-name", "Musterbank");
+    expect(find(wrapper, "iban").element.value).toBe(
+      "DE89 3704 0044 0532 0130 00"
     );
+    await submit(wrapper);
 
-    it.each(["rejected", "cancelled"])(
-      "says a %s booking is already cancelled instead of the form",
-      async (status) => {
-        const wrapper = await mountPage(statusEntry({ status }));
-
-        expect(wrapper.find("form").exists()).toBe(false);
-        expect(wrapper.text()).toContain(ALREADY_CANCELLED);
-      }
-    );
-
-    it("hides the form when the tenant's policy forbids cancelling by the customer", async () => {
-      const wrapper = await mountPage(
-        statusEntry({
-          status: "confirmed",
-          cancellationPolicy: { userCancellable: false, contactHint: "" },
-        })
-      );
-
-      expect(wrapper.find("form").exists()).toBe(false);
-      expect(wrapper.text()).toContain(DISABLED_BY_POLICY);
-    });
-
-    it("passes the policy's contact hint on with the explanation", async () => {
-      const wrapper = await mountPage(
-        statusEntry({
-          cancellationPolicy: {
-            userCancellable: false,
-            contactHint: "Telefonisch unter 0123 456.",
-          },
-        })
-      );
-
-      expect(wrapper.text()).toContain(DISABLED_BY_POLICY);
-      expect(wrapper.text()).toContain("Telefonisch unter 0123 456.");
-    });
-
-    it("hides the form when the poll carries no policy answer, as the backend refuses then", async () => {
-      const wrapper = await mountPage(
-        statusEntry({ cancellationPolicy: { contactHint: "" } })
-      );
-
-      expect(wrapper.find("form").exists()).toBe(false);
-      expect(wrapper.text()).toContain(DISABLED_BY_POLICY);
+    expect(ApiBookingService.requestRejectBooking).toHaveBeenCalledWith(LINK, {
+      reason: "Krank",
+      bankDetails: {
+        accountHolder: "Erika Musterfrau",
+        iban: "DE89370400440532013000",
+        bic: "COBADEFFXXX",
+        bankName: "Musterbank",
+      },
     });
   });
 
-  describe("bank details", () => {
-    it("asks for them at confirmed with a price", async () => {
-      const wrapper = await mountPage(
-        statusEntry({ status: "confirmed", priceEur: 50 })
-      );
+  it("drops bank details entered before choosing „Klärung per E-Mail“", async () => {
+    const wrapper = await mountPage();
 
-      expect(wrapper.text()).toContain(BANK_DETAILS);
-    });
+    await fill(wrapper, "reason", "Krank");
+    await choose(wrapper, "form");
+    await fill(wrapper, "iban", "DE00");
+    await choose(wrapper, "email");
+    await submit(wrapper);
 
-    it("does not ask for them while the payment is still due", async () => {
-      const wrapper = await mountPage(
-        statusEntry({ status: "payment_due", priceEur: 50 })
-      );
-
-      expect(wrapper.text()).not.toContain(BANK_DETAILS);
-    });
-
-    it("does not ask for them for a free confirmed booking", async () => {
-      const wrapper = await mountPage(
-        statusEntry({ status: "confirmed", priceEur: 0 })
-      );
-
-      expect(wrapper.text()).not.toContain(BANK_DETAILS);
+    expect(ApiBookingService.requestRejectBooking).toHaveBeenCalledWith(LINK, {
+      reason: "Krank",
+      bankDetails: undefined,
     });
   });
 
-  describe("refund policy line", () => {
-    async function previewWith(preview) {
-      const wrapper = await mountPage(
-        statusEntry({ status: "confirmed", priceEur: 20 })
-      );
-      ApiBookingService.getPublicCancellationRefundPreview.mockResolvedValue({
-        originalAmountEur: 20,
-        refundAmountEur: 10,
-        cancellationFeeEur: 10,
-        suggestedRefundPercentage: 50,
-        ...preview,
-      });
-      const name = wrapper.find("input[type='text']");
-      await name.setValue("Erika Muster");
-      await name.trigger("blur");
-      await flushPromises();
-      await wrapper.vm.$nextTick();
-      return wrapper;
+  it.each([
+    ["iban", "DE88 3704 0044 0532 0130 00", "Diese IBAN ist ungültig."],
+    ["bic", "COBA", "Dieser BIC ist ungültig."],
+  ])(
+    "names a wrong %s while the form is filled in, and sends nothing",
+    async (name, value, message) => {
+      const wrapper = await mountPage();
+
+      await fill(wrapper, "reason", "Krank");
+      await choose(wrapper, "form");
+      await fill(wrapper, name, value);
+
+      expect(wrapper.text()).toContain(message);
+
+      await submit(wrapper);
+
+      expect(ApiBookingService.requestRejectBooking).not.toHaveBeenCalled();
     }
+  );
 
-    it("names the days before the start from one day on", async () => {
-      const wrapper = await previewWith({ hoursBeforeStart: 290 });
+  it.each([
+    ["an unpaid", unpaidView()],
+    ["a free", freeView()],
+  ])("does not ask %s booking for bank details", async (_, view) => {
+    const wrapper = await mountPage({ view });
 
-      expect(wrapper.text()).toContain(
-        "Sie stornieren 12 Tage vor Beginn der Buchung.\n\nDie Erstattung beträgt voraussichtlich 50 %."
-      );
+    expect(wrapper.text()).not.toContain("Bankverbindung");
+    expect(wrapper.find("input[type='radio']").exists()).toBe(false);
+
+    await fill(wrapper, "reason", "Krank");
+    await submit(wrapper);
+
+    expect(ApiBookingService.requestRejectBooking).toHaveBeenCalledWith(LINK, {
+      reason: "Krank",
+      bankDetails: undefined,
     });
+  });
+});
 
-    it("names the tier that applies", async () => {
-      const wrapper = await previewWith({
-        hoursBeforeStart: 30,
-        appliedTierHours: 26,
-      });
+describe("RequestRejectBooking refused by the backend", () => {
+  async function refusedWith(error, viewAfter) {
+    const wrapper = await mountPage();
+    ApiBookingService.requestRejectBooking.mockRejectedValue(error);
+    if (viewAfter instanceof Error) {
+      ApiBookingService.getCancellationRequestView.mockRejectedValue(viewAfter);
+    } else if (viewAfter) {
+      ApiBookingService.getCancellationRequestView.mockResolvedValue(viewAfter);
+    }
+    await fill(wrapper, "reason", "Krank");
+    await submit(wrapper);
+    return wrapper;
+  }
 
-      expect(wrapper.text()).toContain(
-        "Sie stornieren 1 Tag und 6 Stunden vor Beginn der Buchung. Es gilt die Erstattungsstufe: bis 26 Stunden vor Beginn.\n\nDie Erstattung beträgt voraussichtlich 50 %."
-      );
-    });
+  it.each([
+    [400, "reason_required", "Bitte geben Sie einen Grund an."],
+    [400, "iban_invalid", "Diese IBAN ist ungültig."],
+    [400, "bic_invalid", "Dieser BIC ist ungültig."],
+    [500, null, "Die Stornoanfrage konnte nicht gesendet werden."],
+  ])("names a %s %s and keeps the form", async (status, code, message) => {
+    const wrapper = await refusedWith(refusal(status, code));
 
-    it("names the hours before the start below one day", async () => {
-      const wrapper = await previewWith({ hoursBeforeStart: 13 });
+    expect(find(wrapper, "submit-error").text()).toContain(message);
+    expect(find(wrapper, "reason").element.value).toBe("Krank");
+    expect(ApiBookingService.getCancellationRequestView).toHaveBeenCalledTimes(
+      1
+    );
+  });
 
-      expect(wrapper.text()).toContain(
-        "Sie stornieren 13 Stunden vor Beginn der Buchung.\n\nDie Erstattung beträgt voraussichtlich 50 %."
-      );
-    });
+  it("says on a 404 that the link does not count", async () => {
+    const wrapper = await refusedWith(refusal(404, "booking_not_found"));
 
-    // ECCdigital/tickets#306: a booking without a time span showed „Bei –
-    // Kalendertagen …“.
-    it("says the booking has no time span where there are no days", async () => {
-      const wrapper = await previewWith({ hoursBeforeStart: null });
+    expect(find(wrapper, "notice").text()).toContain("Link ungültig");
+    expect(wrapper.find("form").exists()).toBe(false);
+  });
 
-      expect(wrapper.text()).toContain(
-        "Die Buchung hat keinen festen Zeitraum. Die Erstattung beträgt 50 %."
-      );
-      expect(wrapper.text()).not.toContain("vor Beginn");
-    });
+  it.each([
+    [
+      403,
+      "booking_user_cancellation_disabled",
+      blockedView("policy", "Bitte rufen Sie uns an."),
+      "Bitte rufen Sie uns an.",
+    ],
+    [409, "booking_ended", blockedView("ended"), "Diese Buchung ist vorbei"],
+    [
+      409,
+      "invalid_transition",
+      blockedView("cancelled"),
+      "Diese Buchung wurde bereits storniert.",
+    ],
+  ])(
+    "reads the view again on a %s %s and shows its reason",
+    async (status, code, view, message) => {
+      const wrapper = await refusedWith(refusal(status, code), view);
+
+      expect(find(wrapper, "notice").text()).toContain(message);
+      expect(wrapper.find("form").exists()).toBe(false);
+    }
+  );
+
+  it.each([
+    [
+      403,
+      "booking_user_cancellation_disabled",
+      "Diese Buchung kann nicht vom Buchenden storniert werden.",
+    ],
+    [409, "booking_ended", "Diese Buchung ist vorbei"],
+    [
+      409,
+      "invalid_transition",
+      "Die Buchung ist inzwischen in einem anderen Zustand.",
+    ],
+  ])(
+    "names the %s %s itself where the view cannot be read again",
+    async (status, code, message) => {
+      const wrapper = await refusedWith(refusal(status, code), refusal(500));
+
+      expect(find(wrapper, "submit-error").text()).toContain(message);
+    }
+  );
+});
+
+// The token is the key to the booking.
+describe("RequestRejectBooking in the browser", () => {
+  it("sends no referrer and keeps out of search engines until it is left", async () => {
+    const wrapper = await mountPage();
+
+    expect(metaOf("referrer")).toBe("no-referrer");
+    expect(metaOf("robots")).toBe("noindex, nofollow");
+
+    wrapper.destroy();
+
+    expect(metaOf("referrer")).toBeUndefined();
+    expect(metaOf("robots")).toBeUndefined();
   });
 });

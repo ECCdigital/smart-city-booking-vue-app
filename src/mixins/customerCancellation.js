@@ -11,9 +11,11 @@ import {
 } from "@/utils/cancellationRefund";
 
 /**
- * What the pages of the cancellation link tell the customer about the money:
+ * What the page „Stornierung bestätigen“ tells the customer about the money:
  * whether the booking is paid, the wording of the refund panel - a refund,
- * or what drops away and what is still due - and the payment hint.
+ * or what drops away and what is still due - and the payment hint. „Buchung
+ * stornieren“ reads both off the view of its signed link instead
+ * (`CancellationCustomerRefund`).
  *
  * The page keeps `bookingNumber`, the `tenantId` prop and the refund preview
  * (`refundPreview`, `loadingRefundPreview`, `refundPreviewError`); the mixin

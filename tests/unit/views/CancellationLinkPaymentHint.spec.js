@@ -5,8 +5,7 @@ import { flushPromises } from "@tests/unit/support/api";
 vi.mock("@/services/api/ApiBookingService", () => ({
   default: {
     getBookingStatus: vi.fn(),
-    verifyBookingOwnership: vi.fn(),
-    getPublicCancellationRefundPreview: vi.fn(),
+    getCancellationRequestView: vi.fn(),
     getHookCancellationRefundPreview: vi.fn(),
     requestRejectBooking: vi.fn(),
     releaseBookingHook: vi.fn(),
@@ -50,23 +49,29 @@ async function mountVerify(status) {
   return wrapper;
 }
 
-/** The request page: the preview loads once the name is entered. */
-async function mountRequest(status) {
-  ApiBookingService.getBookingStatus.mockResolvedValue({
-    data: [statusEntry(status)],
+/** The request page: the view of the signed link says whether it is paid. */
+async function mountRequest(status, preview = PREVIEW) {
+  ApiBookingService.getCancellationRequestView.mockResolvedValue({
+    booking: {
+      id: "bk-1",
+      tenantId: "tenant-1",
+      title: "Saal",
+      bookableTitles: ["Saal"],
+      timeBegin: null,
+      timeEnd: null,
+    },
+    tenantName: "Amt",
+    paid: status === "confirmed",
+    cancellable: true,
+    blockedReason: null,
+    contactHint: null,
+    refundPreview: preview,
+    openRequest: false,
   });
-  ApiBookingService.verifyBookingOwnership.mockResolvedValue({ status: 200 });
-  ApiBookingService.getPublicCancellationRefundPreview.mockResolvedValue(
-    PREVIEW
-  );
   const wrapper = mountComponent(RequestRejectBooking, {
     propsData: { tenantId: "tenant-1" },
-    mocks: { $route: { query: { id: "bk-1" } } },
+    mocks: { $route: { query: { id: "bk-1", token: "eyJ0.c2ln" } } },
   });
-  await flushPromises();
-  const name = wrapper.find("input[type='text']");
-  await name.setValue("Erika Muster");
-  await name.trigger("blur");
   await flushPromises();
   await wrapper.vm.$nextTick();
   return wrapper;
@@ -127,17 +132,14 @@ describe.each([
  * A request is rejected free of charge in the backend: nothing remains to
  * pay, whatever the tiers of the preview say.
  */
-describe.each([
-  ["the confirmation page", mountVerify],
-  ["the request page", mountRequest],
-])("payment hint for a request on %s", (_, mount) => {
+describe("payment hint for a request", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.spyOn(console, "error").mockImplementation(() => {});
   });
 
-  it("says the request is cancelled free of charge", async () => {
-    const wrapper = await mount("requested");
+  it("says on the confirmation page that it is cancelled free of charge", async () => {
+    const wrapper = await mountVerify("requested");
     const text = wrapper.text();
 
     expect(text).toContain("Noch nicht bezahlt");
@@ -147,6 +149,23 @@ describe.each([
     expect(text).not.toContain("bleibt noch zu zahlen");
     expect(text).not.toContain("Noch ausstehend");
     expect(text).not.toContain("request.");
+  });
+
+  // The view of the link names no state: its preview keeps nothing then.
+  it("says on the request page that nothing is left to pay", async () => {
+    const wrapper = await mountRequest("requested", {
+      ...PREVIEW,
+      refundAmountEur: 40,
+      cancellationFeeEur: 0,
+      suggestedRefundPercentage: 100,
+    });
+    const text = wrapper.text();
+
+    expect(text).toContain("Noch nicht bezahlt");
+    expect(text).toContain(
+      "Es fallen für Sie voraussichtlich keine Kosten an."
+    );
+    expect(text).not.toContain("bleibt noch zu zahlen");
   });
 });
 
