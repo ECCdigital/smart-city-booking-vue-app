@@ -84,7 +84,7 @@ class DirectAuthTransport {
 
       // As in BFF mode: a public path carries on anonymously
       this.clearSession();
-      leaveInternalPageForLogin();
+      leaveInternalPageForLogin({ expired: true });
       return Promise.reject(error);
     }
 
@@ -114,7 +114,7 @@ class DirectAuthTransport {
       } catch (refreshError) {
         this.onTokenRefreshed(null);
         this.clearSession();
-        leaveInternalPageForLogin();
+        leaveInternalPageForLogin({ expired: true });
         return Promise.reject(refreshError);
       } finally {
         this.isRefreshing = false;

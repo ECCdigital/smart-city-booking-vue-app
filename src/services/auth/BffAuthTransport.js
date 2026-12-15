@@ -122,7 +122,7 @@ class BffAuthTransport {
     // Cold visits (no session marker) must not hard-redirect — e.g. /register.
     if (isAuthRoute("me") || isAuthRoute("refresh")) {
       if (!onPublicPath && this._sessionActive) {
-        await endAdminSession({ redirect: true });
+        await endAdminSession({ redirect: true, expired: true });
       } else {
         this.clearSession();
       }
@@ -151,7 +151,7 @@ class BffAuthTransport {
     } catch (refreshError) {
       this.onTokenRefreshed(false);
       if (!onPublicPath && this._sessionActive) {
-        await endAdminSession({ redirect: true });
+        await endAdminSession({ redirect: true, expired: true });
       } else {
         this.clearSession();
       }

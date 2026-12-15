@@ -26,6 +26,8 @@ import AuthPage from "@/components/Auth/AuthPage.vue";
 import LoginCard from "@/components/Auth/LoginCard.vue";
 import ApiAuthService from "@/services/api/ApiAuthService";
 import { isBffAuthMode } from "@/services/auth/authMode";
+import { takeSessionExpiredHint } from "@/services/auth/sessionSync";
+import ToastService from "@/services/ToastService";
 import { isSafeInternalRedirect } from "@/utils/safeRedirect";
 
 export default {
@@ -118,6 +120,9 @@ export default {
   async mounted() {
     const next = this.$route.query.next;
     this.updateNextUrl(next || null);
+    if (takeSessionExpiredHint()) {
+      this.addToast(ToastService.createToast("session.expired", "error"));
+    }
     const resumed = await this.resumeSharedSessionIfPresent();
     if (!resumed) {
       this.fetchCardMethods();

@@ -15,8 +15,10 @@ import {
   isAdminLoginPath,
   isPublicAuthPath,
   pathLikelyRequiresAuth,
+  stripBasePath,
   subscribeSessionEnded,
 } from "@/services/auth/sessionSync";
+import { tellsExpiredSession } from "@/router/middlewares/auth";
 import "vuetify/dist/vuetify.min.css";
 import { mapActions } from "vuex";
 import VueTheMask from "vue-the-mask";
@@ -120,7 +122,11 @@ async function restoreBffSession() {
 
   // Protected entry (e.g. /dashboard) without a valid cookie → login
   if (pathLikelyRequiresAuth(window.location.pathname)) {
-    await endAdminSession({ redirect: true });
+    const { route } = router.resolve(stripBasePath(window.location.pathname));
+    await endAdminSession({
+      redirect: true,
+      expired: tellsExpiredSession(route),
+    });
     return "ended";
   }
 

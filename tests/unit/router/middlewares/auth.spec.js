@@ -71,6 +71,7 @@ describe("requiresAuth", () => {
     expect(doubles.endAdminSession).toHaveBeenCalledWith({
       redirect: true,
       next: "/bookings/abc?tenant=t",
+      expired: true,
     });
     expect(next).toHaveBeenCalledWith(false);
   });
@@ -107,6 +108,16 @@ describe("requiresAuth — the public entry „Mandant anlegen“", () => {
     expect(doubles.dispatch).not.toHaveBeenCalledWith(
       "toasts/add",
       expect.anything()
+    );
+  });
+
+  it("does not have the BFF's login tell it either", async () => {
+    doubles.bffMode = true;
+
+    await requiresAuth({ to: ONBOARDING, next: vi.fn() });
+
+    expect(doubles.endAdminSession).toHaveBeenCalledWith(
+      expect.objectContaining({ next: "/onboarding", expired: false })
     );
   });
 
