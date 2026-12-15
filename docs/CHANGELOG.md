@@ -9,7 +9,7 @@ Every release `v<major>.<minor>.<patch>` is tagged on its branch `version/<major
 
 ### Changed
 
--   Visibility of media explained and out of the way ([ECCdigital/tickets#181](https://github.com/ECCdigital/tickets/issues/181)): the upload in the Mediathek has a gear instead of the field „Sichtbarkeit“, and a lock with „intern“ while that is chosen; the choice holds until the Mediathek is left. The choice and the detail panel explain both values, „intern“ by library. A medium of an offer with a publication wish or of a legal document of the tenant cannot turn „intern“: „Sichtbarkeit nicht änderbar“ lists the usages, a legal document as „Rechtsdokument“ with a link to it. „Dateien hierher ziehen …“ takes two lines at most from 1264 px on. Needs the backend from the same ticket
+-   Visibility of media explained and out of the way ([ECCdigital/tickets#181](https://github.com/ECCdigital/tickets/issues/181)): the upload in the Mediathek has a gear instead of the field „Sichtbarkeit“, and a lock with „intern“ while that is chosen; the choice holds until the Mediathek is left or the tenant changes. The choice and the detail panel explain both values, „intern“ by library. A medium of an offer with a publication wish or of a legal document of the tenant cannot turn „intern“: „Sichtbarkeit nicht änderbar“ lists the usages, a legal document as „Rechtsdokument“ with a link to it. „Dateien hierher ziehen …“ takes two lines at most from 1264 px on. Needs the backend from the same ticket
 
 ### Fixed
 

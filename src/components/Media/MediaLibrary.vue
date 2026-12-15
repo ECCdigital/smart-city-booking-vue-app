@@ -435,6 +435,8 @@ export default {
   watch: {
     tenantId() {
       if (this.scope === MEDIA_SCOPE.TENANT) {
+        // Another tenant's library is another one to have entered.
+        this.uploadVisibility = "public";
         this.resetAndFetch();
       }
     },

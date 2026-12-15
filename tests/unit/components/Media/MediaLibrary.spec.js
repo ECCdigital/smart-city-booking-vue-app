@@ -52,7 +52,13 @@ function store() {
     modules: {
       tenants: {
         namespaced: true,
-        getters: { currentTenantId: () => "t1" },
+        state: { current: "t1" },
+        getters: { currentTenantId: (state) => state.current },
+        mutations: {
+          SWITCH: (state, id) => {
+            state.current = id;
+          },
+        },
       },
       toasts: { namespaced: true, actions: { add: vi.fn() } },
     },
@@ -332,6 +338,46 @@ describe("MediaLibrary visibility of an upload", () => {
     expect(tooltip()).toBeNull();
   });
 
+  it.each([
+    ["Tab from the last value", "intern", false],
+    ["Shift+Tab from the first value", "öffentlich", true],
+  ])("closes the choice on %s", async (_, label, shiftKey) => {
+    const wrapper = await mountLibrary();
+    const menu = await openVisibility(dropzone(wrapper));
+    const option = Array.from(menu.querySelectorAll("button")).find((el) =>
+      el.textContent.trim().startsWith(label)
+    );
+    option.focus();
+
+    option.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "Tab",
+        keyCode: 9,
+        shiftKey,
+        bubbles: true,
+      })
+    );
+
+    // The browser then moves on from the trigger, not from the end of the page.
+    expect(document.activeElement).toBe(visibilityTrigger(dropzone(wrapper)));
+    await vi.waitFor(() => expect(visibilityMenu()).toBeNull());
+  });
+
+  it("stays open on Tab from one value to the other", async () => {
+    const wrapper = await mountLibrary();
+    const menu = await openVisibility(dropzone(wrapper));
+    const [first] = menu.querySelectorAll("button");
+    first.focus();
+
+    first.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Tab", keyCode: 9, bubbles: true })
+    );
+    await settle(wrapper);
+
+    expect(visibilityMenu()).not.toBeNull();
+    expect(document.activeElement).toBe(first);
+  });
+
   it("shows a lock with „intern“ in place of the gear, and opens from it", async () => {
     const wrapper = await mountLibrary();
 
@@ -363,6 +409,17 @@ describe("MediaLibrary visibility of an upload", () => {
       ["c.pdf", "intern"],
       ["d.pdf", "public"],
     ]);
+  });
+
+  it("goes back to „öffentlich“ when the tenant changes", async () => {
+    const wrapper = await mountLibrary();
+    await pickVisibility(dropzone(wrapper), "intern");
+
+    wrapper.vm.$store.commit("tenants/SWITCH", "t2");
+    await settle(wrapper);
+    await drop(wrapper, "a.pdf");
+
+    expect(uploadedAs()).toEqual([["a.pdf", "public"]]);
   });
 
   it.each([

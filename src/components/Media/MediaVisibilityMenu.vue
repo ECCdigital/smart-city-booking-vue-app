@@ -48,6 +48,7 @@
         class="media-visibility"
         @keydown.down.prevent.stop="moveFocus(1)"
         @keydown.up.prevent.stop="moveFocus(-1)"
+        @keydown.tab.stop="leaveByTab"
       >
         <button
           v-for="option in options"
@@ -143,9 +144,21 @@ export default {
       const index = elements.indexOf(document.activeElement) + step;
       elements[(index + elements.length) % elements.length].focus();
     },
-    choose(value) {
+    // Past either end the choice closes. It sits at the end of the page, so
+    // the focus goes to the trigger first and the browser moves on from there.
+    leaveByTab({ shiftKey }) {
+      const elements = this.optionElements();
+      const end = shiftKey ? elements[0] : elements[elements.length - 1];
+      if (document.activeElement === end) {
+        this.close();
+      }
+    },
+    close() {
       this.open = false;
       this.$refs.trigger.$el.focus();
+    },
+    choose(value) {
+      this.close();
       if (value !== this.value) {
         this.$emit("input", value);
       }
