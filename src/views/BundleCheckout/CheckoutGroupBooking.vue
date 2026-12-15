@@ -354,10 +354,11 @@ export default {
 
     /**
      * Adds the mandatory add-ons and sets the amounts as the backend books
-     * them, in every date alike. An item a date has keeps its price.
+     * them, in every date alike. An item a date has keeps its price. Returns
+     * the ids of the items whose mandatory add-on did not load.
      */
     async settleItems(bookingAttempts) {
-      await settleCheckoutItems(
+      const incomplete = await settleCheckoutItems(
         this.leadItem,
         this.subsequentItems,
         this.fetchBookable
@@ -375,6 +376,7 @@ export default {
           }
         );
       }
+      return incomplete;
     },
 
     async fetchBookable(bookableId) {
@@ -732,14 +734,14 @@ export default {
       const check = {};
       this.runningChecks++;
       try {
-        await this.settleItems(bookingAttempts);
-        await this.runPriceCheck(bookingAttempts, check);
+        const incomplete = await this.settleItems(bookingAttempts);
+        await this.runPriceCheck(bookingAttempts, check, incomplete);
       } finally {
         this.runningChecks--;
       }
     },
 
-    async runPriceCheck(bookingAttempts, check) {
+    async runPriceCheck(bookingAttempts, check, incomplete) {
       this.progress.percentage = 0;
       const totalBookableItems = bookingAttempts.reduce(
         (sum, bookingAttempt) => sum + bookingAttempt.bookableItems.length,
@@ -758,6 +760,9 @@ export default {
             delete item.error;
           } else {
             try {
+              if (incomplete.has(item.bookableId)) {
+                throw new Error("A mandatory add-on did not load");
+              }
               const response = await ApiCheckoutService.validateCheckoutItem(
                 this.tenantId,
                 item,

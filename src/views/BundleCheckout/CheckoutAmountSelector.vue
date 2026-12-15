@@ -103,7 +103,7 @@ export default {
   },
   computed: {
     isNextButtonDisabled() {
-      return !this.leadItem.valid;
+      return !this.leadItem.valid || this.squareMeterErrors.length > 0;
     },
     items() {
       return [this.leadItem, ...this.subsequentItems];

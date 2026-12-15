@@ -1,4 +1,5 @@
 import Vue from "vue";
+import { isOutOfReach } from "@/services/api/apiErrorMessage";
 import { bookingAmountLimit } from "@/utils/bookingAmountLimit";
 
 function mandatoryAddonsOf(bookable) {
@@ -50,34 +51,39 @@ function resolveCheckoutCart(chosenIds, amounts, bookableOf) {
     }
   }
 
-  /** Every position the amount of `id` follows, directly or through another. */
-  const followedBy = (id, found = new Set()) => {
+  /**
+   * Every position the amount of `id` follows, directly or through another;
+   * `id` too where it and another require each other.
+   */
+  const leadersOf = (id, found = new Set()) => {
     for (const leader of leaders.get(id) ?? []) {
       if (!found.has(leader)) {
         found.add(leader);
-        followedBy(leader, found);
+        leadersOf(leader, found);
       }
     }
     return found;
   };
   const order = [...ids];
-  const followed = new Map(order.map((id) => [id, followedBy(id)]));
-  const isChosen = (id) =>
-    [...followed.get(id)].every(
-      (leader) =>
-        followed.get(leader).has(id) &&
-        order.indexOf(id) <= order.indexOf(leader)
+  const allLeaders = new Map(order.map((id) => [id, leadersOf(id)]));
+  // It follows none, or is the first of those that require each other.
+  const isChoosable = (id) => {
+    const own = allLeaders.get(id);
+    const mutual = order.filter(
+      (other) => own.has(other) && allLeaders.get(other).has(id)
     );
+    return own.size === 0 || mutual[0] === id;
+  };
 
   return order.map((id) => {
-    const choosable = isChosen(id);
-    const chosenAmounts = [id, ...followed.get(id)]
-      .filter(isChosen)
+    const choosable = isChoosable(id);
+    const chosenAmounts = [id, ...allLeaders.get(id)]
+      .filter(isChoosable)
       .map((source) => Number(amounts[source]))
       .map((amount) => (amount > 0 ? amount : 1));
     const limits = order
       .filter(
-        (other) => other === id || (choosable && followed.get(other).has(id))
+        (other) => other === id || (choosable && allLeaders.get(other).has(id))
       )
       .sort((a, b) => (b === id) - (a === id))
       .map((other) => {
@@ -125,14 +131,21 @@ export function followedTitles(items, position) {
  * Brings the items of a checkout in line with the cart the backend books:
  * sets the amounts that follow another position, adds the mandatory add-ons
  * missing in `subsequentItems` (loaded with `fetchBookable(id)`) and takes
- * out those nothing requires any more. An add-on out of reach is left out;
- * the backend refuses the cart.
+ * out those nothing requires any more.
+ *
+ * Returns the ids of the items with a mandatory add-on that did not load.
+ * It is missing in the amounts and prices shown, so the caller must not let
+ * them be booked; the next call tries to load it again.
  */
 export async function settleCheckoutItems(
   leadItem,
   subsequentItems,
   fetchBookable
 ) {
+  // An entry set back to 1 below has to be rendered first, or its text field
+  // would go on showing it.
+  await Vue.nextTick();
+
   const fetched = new Map();
   const cart = () =>
     cartOfItems([leadItem, ...subsequentItems], (id) => fetched.get(id));
@@ -157,7 +170,7 @@ export async function settleCheckoutItems(
         } catch (error) {
           fetched.set(id, null);
           // Out of reach is the expected case; anything else is worth a log.
-          if (error?.response?.status !== 404) console.error(error);
+          if (!isOutOfReach(error)) console.error(error);
         }
       })
     );
@@ -197,5 +210,21 @@ export async function settleCheckoutItems(
       item.amount = item.chosenAmount;
       item.chosenAmount = null;
     }
+    // At least 1, and no less than another position makes it.
+    if (isRequired && Number(item.amount) !== amount) item.amount = amount;
   }
+
+  const items = [leadItem, ...subsequentItems];
+  const loadedIds = new Set(
+    items.filter((item) => item.bookable).map((item) => item.bookableId)
+  );
+  return new Set(
+    items
+      .filter((item) =>
+        mandatoryAddonsOf(item.bookable).some(
+          ({ bookableId }) => !loadedIds.has(bookableId)
+        )
+      )
+      .map((item) => item.bookableId)
+  );
 }

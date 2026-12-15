@@ -594,18 +594,19 @@ export default {
       const check = {};
       this.runningChecks++;
       try {
-        await settleCheckoutItems(
+        const incomplete = await settleCheckoutItems(
           this.leadItem,
           this.subsequentItems,
           this.fetchBookable
         );
-        await this.runPriceCheck(check);
+        await this.runPriceCheck(check, incomplete);
       } finally {
         this.runningChecks--;
       }
     },
 
-    async runPriceCheck(check) {
+    // `incomplete`: the items whose mandatory add-on did not load.
+    async runPriceCheck(check, incomplete) {
       for (let item of [this.leadItem, ...this.subsequentItems]) {
         this.latestChecks.set(item, check);
         const isLatest = () => this.latestChecks.get(item) === check;
@@ -617,6 +618,9 @@ export default {
           delete item.error;
         } else {
           try {
+            if (incomplete.has(item.bookableId)) {
+              throw new Error("A mandatory add-on did not load");
+            }
             const response = await ApiCheckoutService.validateCheckoutItem(
               this.tenant,
               item,

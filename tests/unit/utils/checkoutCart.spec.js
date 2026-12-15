@@ -33,8 +33,8 @@ async function settle(items, offers = []) {
     if (found) return found;
     throw Object.assign(new Error("gone"), { response: { status: 404 } });
   });
-  await settleCheckoutItems(lead, subsequent, fetchBookable);
-  return { items: [lead, ...subsequent], lead, subsequent, fetchBookable };
+  const incomplete = await settleCheckoutItems(lead, subsequent, fetchBookable);
+  return { items: [lead, ...subsequent], lead, subsequent, incomplete };
 }
 
 const amountsOf = (items) =>
@@ -49,14 +49,14 @@ describe("a freely set mandatory add-on", () => {
   const drinks = offer("drinks", [free("room")]);
   const video = offer("video", [free("room")]);
 
-  it("keeps the amount chosen", async () => {
-    const { items } = await settle([
-      item(room, 1),
-      item(drinks, 10),
-      item(video, 1),
-    ]);
-
-    expect(amountsOf(items)).toEqual({ room: 1, drinks: 10, video: 1 });
+  it("keeps the amount chosen in every order", async () => {
+    for (const cart of [
+      [item(room, 1), item(drinks, 10), item(video, 1)],
+      [item(video, 1), item(drinks, 10), item(room, 1)],
+    ]) {
+      const { items } = await settle(cart);
+      expect(amountsOf(items)).toEqual({ room: 1, drinks: 10, video: 1 });
+    }
   });
 
   it("is added once and keeps an amount chosen later", async () => {
@@ -135,6 +135,19 @@ describe("a synchronous mandatory add-on", () => {
     expect(positionOf(items, "a").follows).toEqual([]);
     expect(positionOf(items, "b").follows).toEqual(["a"]);
   });
+
+  it("keeps it to choose where another item requires it too", async () => {
+    const a = offer("a", [synchronous("b")]);
+    const b = offer("b", [synchronous("a")]);
+    const c = offer("c", [synchronous("a")]);
+
+    const { items } = await settle([item(a, 10), item(b, 1), item(c, 1)]);
+    expect(amountsOf(items)).toEqual({ a: 10, b: 10, c: 1 });
+    expect(positionOf(items, "a").follows).toEqual([]);
+
+    const raised = await settle([item(a, 2), item(b, 1), item(c, 5)]);
+    expect(amountsOf(raised.items)).toEqual({ a: 5, b: 5, c: 5 });
+  });
 });
 
 describe("the items of a checkout", () => {
@@ -171,15 +184,28 @@ describe("the items of a checkout", () => {
     expect(subsequent[0]).toMatchObject({ amount: 2, mandatory: false });
   });
 
-  it("leave out a mandatory add-on out of reach", async () => {
-    const { items } = await settle([
+  it("name the item whose mandatory add-on did not load", async () => {
+    const { items, incomplete } = await settle([
       item(offer("room", [synchronous("gone")]), 1),
+      item(offer("video"), 1),
     ]);
 
-    expect(amountsOf(items)).toEqual({ room: 1 });
+    expect(amountsOf(items)).toEqual({ room: 1, video: 1 });
+    expect([...incomplete]).toEqual(["room"]);
   });
 
-  it("keep an invalid entry for the backend to refuse", async () => {
+  it("book at least 1 of a free mandatory add-on", async () => {
+    const chair = offer("chair");
+    for (const amount of ["0", "-2", "", "abc"]) {
+      const { items } = await settle([
+        item(offer("room", [free("chair")]), 1),
+        item(chair, amount),
+      ]);
+      expect(amountsOf(items)).toEqual({ room: 1, chair: 1 });
+    }
+  });
+
+  it("keep an invalid entry of any other for the backend to refuse", async () => {
     const { lead } = await settle([item(offer("room"), "")]);
 
     expect(lead.amount).toBe("");

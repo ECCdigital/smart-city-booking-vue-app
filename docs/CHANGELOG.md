@@ -26,7 +26,7 @@ Needs backend 4.7 for the amount of mandatory Zusatzobjekte.
 ### Changed
 
 -   The checkout, also of a series, shows and checks the amounts the backend books ([ECCdigital/tickets#250](https://github.com/ECCdigital/tickets/issues/250)): mandatory Zusatzobjekte, also those a Zusatzobjekt requires, are in the summary from the start. A synchronous one has the amount of the item that requires it, the largest of several, also where it is the bookable the checkout began with; its amount is locked and a hint names what it follows („Anzahl richtet sich nach: …“). One set free is chosen from 1 on
--   Every item of the checkout's summary stops at its limit, not only the first. A limit of a synchronous Zusatzobjekt („Verfügbare Anzahl“, „Höchstmenge je Buchung“) also caps the item it follows, so a Zusatzobjekt with a small limit allows less than before
+-   Every item of the checkout's summary stops at its limit, not only the first. A limit of a synchronous Zusatzobjekt („Anzahl / Kapazität“, „Höchstmenge je Buchung“) also caps the item it follows, so a Zusatzobjekt with a small limit allows less than before
 
 ### Fixed
 

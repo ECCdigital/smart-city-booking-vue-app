@@ -49,9 +49,11 @@ const synchronous = (bookableId) => ({ bookableId, mandatory: true });
 const optional = (bookableId) => ({ bookableId, mandatory: false });
 
 async function mountCheckout(offers, query = {}) {
-  ApiBookablesService.getPublicBookable.mockImplementation(async (id) => ({
-    data: offers.find((candidate) => candidate.id === id),
-  }));
+  ApiBookablesService.getPublicBookable.mockImplementation(async (id) => {
+    const data = offers.find((candidate) => candidate.id === id);
+    if (!data) throw new Error("Network Error");
+    return { data };
+  });
   const store = new Vuex.Store({
     modules: {
       user: {
@@ -138,6 +140,27 @@ describe("CheckoutMain — the mandatory add-ons", () => {
     addOns(wrapper).$emit("item-removed", "drinks");
     await flushPromises();
     expect(shownAmounts(wrapper)).toEqual({ room: 1 });
+  });
+
+  it("block the booking while one did not load, until it does", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const offers = [offer("room", [synchronous("cleaning")])];
+    const { wrapper } = await mountCheckout(offers);
+    const lead = () =>
+      wrapper.findComponent({ name: "CheckoutQuickSummary" }).vm.$attrs[
+        "lead-item"
+      ];
+    expect(lead().valid).toBe(false);
+    expect(lead().error).toBeTruthy();
+    expect(checkedAmounts()).toEqual({});
+
+    offers.push(offer("cleaning"));
+    wrapper
+      .findComponent({ name: "CheckoutQuickSummary" })
+      .vm.$emit("validate-items");
+    await flushPromises();
+    expect(lead().valid).toBe(true);
+    expect(shownAmounts(wrapper)).toEqual({ room: 1, cleaning: 1 });
   });
 
   it("leave the lead's amount alone when set free", async () => {
