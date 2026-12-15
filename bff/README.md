@@ -88,6 +88,15 @@ The BFF writes one JSON line per entry to stdout through pino (`src/logger.js`),
 -   `backendFetch` waits 30 s for the API. Unreachable: `502` and `api.call` `failed` with `backend_unreachable` on error; too slow: `504` with `backend_timeout`. The proxy waits 30 s for the API's response headers, 90 s for a PDF preview, then answers `504` with `backend_timeout`; an unreachable API through it is `502` with `backend_unreachable` too. The browser gets only `Bad gateway` or `Gateway timeout`, never the API's address.
 -   Failed SSO, refresh and sign-out steps are on debug only.
 
+## Visitor's address
+
+Every call to the API, through `backendFetch` and the proxy, carries the visitor's address as `X-Forwarded-For` (`requestHeaders` in `src/backend.js`), so the API's limits per IP count the person and not the BFF. `src/clientAddress.js` takes the first public address of the incoming `X-Forwarded-For` from the right, the one the edge saw; what the browser put further left does not count. Two things have to hold:
+
+-   The edge hands on `X-Forwarded-For`, and the BFF is reachable only through it.
+-   The backend's `TRUSTED_PROXIES` names the address it sees the BFF under, and a reverse proxy between BFF and backend passes the header on.
+
+The BFF takes every private address for a proxy. Visitors from an intranet with private addresses therefore share one limit, and there the edge has to replace an incoming `X-Forwarded-For` instead of appending to it, else a public address the browser made up counts.
+
 ## Security (cookie mode)
 
 -   Session cookies: `access-token` and `refresh-token` are `HttpOnly` + `SameSite=lax` (+ `Secure` in production)
