@@ -19,6 +19,7 @@ Every release `v<major>.<minor>.<patch>` is tagged on its branch `version/<major
 
 ### Fixed
 
+-   The access log of nginx names paths without their query ([ECCdigital/tickets#1433](https://github.com/ECCdigital/tickets/issues/1433)), in the request and in the referer. Before, the SSO ticket, the OIDC code and the tokens of reset and invitation links stood in it
 -   The backend's limits per IP count the visitor, not the BFF ([ECCdigital/tickets#1512](https://github.com/ECCdigital/tickets/issues/1512)): every call of the BFF to the API, through `backendFetch` and the proxy, carries the visitor's address as `X-Forwarded-For`; an address the browser put there itself does not count. Set `TRUSTED_PROXIES` of the backend to the address it sees the BFF under, else it goes on counting the BFF. `/auth/login`, `/auth/card/signin`, `/auth/card/signup` ([ECCdigital/tickets#1705](https://github.com/ECCdigital/tickets/issues/1705)), `/auth/forgot-password` and `/auth/reset-password` hand the `Retry-After` of a `429` on, and the sign-in with password, the sign-in and the registration with card name the wait
 
 ## [4.6.0] — 2026-12-14
@@ -124,6 +125,13 @@ Needs backend 4.6.0 and Storefront 1.5.0, rolled out together; see the backend's
 -   Section „Nachweise“: whoever checks proofs sees the notes of a rejected or overdue field again (result, reason, reviewer, download), with „Nachreichen anfordern“ below them; the button had taken the place of the list
 -   The old checkout of a single booking no longer fails at the payment with „Checkout process failed: Request failed with status code 400“: it sends the booking id to `POST /payments` as a list, as the backend requires; the booking itself had been stored
 
+## [4.5.1] — 2026-12-15
+
+### Fixed
+
+-   The image builds again: the BFF's Node in the runtime image (nginx:alpine, Alpine 3.24) is pinned to `nodejs=24.24.0-r0`, as Alpine no longer offers 24.22.3-r0 ([ECCdigital/tickets#1648](https://github.com/ECCdigital/tickets/issues/1648))
+-   The access log of nginx names paths without their query ([ECCdigital/tickets#1433](https://github.com/ECCdigital/tickets/issues/1433)), in the request and in the referer. Before, the SSO ticket, the OIDC code and the tokens of reset and invitation links stood in it
+
 ## [4.5.0] — 2026-12-07
 
 Needs backend 4.5.0 and Storefront 1.4.0, rolled out together; see the backend's upgrade notes `docs/migrations/v4.5-upgrade.md`.
@@ -141,6 +149,14 @@ Needs backend 4.5.0 and Storefront 1.4.0, rolled out together; see the backend's
 
 -   Rejecting a request is free of charge ([ECCdigital/tickets#753](https://github.com/ECCdigital/tickets/issues/753)): the dialog, for a booking and for a series, reads „Buchungsanfrage ablehnen“ with „Ablehnen“ („Gesamte Serie ablehnen“, „Nur diese Buchung ablehnen“), shows no „Erstattungsvorschau“ and no „Kein Stornobeleg erstellen“, since a rejected request gets no cancellation document. A dialog that cancels stays „Buchung stornieren“. Last in both dialogs, after the „Erstattungsvorschau“ and the bank details, a hint says whether the booking is paid and what is left: for a request that the rejection is free of charge; for a cancellation the amount the customer gets back, a fee still to pay, or that all is settled; where the preview failed, that the amount is unknown but the tenant's tiers still apply. The refund audit of a rejection says it was free of charge. Requires the backend with ECCdigital/tickets#753
 -   The transitions of a booking and a series (Freigeben, Als bezahlt markieren, Ablehnen / Stornieren, Widerruf akzeptieren, Wiederherstellen) need „Alle bearbeiten“ for bookings (`manageBookings.updateAny`), as in the backend ([ECCdigital/tickets#836](https://github.com/ECCdigital/tickets/issues/836), [ECCdigital/tickets#837](https://github.com/ECCdigital/tickets/issues/837)). With only „Eigene bearbeiten“ the list, calendar, Kanban, booking page and series page offered them on an own booking, and the backend refused with 403. „Bearbeiten“ is unchanged. Characterisation tests changed: the booking page and series page gate the transitions on `allowTransition` instead of `allowUpdate`
+-   A release builds its Docker image again ([ECCdigital/tickets#1319](https://github.com/ECCdigital/tickets/issues/1319)): `docker-publish.yml` runs on GitHub's `ubuntu-latest` unless the self-hosted runner is chosen on a manual start. Before, a release left the runner empty and the workflow failed before it started, and a manual start preset the self-hosted runner, which is offline
+
+## [4.4.3] — 2026-12-15
+
+### Fixed
+
+-   The image builds again: the BFF's Node in the runtime image (nginx:alpine, Alpine 3.24) is pinned to `nodejs=24.24.0-r0`, as Alpine no longer offers 24.22.3-r0 ([ECCdigital/tickets#1648](https://github.com/ECCdigital/tickets/issues/1648))
+-   The access log of nginx names paths without their query ([ECCdigital/tickets#1433](https://github.com/ECCdigital/tickets/issues/1433)), in the request and in the referer. Before, the SSO ticket, the OIDC code and the tokens of reset and invitation links stood in it
 -   A release builds its Docker image again ([ECCdigital/tickets#1319](https://github.com/ECCdigital/tickets/issues/1319)): `docker-publish.yml` runs on GitHub's `ubuntu-latest` unless the self-hosted runner is chosen on a manual start. Before, a release left the runner empty and the workflow failed before it started, and a manual start preset the self-hosted runner, which is offline
 
 ## [4.4.2] — 2026-11-20
