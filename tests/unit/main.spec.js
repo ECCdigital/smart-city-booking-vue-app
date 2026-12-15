@@ -253,6 +253,14 @@ describe.each(Object.entries(MODES))(
       expect(pageText()).toContain(EXPIRED);
     });
 
+    it("shows the hint on the public entry to a person who was signed in", async () => {
+      await start("/onboarding");
+
+      expect(onLogin()).toBe(true);
+      expect(currentAddress()).toBe("/login?next=%2Fonboarding");
+      expect(pageText()).toContain(EXPIRED);
+    });
+
     it("returns to the last page in the last tenant after the login", async () => {
       await start(TENANT_PAGE);
       await signInAgain();
@@ -355,6 +363,16 @@ describe(
         expect(pageText()).not.toContain(EXPIRED);
       }
     );
+
+    it("does not call the session expired on the public entry after a 502 (direct)", async () => {
+      MODES["direct, local login"]();
+      server.unreachable = "auth/me";
+
+      await start("/onboarding");
+
+      expect(onLogin()).toBe(true);
+      expect(pageText()).not.toContain(EXPIRED);
+    });
 
     it("logs a 502 of /auth/me at the root (direct)", async () => {
       MODES["direct, local login"]();

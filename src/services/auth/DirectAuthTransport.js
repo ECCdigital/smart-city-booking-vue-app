@@ -117,8 +117,10 @@ class DirectAuthTransport {
       } catch (refreshError) {
         this.onTokenRefreshed(null);
         this.clearSession();
+        // Nobody who is signing out needs to hear that the session expired
+        const signingOut = originalRequest.url?.includes("auth/signout");
         leaveInternalPageForLogin({
-          expired: isSessionExpiredError(refreshError),
+          expired: !signingOut && isSessionExpiredError(refreshError),
         });
         return Promise.reject(refreshError);
       } finally {
