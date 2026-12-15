@@ -19,7 +19,10 @@
     </div>
     <h2>Anzahl</h2>
     <p>Bitte wählen Sie die Anzahl an Quadratmetern, die Sie buchen möchten.</p>
-    <p class="text-caption amount-limit" v-if="amountLimit.perBooking">
+    <p class="text-caption" v-if="isFollowing">
+      {{ $t("checkout.amountLimit.follows", { items: followedItems }) }}
+    </p>
+    <p class="text-caption amount-limit" v-else-if="amountLimit.perBooking">
       {{
         $t("checkout.amountLimit.perBookingCaption", {
           max: maxSquares,
@@ -45,17 +48,28 @@
               dense
               hide-details="auto"
               :value="leadItem.amount"
+              :disabled="isFollowing"
               @change="setItemAmount($event)"
               :rules="squareMeterRules"
               :error-messages="squareMeterErrors"
             >
               <template v-slot:prepend>
-                <v-btn icon x-small @click="decreaseItemAmount()">
+                <v-btn
+                  icon
+                  x-small
+                  :disabled="isFollowing"
+                  @click="decreaseItemAmount()"
+                >
                   <v-icon>mdi-minus</v-icon>
                 </v-btn>
               </template>
               <template v-slot:append-outer>
-                <v-btn icon x-small @click="increaseItemAmount()">
+                <v-btn
+                  icon
+                  x-small
+                  :disabled="isFollowing"
+                  @click="increaseItemAmount()"
+                >
                   <v-icon>mdi-plus</v-icon>
                 </v-btn>
               </template>
@@ -68,7 +82,8 @@
 </template>
 
 <script>
-import { amountUnit, bookingAmountLimit } from "@/utils/bookingAmountLimit";
+import { amountUnit } from "@/utils/bookingAmountLimit";
+import { cartOfItems, followedTitles } from "@/utils/checkoutCart";
 
 export default {
   name: "CheckoutAmountSelector",
@@ -76,6 +91,10 @@ export default {
     leadItem: {
       type: Object,
       required: true,
+    },
+    subsequentItems: {
+      type: Array,
+      default: () => [],
     },
     showBack: {
       type: Boolean,
@@ -86,16 +105,30 @@ export default {
     isNextButtonDisabled() {
       return !this.leadItem.valid;
     },
-    // The stricter of the capacity and the Höchstmenge je Buchung; null when
-    // neither limits the booking.
+    items() {
+      return [this.leadItem, ...this.subsequentItems];
+    },
+    position() {
+      return cartOfItems(this.items)[0];
+    },
+    // The amount is that of an add-on which requires this bookable.
+    isFollowing() {
+      return this.position.follows.length > 0;
+    },
+    followedItems() {
+      return followedTitles(this.items, this.position);
+    },
+    // The stricter of the capacity and the Höchstmenge je Buchung, also of
+    // the mandatory add-ons with the same amount; null when none limits the
+    // booking.
     amountLimit() {
-      return bookingAmountLimit(this.leadItem.bookable);
+      return this.position.limit;
     },
     maxSquares() {
       return this.amountLimit.max;
     },
     unit() {
-      return amountUnit(this.leadItem.bookable);
+      return amountUnit(this.amountLimit.bookable);
     },
     squareMeterRules() {
       return [
@@ -107,7 +140,7 @@ export default {
           }
           if (this.amountLimit.perBooking) {
             return this.$t("checkout.amountLimit.perBooking", {
-              title: this.leadItem.bookable?.title,
+              title: this.amountLimit.bookable.title,
               max: this.maxSquares,
               unit: this.unit,
             });

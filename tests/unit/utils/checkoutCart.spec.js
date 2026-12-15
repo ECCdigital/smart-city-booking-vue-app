@@ -1,0 +1,187 @@
+import { describe, expect, it, vi } from "vitest";
+import { cartOfItems, settleCheckoutItems } from "@/utils/checkoutCart";
+
+// The worked examples of ECCdigital/tickets#250; the backend books a cart by
+// the same rule (`resolveCheckoutItems`).
+
+const synchronous = (bookableId) => ({ bookableId, mandatory: true });
+const free = (bookableId) => ({
+  bookableId,
+  mandatory: true,
+  freeAmount: true,
+});
+const optional = (bookableId) => ({ bookableId, mandatory: false });
+
+const offer = (id, checkoutBookableIds = [], limits = {}) => ({
+  id,
+  title: id,
+  checkoutBookableIds,
+  ...limits,
+});
+
+const item = (bookable, amount) => ({
+  bookableId: bookable.id,
+  amount,
+  bookable,
+});
+
+/** Settles the items with the offers the backend has. */
+async function settle(items, offers = []) {
+  const [lead, ...subsequent] = items;
+  const fetchBookable = vi.fn(async (id) => {
+    const found = offers.find((candidate) => candidate.id === id);
+    if (found) return found;
+    throw Object.assign(new Error("gone"), { response: { status: 404 } });
+  });
+  await settleCheckoutItems(lead, subsequent, fetchBookable);
+  return { items: [lead, ...subsequent], lead, subsequent, fetchBookable };
+}
+
+const amountsOf = (items) =>
+  Object.fromEntries(
+    items.map(({ bookableId, amount }) => [bookableId, amount])
+  );
+const positionOf = (items, id) =>
+  cartOfItems(items).find((position) => position.id === id);
+
+describe("a freely set mandatory add-on", () => {
+  const room = offer("room", [optional("drinks")], { amount: 1 });
+  const drinks = offer("drinks", [free("room")]);
+  const video = offer("video", [free("room")]);
+
+  it("keeps the amount chosen", async () => {
+    const { items } = await settle([
+      item(room, 1),
+      item(drinks, 10),
+      item(video, 1),
+    ]);
+
+    expect(amountsOf(items)).toEqual({ room: 1, drinks: 10, video: 1 });
+  });
+
+  it("is added once and keeps an amount chosen later", async () => {
+    const { items, lead, subsequent } = await settle(
+      [item(drinks, 10)],
+      [room]
+    );
+
+    expect(amountsOf(items)).toEqual({ drinks: 10, room: 1 });
+    expect(subsequent[0]).toMatchObject({ bookable: room, mandatory: true });
+    expect(positionOf(items, "room").follows).toEqual([]);
+
+    subsequent[0].amount = 2;
+    await settleCheckoutItems(lead, subsequent, vi.fn());
+    expect(subsequent[0].amount).toBe(2);
+  });
+});
+
+describe("a synchronous mandatory add-on", () => {
+  const cleaning = offer("cleaning", [], { maxAmountPerBooking: 2 });
+  const room = offer("room", [synchronous("cleaning")], { amount: 10 });
+
+  it("has the amount of the position that requires it", async () => {
+    const { items } = await settle([item(room, 3), item(cleaning, 1)]);
+
+    expect(amountsOf(items)).toEqual({ room: 3, cleaning: 3 });
+    expect(positionOf(items, "cleaning").follows).toEqual(["room"]);
+  });
+
+  it("limits the position that requires it", async () => {
+    const { items } = await settle([item(room, 1)], [cleaning]);
+
+    expect(positionOf(items, "room").limit).toEqual({
+      max: 2,
+      perBooking: true,
+      bookable: cleaning,
+    });
+  });
+
+  it("sets the lead that an add-on requires, and gives its amount back", async () => {
+    const hall = offer("hall", [optional("drinks")], { amount: 20 });
+    const drinks = offer("drinks", [synchronous("hall")]);
+    const { lead, subsequent } = await settle([
+      item(hall, 1),
+      item(drinks, 10),
+    ]);
+
+    expect(lead.amount).toBe(10);
+    expect(positionOf([lead, ...subsequent], "hall").follows).toEqual([
+      "drinks",
+    ]);
+
+    subsequent.pop();
+    await settleCheckoutItems(lead, subsequent, vi.fn());
+    expect(lead.amount).toBe(1);
+  });
+
+  it("takes the largest amount and wins over a free one", async () => {
+    const { lead } = await settle([
+      item(offer("hall"), 1),
+      item(offer("video", [synchronous("hall")]), 1),
+      item(offer("drinks", [synchronous("hall")]), 10),
+      item(offer("screen", [free("hall")]), 12),
+    ]);
+
+    expect(lead.amount).toBe(10);
+  });
+
+  it("leaves the first of two that require each other to choose", async () => {
+    const { items } = await settle([
+      item(offer("a", [synchronous("b")]), 2),
+      item(offer("b", [synchronous("a")]), 7),
+    ]);
+
+    expect(amountsOf(items)).toEqual({ a: 2, b: 2 });
+    expect(positionOf(items, "a").follows).toEqual([]);
+    expect(positionOf(items, "b").follows).toEqual(["a"]);
+  });
+});
+
+describe("the items of a checkout", () => {
+  it("gain the add-ons an add-on requires and lose them with it", async () => {
+    const drinks = offer("drinks", [synchronous("glasses")]);
+    const { items, lead, subsequent } = await settle(
+      [item(offer("room", [optional("drinks")]), 1), item(drinks, 4)],
+      [offer("glasses", [synchronous("cart")]), offer("cart")]
+    );
+
+    expect(amountsOf(items)).toEqual({
+      room: 1,
+      drinks: 4,
+      glasses: 4,
+      cart: 4,
+    });
+
+    subsequent.shift();
+    await settleCheckoutItems(lead, subsequent, vi.fn());
+    expect(subsequent).toEqual([]);
+  });
+
+  it("keep one the customer chose once nothing requires it", async () => {
+    const video = offer("video");
+    const { lead, subsequent } = await settle([
+      item(offer("room"), 1),
+      item(video, 2),
+      item(offer("screen", [synchronous("video")]), 5),
+    ]);
+    expect(subsequent[0]).toMatchObject({ amount: 5, mandatory: true });
+
+    subsequent.pop();
+    await settleCheckoutItems(lead, subsequent, vi.fn());
+    expect(subsequent[0]).toMatchObject({ amount: 2, mandatory: false });
+  });
+
+  it("leave out a mandatory add-on out of reach", async () => {
+    const { items } = await settle([
+      item(offer("room", [synchronous("gone")]), 1),
+    ]);
+
+    expect(amountsOf(items)).toEqual({ room: 1 });
+  });
+
+  it("keep an invalid entry for the backend to refuse", async () => {
+    const { lead } = await settle([item(offer("room"), "")]);
+
+    expect(lead.amount).toBe("");
+  });
+});

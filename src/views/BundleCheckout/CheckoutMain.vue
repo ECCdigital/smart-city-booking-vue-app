@@ -108,6 +108,7 @@ import ToastService from "@/services/ToastService";
 import { isTimeDependentBookable } from "@/utils/bookableBookingMode";
 import { formatCheckoutValidationError } from "@/utils/checkoutErrors";
 import { isOutOfReach } from "@/services/api/apiErrorMessage";
+import { settleCheckoutItems } from "@/utils/checkoutCart";
 
 export default {
   name: "CheckoutMain",
@@ -262,7 +263,8 @@ export default {
         query: {
           tenant: this.tenant,
           id: this.leadItem.bookableId,
-          amount: this.leadItem.amount,
+          // Its own amount, where an add-on sets it here.
+          amount: this.leadItem.chosenAmount ?? this.leadItem.amount,
           timeBegin: this.timeBegin,
           timeEnd: this.timeEnd,
         },
@@ -433,12 +435,13 @@ export default {
       return stepsToReturn;
     },
 
-    removeSubsequentItem(bookableId) {
+    async removeSubsequentItem(bookableId) {
       const index = this.subsequentItems.findIndex(
         (item) => item.bookableId === bookableId
       );
       if (index !== -1) {
         this.subsequentItems.splice(index, 1);
+        await this.validateItems();
       }
     },
 
@@ -567,15 +570,20 @@ export default {
       }
     },
 
+    async fetchBookable(bookableId) {
+      const { data } = await ApiBookablesService.getPublicBookable(
+        bookableId,
+        this.tenant
+      );
+      return data;
+    },
+
     async fetchSubsequentBookables() {
       try {
         for (const bookableItem of this.subsequentItems) {
-          const { data } = await ApiBookablesService.getPublicBookable(
-            bookableItem.bookableId,
-            this.tenant
+          bookableItem.bookable = await this.fetchBookable(
+            bookableItem.bookableId
           );
-
-          bookableItem.bookable = data;
         }
       } catch (error) {
         this.subsequentItems.forEach((item) => (item.bookable = null));
@@ -586,6 +594,11 @@ export default {
       const check = {};
       this.runningChecks++;
       try {
+        await settleCheckoutItems(
+          this.leadItem,
+          this.subsequentItems,
+          this.fetchBookable
+        );
         await this.runPriceCheck(check);
       } finally {
         this.runningChecks--;
@@ -658,14 +671,9 @@ export default {
     },
 
     async addSubsequentItem(item) {
-      const { data } = await ApiBookablesService.getPublicBookable(
-        item.bookableId,
-        this.tenant
-      );
-
       const bookableItem = {
         ...item,
-        bookable: data,
+        bookable: await this.fetchBookable(item.bookableId),
         regularPriceEur: null,
         userPriceEur: null,
         regularGrossPriceEur: null,

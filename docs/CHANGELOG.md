@@ -17,6 +17,16 @@ Every release `v<major>.<minor>.<patch>` is tagged on its branch `version/<major
 -   Visibility of media explained and out of the way ([ECCdigital/tickets#181](https://github.com/ECCdigital/tickets/issues/181)): the upload in the Mediathek has a gear instead of the field „Sichtbarkeit“, and a lock with „intern“ while that is chosen; the choice holds until the Mediathek is left or the tenant changes. The choice and the detail panel explain both values, „intern“ by library. A medium of an offer with a publication wish or of a legal document of the tenant cannot turn „intern“: „Sichtbarkeit nicht änderbar“ lists the usages, a legal document as „Rechtsdokument“ with a link to it. „Dateien hierher ziehen …“ takes two lines at most from 1264 px on. Needs the backend from the same ticket
 -   „Buchung stornieren“ ([ECCdigital/tickets#1709](https://github.com/ECCdigital/tickets/issues/1709)): opens with the signed link of the mail and no longer asks for the name. It shows booking and expected refund and asks for the reason and, where the booking is paid, the bank details. Needs the backend with ECCdigital/tickets#1707
 -   „Stornierung bestätigen“ ([ECCdigital/tickets#1710](https://github.com/ECCdigital/tickets/issues/1710)): shows booking and refund and cancels on the click only, not on opening. It stays on instances with a storefront for mails already sent
+Needs backend 4.7 for the amount of mandatory Zusatzobjekte.
+
+### Added
+
+-   Amount of a mandatory Zusatzobjekt ([ECCdigital/tickets#250](https://github.com/ECCdigital/tickets/issues/250)): a „verpflichtend“ entry under „Zusatzobjekte“ has the setting „Menge“, „synchron mit diesem Buchungsobjekt“ (the default, also for existing entries) or „frei wählbar“. It is stored as `freeAmount` of the entry
+
+### Changed
+
+-   The checkout, also of a series, shows and checks the amounts the backend books ([ECCdigital/tickets#250](https://github.com/ECCdigital/tickets/issues/250)): mandatory Zusatzobjekte, also those a Zusatzobjekt requires, are in the summary from the start. A synchronous one has the amount of the item that requires it, the largest of several, also where it is the bookable the checkout began with; its amount is locked and a hint names what it follows („Anzahl richtet sich nach: …“). One set free is chosen from 1 on
+-   Every item of the checkout's summary stops at its limit, not only the first. A limit of a synchronous Zusatzobjekt („Verfügbare Anzahl“, „Höchstmenge je Buchung“) also caps the item it follows, so a Zusatzobjekt with a small limit allows less than before
 
 ### Fixed
 

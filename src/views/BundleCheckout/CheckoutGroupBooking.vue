@@ -72,6 +72,7 @@ import ApiCouponService from "@/services/api/ApiCouponService";
 import BookingSidebar from "@/views/BundleCheckout/BookingSidebar.vue";
 import ToastService from "@/services/ToastService";
 import { isTimeDependentBookable } from "@/utils/bookableBookingMode";
+import { settleCheckoutItems } from "@/utils/checkoutCart";
 import {
   checkoutUploadErrorKey,
   checkoutUploadFieldsOfItems,
@@ -341,18 +342,7 @@ export default {
         this.subsequentItems.splice(index, 1);
       }
 
-      for (const bookingAttempt of this.bookingAttempts) {
-        const itemIndex = bookingAttempt.bookableItems.findIndex(
-          (item) => item.bookableId === bookableId
-        );
-        if (itemIndex !== -1) {
-          bookingAttempt.bookableItems.splice(itemIndex, 1);
-        }
-      }
-
-      if (this.bookingAttempts.length > 0) {
-        await this.validateItems(this.bookingAttempts);
-      }
+      await this.validateItems(this.bookingAttempts);
     },
 
     buildBookingAttemptBookableItems() {
@@ -360,6 +350,39 @@ export default {
         this.createBookableItem(this.leadItem),
         ...this.subsequentItems.map((item) => this.createBookableItem(item)),
       ];
+    },
+
+    /**
+     * Adds the mandatory add-ons and sets the amounts as the backend books
+     * them, in every date alike. An item a date has keeps its price.
+     */
+    async settleItems(bookingAttempts) {
+      await settleCheckoutItems(
+        this.leadItem,
+        this.subsequentItems,
+        this.fetchBookable
+      );
+      for (const attempt of bookingAttempts) {
+        attempt.bookableItems = [this.leadItem, ...this.subsequentItems].map(
+          (item) => {
+            const existing = attempt.bookableItems.find(
+              ({ bookableId }) => bookableId === item.bookableId
+            );
+            if (!existing) return this.createBookableItem(item);
+            existing.amount = item.amount;
+            existing.mandatory = item.mandatory ?? false;
+            return existing;
+          }
+        );
+      }
+    },
+
+    async fetchBookable(bookableId) {
+      const { data } = await ApiBookablesService.getPublicBookable(
+        bookableId,
+        this.tenantId
+      );
+      return data;
     },
 
     async continueFromAdditionalBookables() {
@@ -371,18 +394,14 @@ export default {
     },
 
     async addSubsequentItem(item) {
+      const bookable = await this.fetchBookable(item.bookableId);
       if (this.subsequentItems.some((i) => i.bookableId === item.bookableId)) {
         return;
       }
 
-      const { data } = await ApiBookablesService.getPublicBookable(
-        item.bookableId,
-        this.tenantId
-      );
-
       const bookableItem = {
         ...item,
-        bookable: data,
+        bookable,
         valid: null,
         regularPriceEur: null,
         userPriceEur: null,
@@ -391,13 +410,6 @@ export default {
       };
 
       this.subsequentItems.push(bookableItem);
-
-      for (const bookingAttempt of this.bookingAttempts) {
-        bookingAttempt.bookableItems.push(
-          this.createBookableItem(bookableItem)
-        );
-      }
-
       await this.validateItems(this.bookingAttempts);
     },
 
@@ -720,6 +732,7 @@ export default {
       const check = {};
       this.runningChecks++;
       try {
+        await this.settleItems(bookingAttempts);
         await this.runPriceCheck(bookingAttempts, check);
       } finally {
         this.runningChecks--;

@@ -19,9 +19,9 @@ function leadItem(bookable, amount = 1) {
   };
 }
 
-async function mountSelector(item) {
+async function mountSelector(item, subsequentItems = []) {
   const wrapper = mountComponent(CheckoutAmountSelector, {
-    propsData: { leadItem: item },
+    propsData: { leadItem: item, subsequentItems },
   });
   await flushPromises();
   return wrapper;
@@ -79,6 +79,49 @@ describe("CheckoutAmountSelector", () => {
     );
     expect(wrapper.text()).toContain("Maximal sind 10 Quadratmeter möglich");
     expect(wrapper.text()).not.toContain("je Buchung");
+  });
+
+  /** A mandatory add-on's limits bind too (ECCdigital/tickets#250). */
+  it("stops at the Höchstmenge of a synchronous add-on and names it", async () => {
+    const item = leadItem(
+      {
+        amount: 100,
+        checkoutBookableIds: [{ bookableId: "floor", mandatory: true }],
+      },
+      3
+    );
+    const wrapper = await mountSelector(item, [
+      {
+        bookableId: "floor",
+        amount: 3,
+        bookable: { id: "floor", title: "Boden", maxAmountPerBooking: 2 },
+      },
+    ]);
+
+    expect(wrapper.text()).toContain(
+      "Von Boden können höchstens 2 Stück je Buchung gebucht werden."
+    );
+    plus(wrapper).click();
+    await flushPromises();
+    expect(item.amount).toBe(3);
+  });
+
+  it("locks the amount while it follows an add-on", async () => {
+    const item = leadItem({ amount: 100 }, 10);
+    const wrapper = await mountSelector(item, [
+      {
+        bookableId: "drinks",
+        amount: 10,
+        bookable: {
+          id: "drinks",
+          title: "Getränke",
+          checkoutBookableIds: [{ bookableId: "b1", mandatory: true }],
+        },
+      },
+    ]);
+
+    expect(wrapper.find("input").attributes("disabled")).toBe("disabled");
+    expect(wrapper.text()).toContain("Anzahl richtet sich nach: Getränke");
   });
 
   it("takes an unlimited capacity of 0 as no limit", async () => {

@@ -847,6 +847,9 @@
         "empty": "Es sind keine Einträge vorhanden.",
         "add-placeholder": "Ein weiteres Buchungsobjekt hinzufügen",
         "mandatory": "verpflichtend",
+        "amount": "Menge",
+        "amount-synchronous": "synchron mit diesem Buchungsobjekt",
+        "amount-free": "frei wählbar",
         "missing": "Buchungsobjekt nicht vorhanden",
         "missing-id": "ID: {id}",
         "missing-mandatory": "Dieses Buchungsobjekt ist nicht buchbar, bis Sie den Eintrag entfernen."
@@ -3672,7 +3675,8 @@
     },
     "amountLimit": {
       "perBooking": "Von {title} können höchstens {max} {unit} je Buchung gebucht werden.",
-      "perBookingCaption": "Höchstmenge je Buchung: {max} {unit}"
+      "perBookingCaption": "Höchstmenge je Buchung: {max} {unit}",
+      "follows": "Anzahl richtet sich nach: {items}"
     },
     "block_period": {
       "unavailable": {
