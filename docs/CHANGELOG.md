@@ -26,6 +26,14 @@ Needs backend 4.5.0 and Storefront 1.4.0, rolled out together; see the backend's
 -   The transitions of a booking and a series (Freigeben, Als bezahlt markieren, Ablehnen / Stornieren, Widerruf akzeptieren, Wiederherstellen) need „Alle bearbeiten“ for bookings (`manageBookings.updateAny`), as in the backend ([ECCdigital/tickets#836](https://github.com/ECCdigital/tickets/issues/836), [ECCdigital/tickets#837](https://github.com/ECCdigital/tickets/issues/837)). With only „Eigene bearbeiten“ the list, calendar, Kanban, booking page and series page offered them on an own booking, and the backend refused with 403. „Bearbeiten“ is unchanged. Characterisation tests changed: the booking page and series page gate the transitions on `allowTransition` instead of `allowUpdate`
 -   A release builds its Docker image again ([ECCdigital/tickets#1319](https://github.com/ECCdigital/tickets/issues/1319)): `docker-publish.yml` runs on GitHub's `ubuntu-latest` unless the self-hosted runner is chosen on a manual start. Before, a release left the runner empty and the workflow failed before it started, and a manual start preset the self-hosted runner, which is offline
 
+## [4.4.3] — 2026-12-15
+
+### Fixed
+
+-   The image builds again: the BFF's Node in the runtime image (nginx:alpine, Alpine 3.24) is pinned to `nodejs=24.24.0-r0`, as Alpine no longer offers 24.22.3-r0 ([ECCdigital/tickets#1648](https://github.com/ECCdigital/tickets/issues/1648))
+-   The access log of nginx names paths without their query ([ECCdigital/tickets#1433](https://github.com/ECCdigital/tickets/issues/1433)), in the request and in the referer. Before, the SSO ticket, the OIDC code and the tokens of reset and invitation links stood in it
+-   A release builds its Docker image again ([ECCdigital/tickets#1319](https://github.com/ECCdigital/tickets/issues/1319)): `docker-publish.yml` runs on GitHub's `ubuntu-latest` unless the self-hosted runner is chosen on a manual start. Before, a release left the runner empty and the workflow failed before it started, and a manual start preset the self-hosted runner, which is offline
+
 ## [4.4.2] — 2026-11-20
 
 ### Changed
