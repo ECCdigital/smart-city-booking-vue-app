@@ -155,6 +155,7 @@
       "customer_upload_already_reviewed": "Dieser Nachweis wurde inzwischen schon geprüft. Bitte laden Sie die Seite neu.",
       "customer_upload_field_not_reviewed": "Dieses Feld ist nicht geprüft oder hat noch ungeprüfte Nachweise.",
       "customer_upload_nothing_missing": "Für diese Buchung fehlt kein Pflicht-Nachweis mehr.",
+      "booking_ended": "Diese Buchung ist vorbei und lässt sich nicht mehr stornieren.",
       "withdrawal_request_changed": "Die Widerrufsanfrage hat sich inzwischen geändert. Bitte prüfen Sie die aktuelle Anfrage."
     },
     "not-found-codes": {
@@ -167,6 +168,9 @@
       "customer_upload_not_found": "Der Nachweis wurde nicht gefunden. Bitte laden Sie die Seite neu."
     },
     "bad-request-codes": {
+      "reason_required": "Bitte geben Sie einen Grund an.",
+      "iban_invalid": "Diese IBAN ist ungültig.",
+      "bic_invalid": "Dieser BIC ist ungültig.",
       "customer_upload_settings_invalid": "Die Einstellungen zu Nachweisen sind ungültig.",
       "customer_upload_limit_out_of_range": "Eine Grenze für Nachweise muss eine ganze Zahl von 1 bis {max} sein.",
       "customer_upload_reason_missing": "Bitte nennen Sie einen Grund.",
@@ -2519,24 +2523,170 @@
       }
     },
     "userCancellation": {
-      "alreadyCancelled": "Diese Buchung wurde bereits storniert.",
-      "disabledByPolicy": "Diese Buchung kann nicht vom Buchenden storniert werden. Bitte wenden Sie sich an den Anbieter, falls Sie eine Stornierung wünschen.",
+      "bookingNumber": "Buchung #{id}",
+      "dates": {
+        "showAll": "Alle {count} Termine anzeigen",
+        "showLess": "Weniger anzeigen",
+        "untimed": "Ohne festen Zeitraum",
+        "reason": {
+          "cancelled": "Bereits storniert.",
+          "rejected": "Die Buchungsanfrage wurde abgelehnt.",
+          "withdrawn": "Widerrufen.",
+          "ended": "Der Termin ist vorbei.",
+          "policy": "Dieser Termin kann nicht vom Buchenden storniert werden. Bitte wenden Sie sich an den Anbieter.",
+          "replaced": "Für diesen Termin gibt es eine neuere Stornoanfrage. Bitte nutzen Sie den Link aus der E-Mail dazu.",
+          "dropped": "Für diesen Termin gilt die Stornoanfrage nicht mehr. Bitte stellen Sie eine neue.",
+          "unconfirmed": "Ob dieser Termin storniert ist, steht nicht fest. Bitte wenden Sie sich an den Anbieter, wenn Sie dazu keine E-Mail bekommen.",
+          "unknown": "Dieser Termin lässt sich nicht mehr stornieren."
+        }
+      },
+      "notice": {
+        "invalid": {
+          "title": "Link ungültig",
+          "text": "Dieser Link gilt nicht. Bitte nutzen Sie den Link aus Ihrer letzten E-Mail zur Buchung."
+        },
+        "outdated": {
+          "title": "Link gilt nicht mehr",
+          "text": "Über diesen Link gibt es nichts mehr zu bestätigen: Die Buchung ist schon storniert, oder die Stornoanfrage wurde ersetzt oder entfernt. Haben Sie danach eine neue Stornoanfrage gestellt, nutzen Sie bitte den Link aus Ihrer letzten E-Mail."
+        },
+        "requested": {
+          "title": "Neuer Link angefordert",
+          "text": "Wenn sich die Buchung online stornieren lässt, ist ein neuer Link an die E-Mail-Adresse der Buchung unterwegs. Kommt keine E-Mail an, sehen Sie bitte im Spam-Ordner nach oder wenden Sie sich an den Anbieter."
+        },
+        "error": {
+          "title": "Buchung nicht geladen",
+          "text": "Die Buchung konnte gerade nicht geladen werden. Bitte versuchen Sie es später noch einmal."
+        },
+        "cancelled": {
+          "title": "Buchung bereits storniert",
+          "text": "Diese Buchung wurde bereits storniert. Sie müssen nichts weiter tun."
+        },
+        "rejected": {
+          "title": "Buchungsanfrage abgelehnt",
+          "text": "Diese Buchungsanfrage wurde abgelehnt. Eine Stornierung ist nicht nötig."
+        },
+        "withdrawn": {
+          "title": "Buchung widerrufen",
+          "text": "Diese Buchung wurde widerrufen. Eine Stornierung ist nicht nötig."
+        },
+        "ended": {
+          "title": "Buchung vorbei",
+          "text": "Diese Buchung ist vorbei und lässt sich nicht mehr stornieren."
+        },
+        "policy": {
+          "title": "Stornierung hier nicht möglich",
+          "text": "Diese Buchung kann nicht vom Buchenden storniert werden. Bitte wenden Sie sich an den Anbieter, falls Sie eine Stornierung wünschen."
+        },
+        "blocked": {
+          "title": "Stornierung nicht mehr möglich",
+          "text": "Diese Buchung lässt sich nicht mehr stornieren."
+        },
+        "none": {
+          "title": "Kein Termin mehr zu stornieren",
+          "text": "Über diesen Link lässt sich kein Termin mehr stornieren. Den Grund lesen Sie bei den Terminen."
+        }
+      },
+      "newLink": {
+        "hint": "Oder fordern Sie einen neuen Link an. Er geht an die E-Mail-Adresse der Buchung.",
+        "action": "Neuen Link anfordern",
+        "failed": "Der Link konnte nicht angefordert werden. Bitte versuchen Sie es erneut."
+      },
+      "request": {
+        "title": "Buchung stornieren",
+        "loading": "Buchung wird geladen …",
+        "retry": "Erneut versuchen",
+        "intro": "Nach dem Absenden erhalten Sie eine E-Mail. Storniert wird erst, wenn Sie den Link darin bestätigen.",
+        "open": {
+          "title": "Stornoanfrage offen",
+          "text": "Für diese Buchung wartet schon eine Stornoanfrage auf Ihre Bestätigung per E-Mail. Eine neue ersetzt sie: Dann gilt nur noch der Link aus der neuen E-Mail.",
+          "textDate": "Für diesen Termin wartet schon eine Stornoanfrage auf Ihre Bestätigung per E-Mail. Eine neue ersetzt sie an diesem Termin: Dafür gilt dann nur noch der Link aus der neuen E-Mail.",
+          "textSeries": "Für mindestens einen dieser Termine wartet schon eine Stornoanfrage auf Ihre Bestätigung per E-Mail. Eine neue ersetzt sie an allen Terminen, die unten stehen: Dafür gilt dann nur noch der Link aus der neuen E-Mail."
+        },
+        "scope": {
+          "legend": "Was möchten Sie stornieren?",
+          "booking": "Dieser Termin",
+          "series": "Ganze Serie",
+          "seriesHint": "{count} Termine, die sich noch stornieren lassen",
+          "dates": "Termine der Serie, die storniert werden sollen",
+          "seriesOnly": "Andere Termine der Serie lassen sich noch stornieren, hier nur zusammen."
+        },
+        "seriesChanged": {
+          "offered": "Bei der Serie hat sich inzwischen etwas geändert. Die Stornoanfrage wurde nicht gesendet. Bitte prüfen Sie die Termine und senden Sie die Anfrage erneut.",
+          "bookingOnly": "Bei der Serie hat sich inzwischen etwas geändert. Die Stornoanfrage wurde nicht gesendet. Sie können hier nur noch diesen Termin stornieren.",
+          "gone": "Bei der Serie hat sich inzwischen etwas geändert. Die Stornoanfrage wurde nicht gesendet. Die ganze Serie lässt sich nicht mehr zusammen stornieren.",
+          "unread": "Bei der Serie hat sich inzwischen etwas geändert. Die Stornoanfrage wurde nicht gesendet. Bitte versuchen Sie es erneut."
+        },
+        "reason": "Grund",
+        "reasonPlaceholder": "Zum Beispiel: Termin verschoben, Veranstaltung abgesagt.",
+        "bank": {
+          "title": "Bankverbindung für die Erstattung",
+          "hint": "Die Buchung ist bezahlt. Wie möchten Sie die Rückzahlung klären?",
+          "hintSeries": "Die Termine sind bezahlt. Wie möchten Sie die Rückzahlung klären?",
+          "form": "Bankverbindung jetzt angeben",
+          "formHint": "Alle Felder sind optional. Mit IBAN geht die Rückzahlung schneller.",
+          "email": "Klärung per E-Mail",
+          "emailHint": "Der Anbieter meldet sich wegen der Rückzahlung bei Ihnen.",
+          "accountHolder": "Kontoinhaber",
+          "iban": "IBAN",
+          "bic": "BIC",
+          "bankName": "Bank"
+        },
+        "submit": "Stornierung anfragen",
+        "submitSeries": "Stornierung der Serie anfragen",
+        "failed": "Die Stornoanfrage konnte nicht gesendet werden. Bitte versuchen Sie es erneut.",
+        "sent": {
+          "title": "Bitte bestätigen Sie die Stornierung",
+          "text": "Ihre Buchung ist noch nicht storniert. Wir haben eine E-Mail an die Mail-Adresse der Buchung geschickt. Storniert wird erst, wenn Sie den Link darin bestätigen.",
+          "textSeries": "Die Termine der Serie sind noch nicht storniert. Wir haben eine E-Mail an die Mail-Adresse der Buchung geschickt. Storniert wird erst, wenn Sie den Link darin bestätigen."
+        }
+      },
+      "confirm": {
+        "title": "Stornierung bestätigen",
+        "loading": "Buchung wird geladen …",
+        "retry": "Erneut versuchen",
+        "intro": "Ihre Buchung ist noch nicht storniert. Storniert wird erst, wenn Sie hier bestätigen.",
+        "introSeries": "Ihre Termine sind noch nicht storniert. Storniert wird erst, wenn Sie hier bestätigen.",
+        "dates": {
+          "toCancel": "Diese Termine werden storniert",
+          "leftOut": "Diese Termine werden nicht storniert",
+          "cancelled": "Storniert",
+          "alreadyCancelled": "Bereits storniert",
+          "unconfirmed": "Nicht bestätigt",
+          "left": "Noch nicht storniert",
+          "notCancelled": "Nicht storniert"
+        },
+        "refund": {
+          "paid": "Bezahlte Termine",
+          "unpaid": "Noch nicht bezahlte Termine"
+        },
+        "changed": "Inzwischen hat sich etwas geändert, deshalb wurde eben nichts storniert. Bitte prüfen Sie die Angaben und bestätigen Sie erneut.",
+        "partial": {
+          "title": "Nicht alle Termine sind storniert",
+          "text": "Ein Teil der Termine konnte gerade nicht storniert werden. Sie können diese Termine hier noch einmal bestätigen."
+        },
+        "submit": "Jetzt stornieren",
+        "submitRest": "Übrige Termine stornieren",
+        "failed": "Die Stornierung konnte nicht bestätigt werden. Bitte versuchen Sie es erneut.",
+        "done": {
+          "title": "Buchung storniert",
+          "receipt": "Ihre Buchung ist storniert. Den Stornobeleg erhalten Sie per E-Mail.",
+          "free": "Ihre Buchung ist storniert. Eine Bestätigung erhalten Sie per E-Mail."
+        },
+        "doneSeries": {
+          "title": "Termine storniert",
+          "receipt": "Den Stornobeleg erhalten Sie per E-Mail.",
+          "free": "Eine Bestätigung erhalten Sie per E-Mail."
+        }
+      },
       "payment": {
         "free": "Kostenfreie Buchung",
         "paid": "Bereits bezahlt: {amount}",
         "unpaid": "Noch nicht bezahlt",
         "refund": "Sie bekommen voraussichtlich {amount} zurück.",
         "noRefund": "Sie bekommen nichts zurück.",
-        "refundUnknown": "Betrag unbekannt: Die Erstattung lässt sich gerade nicht berechnen. Sie bekommen trotzdem zurück, was die Stornierungsregeln vorsehen.",
         "feeDue": "Ein Betrag von voraussichtlich {amount} bleibt noch zu zahlen.",
-        "feeUnknown": "Betrag unbekannt: Der noch ausstehende Betrag lässt sich gerade nicht berechnen. Er richtet sich trotzdem nach den Stornierungsregeln.",
         "settled": "Es fallen für Sie keine Kosten an.",
-        "dropped": "Es fallen für Sie voraussichtlich keine Kosten an.",
-        "request": {
-          "paid": "Buchung bereits bezahlt",
-          "refund": "Ihre Buchungsanfrage wird kostenfrei storniert. Sie bekommen den vollständigen Betrag von {amount} zurück.",
-          "settled": "Ihre Buchungsanfrage wird kostenfrei storniert. Es fallen für Sie keine Kosten an."
-        }
+        "dropped": "Es fallen für Sie voraussichtlich keine Kosten an."
       }
     },
     "cancellationRefund": {
@@ -2589,7 +2739,6 @@
       "groupPolicyMixed": "Pro Termin (chronologisch nach Buchungsbeginn) können unterschiedliche Erstattungswerte gelten. Ohne Überschreibung werden die Einzelwerte je Termin angewendet.",
       "rejectionAudit": "Die Anfrage wurde abgelehnt. Das Ablehnen war für den Buchenden kostenfrei: Es wurde kein Betrag einbehalten.",
       "previewError": "Die Erstattungsvorschau konnte nicht geladen werden.",
-      "previewErrorUnpaid": "Der noch ausstehende Betrag lässt sich gerade nicht berechnen.",
       "finalAmountHint": "Der endgültige Erstattungsbetrag wird zum Zeitpunkt Ihrer Bestätigung berechnet.",
       "finalAmountHintUnpaid": "Der endgültige Betrag wird zum Zeitpunkt Ihrer Bestätigung berechnet.",
       "cancelGroup": "Gesamte Serie stornieren",

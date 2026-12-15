@@ -14,6 +14,7 @@ import {
   endAdminSession,
   isAdminLoginPath,
   isPublicAuthPath,
+  needsNoSignIn,
   pathLikelyRequiresAuth,
   subscribeSessionEnded,
 } from "@/services/auth/sessionSync";
@@ -50,7 +51,7 @@ Vue.filter("time", (time, timeStyle, locale) => {
 });
 
 function isSilentSsoEnabled() {
-  return process.env.VUE_APP_SILENT_SSO_ENABLED === "true";
+  return process.env.VUE_APP_SILENT_SSO_ENABLED === "true" && !needsNoSignIn();
 }
 
 async function bootstrap() {

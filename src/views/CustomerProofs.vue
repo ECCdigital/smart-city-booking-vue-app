@@ -138,14 +138,14 @@
 <script>
 import CustomerProofField from "@/components/Booking/CustomerProofField.vue";
 import CustomerProofSeriesField from "@/components/Booking/CustomerProofSeriesField.vue";
+import signedLinkPage from "@/mixins/signedLinkPage";
 import ApiBookingService from "@/services/api/ApiBookingService";
 import FormatService from "@/services/FormatService";
 import {
   customerProofLinkRefusalOf,
   customerUploadLinkTarget,
 } from "@/utils/customerUploads";
-
-const one = (value) => (Array.isArray(value) ? value[0] : value);
+import { oneOf } from "@/utils/routeQuery";
 
 /**
  * The page „Nachweise einreichen“ for an instance without a storefront: the
@@ -156,19 +156,17 @@ const one = (value) => (Array.isArray(value) ? value[0] : value);
  * the dates chosen for it.
  * The customer hands proofs in, replaces and deletes them until they are
  * checked, and hands in anew after a rejection - until the booking ends.
- * The link is the key to the booking: the page sends no referrer and asks
- * search engines to keep away.
  */
 export default {
   name: "CustomerProofs",
   components: { CustomerProofField, CustomerProofSeriesField },
+  mixins: [signedLinkPage],
   data() {
     return {
       loading: true,
       refusal: null,
       tenant: { id: "", name: "" },
       bookings: [],
-      addedMeta: [],
     };
   },
   computed: {
@@ -176,10 +174,10 @@ export default {
       return process.env.BASE_URL + "/app-logo.png";
     },
     link() {
-      return one(this.$route.query.link) ?? "";
+      return oneOf(this.$route.query.link) ?? "";
     },
     targetFieldId() {
-      return one(this.$route.query.field) ?? null;
+      return oneOf(this.$route.query.field) ?? null;
     },
     target() {
       return customerUploadLinkTarget(this.link);
@@ -207,12 +205,7 @@ export default {
     },
   },
   created() {
-    this.addMeta("referrer", "no-referrer");
-    this.addMeta("robots", "noindex, nofollow");
     this.load();
-  },
-  beforeDestroy() {
-    this.addedMeta.forEach((element) => element.remove());
   },
   methods: {
     fieldsOf(booking) {
@@ -241,13 +234,6 @@ export default {
     /** Where the fields of `booking` hand in: the tenant of the link. */
     targetOf(booking) {
       return { tenantId: this.target.tenantId, bookingId: booking.id };
-    },
-    addMeta(name, content) {
-      const element = document.createElement("meta");
-      element.name = name;
-      element.content = content;
-      document.head.appendChild(element);
-      this.addedMeta.push(element);
     },
     async load() {
       this.refusal = null;

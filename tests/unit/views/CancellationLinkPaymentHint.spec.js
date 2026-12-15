@@ -4,9 +4,7 @@ import { flushPromises } from "@tests/unit/support/api";
 
 vi.mock("@/services/api/ApiBookingService", () => ({
   default: {
-    getBookingStatus: vi.fn(),
-    verifyBookingOwnership: vi.fn(),
-    getPublicCancellationRefundPreview: vi.fn(),
+    getCancellationRequestView: vi.fn(),
     getHookCancellationRefundPreview: vi.fn(),
     requestRejectBooking: vi.fn(),
     releaseBookingHook: vi.fn(),
@@ -26,21 +24,31 @@ const PREVIEW = {
   hoursBeforeStart: 290,
 };
 
-function statusEntry(status) {
-  return {
+/** The confirmation page: the preview of the request says whether it is paid. */
+async function mountVerify(status, preview = PREVIEW) {
+  const paid = status === "confirmed";
+  ApiBookingService.getHookCancellationRefundPreview.mockResolvedValue({
+    ...preview,
     bookingId: "bk-1",
-    priceEur: 40,
-    status,
-    cancellationPolicy: { userCancellable: true, contactHint: "" },
-  };
-}
-
-/** The confirmation page of the mail's link: the hook id gates the preview. */
-async function mountVerify(status) {
-  ApiBookingService.getBookingStatus.mockResolvedValue({
-    data: [statusEntry(status)],
+    tenantName: "Amt",
+    paid,
+    cancellable: true,
+    bookings: [
+      {
+        id: "bk-1",
+        tenantId: "tenant-1",
+        title: "Saal",
+        bookableTitles: ["Saal"],
+        timeBegin: null,
+        timeEnd: null,
+        status,
+        paid,
+        cancellable: true,
+        blockedReason: null,
+        refundPreview: preview,
+      },
+    ],
   });
-  ApiBookingService.getHookCancellationRefundPreview.mockResolvedValue(PREVIEW);
   const wrapper = mountComponent(VerifyRejectBooking, {
     propsData: { tenantId: "tenant-1" },
     mocks: { $route: { query: { id: "bk-1", hookId: "hook-1" } } },
@@ -50,23 +58,29 @@ async function mountVerify(status) {
   return wrapper;
 }
 
-/** The request page: the preview loads once the name is entered. */
-async function mountRequest(status) {
-  ApiBookingService.getBookingStatus.mockResolvedValue({
-    data: [statusEntry(status)],
+/** The request page: the view of the signed link says whether it is paid. */
+async function mountRequest(status, preview = PREVIEW) {
+  ApiBookingService.getCancellationRequestView.mockResolvedValue({
+    booking: {
+      id: "bk-1",
+      tenantId: "tenant-1",
+      title: "Saal",
+      bookableTitles: ["Saal"],
+      timeBegin: null,
+      timeEnd: null,
+    },
+    tenantName: "Amt",
+    paid: status === "confirmed",
+    cancellable: true,
+    blockedReason: null,
+    contactHint: null,
+    refundPreview: preview,
+    openRequest: false,
   });
-  ApiBookingService.verifyBookingOwnership.mockResolvedValue({ status: 200 });
-  ApiBookingService.getPublicCancellationRefundPreview.mockResolvedValue(
-    PREVIEW
-  );
   const wrapper = mountComponent(RequestRejectBooking, {
     propsData: { tenantId: "tenant-1" },
-    mocks: { $route: { query: { id: "bk-1" } } },
+    mocks: { $route: { query: { id: "bk-1", token: "eyJ0.c2ln" } } },
   });
-  await flushPromises();
-  const name = wrapper.find("input[type='text']");
-  await name.setValue("Erika Muster");
-  await name.trigger("blur");
   await flushPromises();
   await wrapper.vm.$nextTick();
   return wrapper;
@@ -111,6 +125,47 @@ describe.each([
     expect(text).not.toContain("zurück");
   });
 
+  it("tells who only requested the booking of the fee, as before payment", async () => {
+    const wrapper = await mount("requested");
+    const text = wrapper.text();
+
+    expect(text).toContain("Noch nicht bezahlt");
+    expect(text).toContain("Ein Betrag von voraussichtlich 10,00");
+    expect(text).toContain("bleibt noch zu zahlen.");
+    expect(text).toContain("Noch ausstehend");
+    expect(text).not.toContain("Erstattung");
+    expect(text).not.toContain("zurück");
+  });
+
+  it("says an unpaid booking without a fee leaves nothing to pay", async () => {
+    const wrapper = await mount("requested", {
+      ...PREVIEW,
+      refundAmountEur: 40,
+      cancellationFeeEur: 0,
+      suggestedRefundPercentage: 100,
+    });
+    const text = wrapper.text();
+
+    expect(text).toContain("Noch nicht bezahlt");
+    expect(text).toContain(
+      "Es fallen für Sie voraussichtlich keine Kosten an."
+    );
+    expect(text).not.toContain("bleibt noch zu zahlen");
+  });
+
+  // Hint and panel name the same amount: the preview's, not price less refund.
+  it("names the outstanding amount of the preview", async () => {
+    const wrapper = await mount("payment_due", {
+      ...PREVIEW,
+      refundAmountEur: 28.5,
+      cancellationFeeEur: 9.5,
+    });
+    const text = wrapper.text();
+
+    expect(text).toContain("Ein Betrag von voraussichtlich 9,50");
+    expect(text).not.toContain("11,50");
+  });
+
   it("puts the note on the final amount last, right above the button", async () => {
     const wrapper = await mount("payment_due");
     const text = wrapper.text();
@@ -120,83 +175,6 @@ describe.each([
 
     expect(note).toBeGreaterThan(text.indexOf("bleibt noch zu zahlen."));
     expect(text.slice(note).trim().split("\n").length).toBeLessThanOrEqual(3);
-  });
-});
-
-/**
- * A request is rejected free of charge in the backend: nothing remains to
- * pay, whatever the tiers of the preview say.
- */
-describe.each([
-  ["the confirmation page", mountVerify],
-  ["the request page", mountRequest],
-])("payment hint for a request on %s", (_, mount) => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    vi.spyOn(console, "error").mockImplementation(() => {});
-  });
-
-  it("says the request is cancelled free of charge", async () => {
-    const wrapper = await mount("requested");
-    const text = wrapper.text();
-
-    expect(text).toContain("Noch nicht bezahlt");
-    expect(text).toContain(
-      "Ihre Buchungsanfrage wird kostenfrei storniert. Es fallen für Sie keine Kosten an."
-    );
-    expect(text).not.toContain("bleibt noch zu zahlen");
-    expect(text).not.toContain("Noch ausstehend");
-    expect(text).not.toContain("request.");
-  });
-});
-
-/**
- * The public status route carries no cancellation, so an ended booking cannot
- * be told paid from unpaid there: no hint, the panel worded for a refund.
- */
-describe("payment hint for a booking already cancelled", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    vi.spyOn(console, "error").mockImplementation(() => {});
-  });
-
-  it("leaves the hint out on the confirmation page", async () => {
-    const wrapper = await mountVerify("cancelled");
-    const text = wrapper.text();
-
-    expect(text).not.toContain("Noch nicht bezahlt");
-    expect(text).not.toContain("Noch ausstehend");
-    expect(wrapper.vm.paymentOutcome).toBeNull();
-  });
-});
-
-/** Hint and panel name the same amount: the preview's, not price less refund. */
-describe("payment hint where price and invoice differ", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    vi.spyOn(console, "error").mockImplementation(() => {});
-  });
-
-  it("names the panel's outstanding amount", async () => {
-    ApiBookingService.getBookingStatus.mockResolvedValue({
-      data: [statusEntry("payment_due")],
-    });
-    ApiBookingService.getHookCancellationRefundPreview.mockResolvedValue({
-      ...PREVIEW,
-      originalAmountEur: 38,
-      refundAmountEur: 28.5,
-      cancellationFeeEur: 9.5,
-    });
-    const wrapper = mountComponent(VerifyRejectBooking, {
-      propsData: { tenantId: "tenant-1" },
-      mocks: { $route: { query: { id: "bk-1", hookId: "hook-1" } } },
-    });
-    await flushPromises();
-    await wrapper.vm.$nextTick();
-    const text = wrapper.text();
-
-    expect(text).toContain("Ein Betrag von voraussichtlich 9,50");
-    expect(text).not.toContain("11,50");
   });
 });
 

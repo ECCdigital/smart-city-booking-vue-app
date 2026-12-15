@@ -66,6 +66,16 @@ export function isAdminLoginPath(pathname = window.location.pathname) {
   return /\/login(?:\/|$)/.test(stripBasePath(pathname) || "");
 }
 
+/**
+ * Pages of a cancellation link: the key in their address opens them without a
+ * sign-in. It stays out of a silent one, which would hand the address on.
+ */
+export function needsNoSignIn(pathname = window.location.pathname) {
+  return /^\/booking\/(?:request|verify)-reject(?:\/|$)/.test(
+    stripBasePath(pathname)
+  );
+}
+
 /** True when a cold open of this path should try cookie session restore. */
 export function pathLikelyRequiresAuth(pathname = "") {
   if (isPublicAuthPath(pathname)) {
