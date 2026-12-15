@@ -724,7 +724,7 @@ describe("VerifyRejectBooking confirming the request of a series", () => {
     });
 
     // A second click at the same moment has done the rest.
-    it("takes the rest for cancelled already where the request is gone", async () => {
+    it("takes the rest for unconfirmed, not for cancelled, where the request is gone", async () => {
       const wrapper = await partlyFailed(
         lifecycleError(404, "booking_hook_not_found")
       );
@@ -732,8 +732,11 @@ describe("VerifyRejectBooking confirming the request of a series", () => {
       expect(find(wrapper, "done").exists()).toBe(true);
       expect(Object.keys(groupsOf(wrapper))).toEqual([
         "Storniert (1)",
-        "Bereits storniert (2)",
+        "Nicht bestätigt (2)",
       ]);
+      expect(textOf(wrapper)).toContain(
+        "Ob dieser Termin storniert ist, steht nicht fest."
+      );
       expect(wrapper.find("button").exists()).toBe(false);
     });
 

@@ -178,6 +178,13 @@ const REFUSALS = {
  */
 const SERIES_CHANGES = ["cancellation_request_changed", "invalid_transition"];
 
+/**
+ * The reason this page names itself for a date whose cancellation failed and
+ * whose request is gone by now: a second click cancelled it, or the request
+ * was replaced or dropped - the backend does not say which.
+ */
+const UNCONFIRMED = "unconfirmed";
+
 const codeOf = (error) => error?.response?.data?.code;
 
 /** The link no longer counts: replaced, confirmed already or dropped. */
@@ -259,6 +266,8 @@ export default {
         started &&
         !isCancelled(booking) &&
         booking.blockedReason === "cancelled";
+      const isUnconfirmed = ({ blockedReason }) =>
+        blockedReason === UNCONFIRMED;
       // The heading says it already.
       const withoutReason = (booking) => ({ ...booking, blockedReason: null });
       return [
@@ -278,13 +287,19 @@ export default {
           bookings: bookings.filter(wasCancelled).map(withoutReason),
         },
         {
+          key: "unconfirmed",
+          heading: t("unconfirmed"),
+          bookings: bookings.filter(isUnconfirmed),
+        },
+        {
           key: "leftOut",
           heading: started ? t("notCancelled") : t("leftOut"),
           bookings: bookings.filter(
             (booking) =>
               !booking.cancellable &&
               !isCancelled(booking) &&
-              !wasCancelled(booking)
+              !wasCancelled(booking) &&
+              !isUnconfirmed(booking)
           ),
         },
       ].filter((group) => group.bookings.length > 0);
@@ -403,8 +418,8 @@ export default {
     },
     /**
      * Reads the view again after a refusal or a confirmation that left
-     * something. Where the request is gone after a part was cancelled, a
-     * second click at the same moment has done the rest.
+     * something. Where the request is gone after a part was cancelled, the
+     * rest cannot be confirmed here any more.
      */
     async refresh() {
       this.refreshing = true;
@@ -423,7 +438,7 @@ export default {
             cancellable: false,
             bookings: this.view.bookings.map((booking) =>
               booking.cancellable
-                ? { ...booking, cancellable: false, blockedReason: "cancelled" }
+                ? { ...booking, cancellable: false, blockedReason: UNCONFIRMED }
                 : booking
             ),
           };
