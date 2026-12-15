@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { needsNoSignIn } from "@/services/auth/sessionSync";
 
 vi.mock("@/services/api/ApiClientService", () => ({
   default: { clearTokens: vi.fn() },
@@ -87,4 +88,20 @@ describe("endAdminSession — where the login sends the user afterwards", () => 
 
     expect(replace).not.toHaveBeenCalled();
   });
+});
+
+describe("needsNoSignIn", () => {
+  it.each([
+    "/booking/request-reject/stadthalle",
+    "/booking/verify-reject/stadthalle",
+  ])("keeps the key in the address of %s out of a sign-in", (path) => {
+    expect(needsNoSignIn(path)).toBe(true);
+  });
+
+  it.each(["/", "/bookings", "/booking/status/stadthalle", "/checkout"])(
+    "leaves %s to the silent sign-in",
+    (path) => {
+      expect(needsNoSignIn(path)).toBe(false);
+    }
+  );
 });
