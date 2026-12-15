@@ -181,8 +181,10 @@ beforeEach(() => {
   server = { sessionAlive: false, memberOf: ["first", "coaching"] };
   keycloak.signedIn = false;
   axios.defaults.adapter = network;
-  // Apps of earlier loads stay in memory; none may hear another's session end.
+  // Apps of earlier loads stay in memory: none may hear another's session end,
+  // nor end the current one when its poll of the session comes round.
   vi.stubGlobal("BroadcastChannel", undefined);
+  vi.stubGlobal("setInterval", () => 0);
 
   localStorage.setItem("currentTenantId", "coaching");
   localStorage.setItem("user", JSON.stringify(signInPayload()));
