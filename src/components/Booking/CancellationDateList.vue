@@ -1,13 +1,14 @@
 <template>
   <!--
     Dates of a series on the pages of the cancellation link, each with its
-    period, its name and, where it is not taken, why. A long series is folded.
+    period and, where it is not taken, why. What is booked stands once above
+    them where it is the same at every date. A long series is folded.
   -->
   <section :aria-labelledby="headingId" data-test="cancellation-dates">
     <h2 :id="headingId" class="text-subtitle-2 font-weight-bold">
       {{ heading }} ({{ bookings.length }})
     </h2>
-    <slot />
+    <div v-if="commonTitle" class="text-body-2">{{ commonTitle }}</div>
     <ul :id="listId" class="cancellation-date-list__list mt-2">
       <li
         v-for="(booking, index) in shown"
@@ -16,7 +17,9 @@
         data-test="cancellation-date"
       >
         <div class="text-body-2 font-weight-medium">
-          {{ periodOf(booking) || booking.title }}
+          {{
+            periodOf(booking) || $t("booking.userCancellation.dates.untimed")
+          }}
         </div>
         <div v-if="detailsOf(booking)" class="text-caption text--secondary">
           {{ detailsOf(booking) }}
@@ -84,6 +87,10 @@ export default {
     listId() {
       return `${this.headingId}-list`;
     },
+    commonTitle() {
+      const titles = new Set(this.bookings.map(({ title }) => title));
+      return titles.size === 1 ? this.bookings[0].title : "";
+    },
     /** In the order of time, dates without one last. */
     sorted() {
       const begin = ({ timeBegin }) => timeBegin || Number.MAX_SAFE_INTEGER;
@@ -104,7 +111,7 @@ export default {
     },
     detailsOf(booking) {
       return [
-        this.periodOf(booking) && booking.title,
+        !this.commonTitle && booking.title,
         booking.id &&
           this.$t("booking.userCancellation.bookingNumber", { id: booking.id }),
       ]

@@ -624,6 +624,45 @@ describe("RequestRejectBooking choosing between this date and the series", () =>
     expect(label.text()).toBe("Was möchten Sie stornieren?");
   });
 
+  // Vuetify cancels the click, so the browser takes its own state back.
+  it("tells the browser the choice made, which screen readers read", async () => {
+    const wrapper = await mountPage({
+      view: viewWith({ series: seriesWith() }),
+    });
+
+    scopeInput(wrapper, "series").element.click();
+    await wrapper.vm.$nextTick();
+    await wrapper.vm.$nextTick();
+    scopeInput(wrapper, "booking").element.checked = true;
+    await settle(wrapper);
+
+    expect(datesOf(wrapper)).toHaveLength(3);
+    expect(scopeInput(wrapper, "series").element.checked).toBe(true);
+    expect(scopeInput(wrapper, "booking").element.checked).toBe(false);
+  });
+
+  it("names the bookable once where it is the same at every date", async () => {
+    const view = viewWith({ series: seriesWith() });
+    const wrapper = await mountPage({ view });
+    await choose(wrapper, "series");
+
+    expect(
+      find(wrapper, "dates")
+        .text()
+        .match(/Großer Saal/g)
+    ).toHaveLength(1);
+
+    view.series.bookings[0].title = "Kleiner Saal";
+    const other = await mountPage({ view });
+    await choose(other, "series");
+
+    expect(datesOf(other)).toEqual([
+      expect.stringContaining("Großer Saal"),
+      expect.stringContaining("Kleiner Saal"),
+      expect.stringContaining("Großer Saal"),
+    ]);
+  });
+
   it("shows the dates in the order of time and their sum for the series", async () => {
     const wrapper = await mountPage({
       view: viewWith({ series: seriesWith() }),

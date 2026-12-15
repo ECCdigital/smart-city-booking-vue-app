@@ -2527,6 +2527,7 @@
       "dates": {
         "showAll": "Alle {count} Termine anzeigen",
         "showLess": "Weniger anzeigen",
+        "untimed": "Ohne festen Zeitraum",
         "reason": {
           "cancelled": "Bereits storniert.",
           "rejected": "Die Buchungsanfrage wurde abgelehnt.",
@@ -2606,7 +2607,7 @@
           "series": "Ganze Serie",
           "seriesHint": "{count} Termine, die sich noch stornieren lassen",
           "dates": "Termine der Serie, die storniert werden sollen",
-          "seriesOnly": "Andere Termine der Serie lassen sich noch stornieren, aber nur zusammen."
+          "seriesOnly": "Andere Termine der Serie lassen sich noch stornieren, hier nur zusammen."
         },
         "seriesChanged": {
           "offered": "Bei der Serie hat sich inzwischen etwas geändert. Die Stornoanfrage wurde nicht gesendet. Bitte prüfen Sie die Termine und senden Sie die Anfrage erneut.",

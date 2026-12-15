@@ -83,7 +83,7 @@
             :label="$t('booking.userCancellation.request.scope.legend')"
             :disabled="sending"
             data-test="cancellation-scope"
-            @change="submitError = ''"
+            @change="onScopeChosen"
           >
             <v-radio :value="SCOPE.BOOKING">
               <template #label>
@@ -179,6 +179,7 @@
                 class="mt-2"
                 hide-details
                 :disabled="sending"
+                @change="syncRadios"
               >
                 <v-radio
                   :value="BANK_MODE.FORM"
@@ -440,6 +441,22 @@ export default {
       } finally {
         this.loading = false;
       }
+    },
+    onScopeChosen() {
+      this.submitError = "";
+      this.syncRadios();
+    },
+    /**
+     * Vuetify cancels the click of a radio, so the browser takes back its own
+     * state, the one a screen reader tells: the choice before. Hands it the
+     * one shown once the click is through.
+     */
+    syncRadios() {
+      setTimeout(() => {
+        this.$el.querySelectorAll('input[type="radio"]').forEach((input) => {
+          input.checked = input.getAttribute("aria-checked") === "true";
+        });
+      });
     },
     /** `undefined` says „per E-Mail klären“, as does a form left empty. */
     bankDetailsToSend() {

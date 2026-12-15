@@ -29,31 +29,33 @@
 
       <div v-else class="verify-reject__content">
         <div
-          v-if="done"
-          role="alert"
-          class="text-center"
-          data-test="cancellation-done"
+          v-if="cancelledIds.length"
+          ref="outcome"
+          tabindex="-1"
+          class="verify-reject__outcome"
         >
-          <v-icon size="45" color="success">mdi-check-circle-outline</v-icon>
-          <div class="text-h6 font-weight-bold mt-2">
-            {{ doneText("title") }}
+          <div v-if="done" class="text-center" data-test="cancellation-done">
+            <v-icon size="45" color="success">mdi-check-circle-outline</v-icon>
+            <div class="text-h6 font-weight-bold mt-2">
+              {{ doneText("title") }}
+            </div>
+            <p class="mb-0">
+              {{ receipt ? doneText("receipt") : doneText("free") }}
+            </p>
           </div>
-          <p class="mb-0">
-            {{ receipt ? doneText("receipt") : doneText("free") }}
-          </p>
+          <v-alert
+            v-else
+            type="warning"
+            text
+            class="mb-0"
+            data-test="cancellation-partial"
+          >
+            <div class="font-weight-bold">
+              {{ $t("booking.userCancellation.confirm.partial.title") }}
+            </div>
+            <div>{{ $t("booking.userCancellation.confirm.partial.text") }}</div>
+          </v-alert>
         </div>
-        <v-alert
-          v-else-if="cancelledIds.length"
-          type="warning"
-          text
-          class="mb-0"
-          data-test="cancellation-partial"
-        >
-          <div class="font-weight-bold">
-            {{ $t("booking.userCancellation.confirm.partial.title") }}
-          </div>
-          <div>{{ $t("booking.userCancellation.confirm.partial.text") }}</div>
-        </v-alert>
 
         <template v-if="isSeries">
           <div v-if="view.tenantName" class="text-body-2 text--secondary">
@@ -366,6 +368,9 @@ export default {
       this.restFailed = left.length > 0 && !this.failed;
       this.settle(bookings, cancelled, left);
       if (left.length > 0) await this.refresh();
+      // The button is gone or far below: lead on to what became of it.
+      await this.$nextTick();
+      this.$refs.outcome?.focus();
     },
     /** Takes over what became of the bookings; `left` can be confirmed again. */
     settle(bookings, cancelled, left = []) {
@@ -460,6 +465,10 @@ export default {
   width: 100%;
   border-radius: var(--scb-radius-popover) !important;
   max-width: 560px;
+}
+
+.verify-reject__outcome:focus {
+  outline: none;
 }
 
 .verify-reject__content {

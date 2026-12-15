@@ -513,6 +513,30 @@ describe("VerifyRejectBooking confirming the request of a series", () => {
     ).toHaveBeenCalledTimes(1);
   });
 
+  // The button goes or moves down under a long list.
+  it.each([
+    ["all", ["cancelled", "cancelled"], seriesView([null, null]), "done"],
+    [
+      "a part",
+      ["cancelled", "failed"],
+      seriesView(["cancelled", null]),
+      "partial",
+    ],
+  ])("leads on to what became of %s", async (_, entries, view, name) => {
+    ApiBookingService.releaseBookingHook.mockResolvedValue(
+      outcomes(...entries)
+    );
+    const wrapper = await mountPage({ view: seriesView([null, null]) });
+    ApiBookingService.getHookCancellationRefundPreview.mockResolvedValue(view);
+
+    await confirm(wrapper);
+
+    expect(document.activeElement.contains(find(wrapper, name).element)).toBe(
+      true
+    );
+    expect(document.activeElement).not.toBe(document.body);
+  });
+
   // A request without approval is cancelled without a document.
   it("promises no receipt for dates only requested", async () => {
     const view = seriesView([null, null], { paid: false });
