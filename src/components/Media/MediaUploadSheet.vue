@@ -6,7 +6,17 @@
       @input="$emit('input', $event)"
     >
       <v-card class="media-upload-sheet">
-        <v-card-title>Dateien hochladen</v-card-title>
+        <v-card-title>
+          Dateien hochladen
+          <template v-if="visibility">
+            <v-spacer />
+            <MediaVisibilityMenu
+              :value="visibility"
+              :scope="scope"
+              @input="$emit('update:visibility', $event)"
+            />
+          </template>
+        </v-card-title>
         <v-list>
           <template v-if="offersImages">
             <v-list-item data-test="upload-gallery" @click="choose('gallery')">
@@ -29,22 +39,6 @@
             <v-list-item-title>Datei wählen</v-list-item-title>
           </v-list-item>
         </v-list>
-        <template v-if="visibility">
-          <v-divider />
-          <div class="media-upload-sheet__visibility">
-            <span class="text--secondary">Sichtbarkeit</span>
-            <v-btn-toggle
-              :value="visibility"
-              mandatory
-              dense
-              color="primary"
-              @change="$emit('update:visibility', $event)"
-            >
-              <v-btn value="public">öffentlich</v-btn>
-              <v-btn value="intern">intern</v-btn>
-            </v-btn-toggle>
-          </div>
-        </template>
         <div class="media-upload-sheet__hint text--secondary">{{ hint }}</div>
       </v-card>
     </v-bottom-sheet>
@@ -78,6 +72,8 @@
 </template>
 
 <script>
+import { MEDIA_SCOPE } from "@/services/api/ApiMediaService";
+import MediaVisibilityMenu from "@/components/Media/MediaVisibilityMenu.vue";
 import {
   FONT_UPLOAD_LABEL,
   MEDIA_ALLOWED_TYPES_LABEL,
@@ -91,12 +87,15 @@ import {
  */
 export default {
   name: "MediaUploadSheet",
+  components: { MediaVisibilityMenu },
   props: {
     // Whether the sheet is open (`v-model`).
     value: { type: Boolean, default: false },
     // The visibility new files get (`.sync`); without one the sheet offers no
     // choice, as in the picker, which uploads public media only.
     visibility: { type: String, default: null },
+    // The library the files go to; it decides whom „intern“ reaches.
+    scope: { type: String, default: MEDIA_SCOPE.TENANT },
     // Restricts the file chooser; gallery and camera only appear while images
     // are allowed.
     accept: { type: String, default: undefined },
@@ -130,14 +129,6 @@ export default {
 <style scoped>
 .media-upload-sheet {
   border-radius: var(--scb-radius-popover) var(--scb-radius-popover) 0 0 !important;
-}
-
-.media-upload-sheet__visibility {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--scb-space-3);
-  padding: var(--scb-space-3) var(--scb-space-4);
 }
 
 .media-upload-sheet__hint {

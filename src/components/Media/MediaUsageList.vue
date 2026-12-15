@@ -24,6 +24,8 @@ const USAGE_PRESENTATION = {
   event: { icon: "mdi-calendar", label: "Veranstaltung" },
   booking: { icon: "mdi-book-outline", label: "Buchung" },
   instance: { icon: "mdi-home-edit-outline", label: "Instanz" },
+  // The tenant holds media in its legal documents alone.
+  tenant: { icon: "mdi-file-document-outline", label: "Rechtsdokument" },
   hero: { icon: "mdi-page-layout-header", label: "Kopfbereich" },
 };
 

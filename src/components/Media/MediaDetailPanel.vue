@@ -167,9 +167,19 @@
         dense
         outlined
         hide-details="auto"
-        class="mb-3"
+        :aria-describedby="visibilityHintId"
         :disabled="!allowUpdate"
       />
+      <dl
+        :id="visibilityHintId"
+        class="media-detail__visibility-hint mt-1 mb-3"
+        data-test="visibility-hint"
+      >
+        <div v-for="option in visibilities" :key="option.value">
+          <dt>{{ `${$t(option.label)}: ` }}</dt>
+          <dd>{{ $t(option.hint) }}</dd>
+        </div>
+      </dl>
       <v-btn
         color="primary"
         small
@@ -302,10 +312,13 @@ import { mapActions } from "vuex";
 import ApiMediaService, { MEDIA_SCOPE } from "@/services/api/ApiMediaService";
 import ApiBookablesService from "@/services/api/ApiBookablesService";
 import MediaPermissionService from "@/services/permissions/MediaPermissionService";
+import TenantPermissionService from "@/services/permissions/TenantPermissionService";
 import MediaImage from "@/components/Media/MediaImage.vue";
 import MediaUsageList from "@/components/Media/MediaUsageList.vue";
 import FormatService from "@/services/FormatService";
 import ToastService from "@/services/ToastService";
+import { mediaVisibilities } from "@/utils/mediaVisibility";
+import { tenantTabRoute } from "@/utils/tenantOnboarding";
 
 const BOOKABLE_EDIT_ROUTES = {
   room: "room-edit",
@@ -359,10 +372,6 @@ export default {
         tags: [],
         visibility: "public",
       },
-      visibilityItems: [
-        { text: "öffentlich — für alle sichtbar", value: "public" },
-        { text: "intern — nur angemeldete Nutzer", value: "intern" },
-      ],
       usage: [],
       usageLoading: false,
       usageError: false,
@@ -375,6 +384,18 @@ export default {
     };
   },
   computed: {
+    visibilities() {
+      return mediaVisibilities(this.scope);
+    },
+    visibilityItems() {
+      return this.visibilities.map(({ value, label, summary }) => ({
+        value,
+        text: `${this.$t(label)} — ${this.$t(summary)}`,
+      }));
+    },
+    visibilityHintId() {
+      return `media-visibility-hint-${this._uid}`;
+    },
     displayTitle() {
       return this.media.title || this.media.originalFileName;
     },
@@ -473,6 +494,11 @@ export default {
         case "instance":
           return MediaPermissionService.isInstanceOwner()
             ? { name: "instances" }
+            : null;
+        // A `tenant` entry is one of the tenant's legal documents.
+        case "tenant":
+          return TenantPermissionService.allowUpdate()
+            ? tenantTabRoute("legal")
             : null;
         case "bookable":
           try {
@@ -621,6 +647,20 @@ export default {
   display: flex;
   flex-direction: column;
   gap: 4px;
+}
+
+.media-detail__visibility-hint {
+  font-size: var(--scb-font-size-xs);
+  color: var(--scb-text-muted);
+}
+
+.media-detail__visibility-hint dt,
+.media-detail__visibility-hint dd {
+  display: inline;
+}
+
+.media-detail__visibility-hint dt {
+  font-weight: var(--scb-font-weight-medium);
 }
 
 .media-detail__section {

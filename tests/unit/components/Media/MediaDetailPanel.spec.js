@@ -3,6 +3,7 @@ import Vuex from "vuex";
 import MediaDetailPanel from "@/components/Media/MediaDetailPanel.vue";
 import ApiMediaService, { MEDIA_SCOPE } from "@/services/api/ApiMediaService";
 import MediaPermissionService from "@/services/permissions/MediaPermissionService";
+import TenantPermissionService from "@/services/permissions/TenantPermissionService";
 import { mountComponent } from "@tests/unit/support/mount";
 import { flushPromises, serverError } from "@tests/unit/support/api";
 import {
@@ -37,6 +38,10 @@ vi.mock("@/services/permissions/MediaPermissionService", () => ({
     allowDelete: vi.fn(() => true),
     isInstanceOwner: vi.fn(() => true),
   },
+}));
+
+vi.mock("@/services/permissions/TenantPermissionService", () => ({
+  default: { allowUpdate: vi.fn(() => true) },
 }));
 
 const addToast = vi.fn();
@@ -77,6 +82,10 @@ function medium(overrides = {}) {
     variants: [],
     ...overrides,
   };
+}
+
+function tenantUsage() {
+  return { type: "tenant", id: "t1", title: "Stadt Musterhausen" };
 }
 
 function heroUsage() {
@@ -174,6 +183,74 @@ describe("MediaDetailPanel usage type hero", () => {
     const [row] = usageRows(wrapper);
     expect(row.text()).toContain("Kopfbereich");
     expect(routeOf(row.element)).toBeNull();
+  });
+});
+
+describe("MediaDetailPanel usage type tenant", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    TenantPermissionService.allowUpdate.mockReturnValue(true);
+  });
+
+  it("names the Rechtsdokument and links to the tenant's legal tab", async () => {
+    const wrapper = await mountPanel({ usage: [tenantUsage()] });
+
+    const [row] = usageRows(wrapper);
+    expect(row.text()).toContain("Rechtsdokument");
+    expect(row.text()).toContain("Stadt Musterhausen");
+    expect(row.text()).not.toContain("tenant");
+    expect(routeOf(row.element)).toEqual({
+      name: "tenant",
+      query: { tab: "legal" },
+    });
+  });
+
+  it("names it without a link for whoever may not edit the tenant", async () => {
+    TenantPermissionService.allowUpdate.mockReturnValue(false);
+
+    const wrapper = await mountPanel({ usage: [tenantUsage()] });
+
+    const [row] = usageRows(wrapper);
+    expect(row.text()).toContain("Rechtsdokument");
+    expect(routeOf(row.element)).toBeNull();
+  });
+});
+
+describe("MediaDetailPanel explains the visibility", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    MediaPermissionService.allowUpdate.mockReturnValue(true);
+  });
+
+  async function visibilityOptions(wrapper) {
+    await fieldByLabel(wrapper, "Sichtbarkeit")
+      .find(".v-input__slot")
+      .trigger("click");
+    await settle(wrapper);
+    return Array.from(
+      document.querySelectorAll(".v-menu__content .v-list-item")
+    ).map((el) => el.textContent.trim());
+  }
+
+  it.each([
+    [
+      MEDIA_SCOPE.TENANT,
+      "intern — nur Mitglieder",
+      "Nur für Mitglieder des Mandanten",
+    ],
+    [MEDIA_SCOPE.INSTANCE, "intern — nur Angemeldete", "Nur für Angemeldete"],
+  ])("in the library of the %s", async (scope, option, hint) => {
+    const wrapper = await mountPanel({ scope });
+
+    const text = wrapper.find("[data-test='visibility-hint']").text();
+    expect(text).toContain(
+      "Ohne Anmeldung abrufbar, etwa in Storefront und Mails."
+    );
+    expect(text).toContain(`${hint}, nicht wählbar für öffentliche Angebote.`);
+    expect(await visibilityOptions(wrapper)).toEqual([
+      "öffentlich — für alle sichtbar",
+      option,
+    ]);
   });
 });
 

@@ -7,6 +7,13 @@ import { flushPromises } from "@tests/unit/support/api";
 import { activeDialog, dialogButton } from "@tests/unit/support/dialog";
 import { filterCard, openFilterCard } from "@tests/unit/support/search";
 import {
+  chooseVisibility,
+  openVisibility,
+  pickVisibility,
+  visibilityMenu,
+  visibilityTrigger,
+} from "@tests/unit/support/visibility";
+import {
   PHONE_WIDTH,
   resetViewportWidth,
   setViewportWidth,
@@ -79,10 +86,10 @@ async function settle(wrapper) {
   await wrapper.vm.$nextTick();
 }
 
-async function mountLibrary() {
+async function mountLibrary({ scope = "tenant" } = {}) {
   const wrapper = mountComponent(MediaLibrary, {
     store: store(),
-    propsData: { scope: "tenant" },
+    propsData: { scope },
     stubs: { MediaImage: true },
   });
   await settle(wrapper);
@@ -169,8 +176,10 @@ describe("MediaLibrary on a phone", () => {
 
     await wrapper.find("[data-test='media-upload']").trigger("click");
     await settle(wrapper);
-    buttonIn(document.querySelector(".media-upload-sheet"), "intern").click();
-    await settle(wrapper);
+    await pickVisibility(
+      document.querySelector(".media-upload-sheet"),
+      "intern"
+    );
     const gallery = wrapper.find("input[accept='image/*'][multiple]");
     Object.defineProperty(gallery.element, "files", { value: [file] });
     await gallery.trigger("change");
@@ -206,6 +215,147 @@ describe("MediaLibrary on a wide screen", () => {
     expect(wrapper.find(".media-library__dropzone").exists()).toBe(true);
     expect(wrapper.find(".media-library__detail").exists()).toBe(true);
     expect(tiles(wrapper)).toHaveLength(0);
+  });
+});
+
+describe("MediaLibrary visibility of an upload", () => {
+  beforeEach(() => {
+    ApiMediaService.uploadMedia.mockResolvedValue({ data: medium("neu") });
+  });
+
+  function dropzone(wrapper) {
+    return wrapper.find(".media-library__dropzone").element;
+  }
+
+  async function drop(wrapper, ...names) {
+    const files = names.map((name) => new File(["x"], name));
+    await wrapper
+      .find(".media-library__dropzone")
+      .trigger("drop", { dataTransfer: { files } });
+    await settle(wrapper);
+  }
+
+  function uploadedAs() {
+    return ApiMediaService.uploadMedia.mock.calls.map(([, upload]) => [
+      upload.file.name,
+      upload.visibility,
+    ]);
+  }
+
+  it("shows a gear alone and uploads publicly", async () => {
+    const wrapper = await mountLibrary();
+
+    const trigger = visibilityTrigger(dropzone(wrapper));
+    expect(trigger.querySelector(".mdi-cog-outline")).not.toBeNull();
+    expect(dropzone(wrapper).textContent).not.toContain("Sichtbarkeit");
+    expect(dropzone(wrapper).textContent).not.toContain("öffentlich");
+    expect(visibilityMenu()).toBeNull();
+
+    await drop(wrapper, "plakat.jpg");
+    expect(uploadedAs()).toEqual([["plakat.jpg", "public"]]);
+  });
+
+  it("opens the choice, not the file chooser", async () => {
+    const wrapper = await mountLibrary();
+    const chooser = vi.spyOn(
+      wrapper.find(".media-library__dropzone input[type='file']").element,
+      "click"
+    );
+
+    const menu = await openVisibility(dropzone(wrapper));
+
+    expect(menu.textContent).toContain("öffentlich");
+    expect(menu.textContent).toContain("intern");
+    expect(chooser).not.toHaveBeenCalled();
+
+    await chooseVisibility("intern");
+    expect(chooser).not.toHaveBeenCalled();
+  });
+
+  it("names the visibility and its value to screen readers", async () => {
+    const wrapper = await mountLibrary();
+    const label = () =>
+      visibilityTrigger(dropzone(wrapper)).getAttribute("aria-label");
+
+    expect(label()).toBe("Sichtbarkeit: öffentlich");
+    await pickVisibility(dropzone(wrapper), "intern");
+    expect(label()).toBe("Sichtbarkeit: intern");
+  });
+
+  it("names the visibility and its value in the tooltip", async () => {
+    const wrapper = await mountLibrary();
+
+    visibilityTrigger(dropzone(wrapper)).dispatchEvent(
+      new MouseEvent("mouseenter")
+    );
+
+    await vi.waitFor(() =>
+      expect(
+        document.querySelector(".v-tooltip__content.menuable__content__active")
+          ?.textContent
+      ).toContain("Sichtbarkeit: öffentlich")
+    );
+  });
+
+  it("moves the focus to the value in force and back to the gear", async () => {
+    const wrapper = await mountLibrary();
+
+    const menu = await openVisibility(dropzone(wrapper));
+    const checked = menu.querySelector("[aria-checked='true']");
+    expect(checked.textContent).toContain("öffentlich");
+    await vi.waitFor(() => expect(document.activeElement).toBe(checked));
+
+    await chooseVisibility("intern");
+    expect(document.activeElement).toBe(visibilityTrigger(dropzone(wrapper)));
+  });
+
+  it("shows a lock with „intern“ in place of the gear, and opens from it", async () => {
+    const wrapper = await mountLibrary();
+
+    await pickVisibility(dropzone(wrapper), "intern");
+
+    const trigger = visibilityTrigger(dropzone(wrapper));
+    expect(trigger.querySelector(".mdi-lock-outline")).not.toBeNull();
+    expect(trigger.querySelector(".mdi-cog-outline")).toBeNull();
+    expect(trigger.textContent.trim()).toBe("intern");
+
+    await pickVisibility(dropzone(wrapper), "öffentlich");
+    const gear = visibilityTrigger(dropzone(wrapper));
+    expect(gear.querySelector(".mdi-cog-outline")).not.toBeNull();
+    expect(gear.textContent.trim()).toBe("");
+  });
+
+  it("keeps „intern“ for every upload until the library is left", async () => {
+    const wrapper = await mountLibrary();
+
+    await pickVisibility(dropzone(wrapper), "intern");
+    await drop(wrapper, "a.pdf", "b.pdf");
+    await drop(wrapper, "c.pdf");
+    wrapper.destroy();
+    await drop(await mountLibrary(), "d.pdf");
+
+    expect(uploadedAs()).toEqual([
+      ["a.pdf", "intern"],
+      ["b.pdf", "intern"],
+      ["c.pdf", "intern"],
+      ["d.pdf", "public"],
+    ]);
+  });
+
+  it.each([
+    ["tenant", "Nur für Mitglieder des Mandanten"],
+    ["instance", "Nur für Angemeldete"],
+  ])("explains both values in the library of the %s", async (scope, intern) => {
+    const wrapper = await mountLibrary({ scope });
+
+    const menu = await openVisibility(dropzone(wrapper));
+
+    expect(menu.textContent).toContain(
+      "Ohne Anmeldung abrufbar, etwa in Storefront und Mails."
+    );
+    expect(menu.textContent).toContain(
+      `${intern}, nicht wählbar für öffentliche Angebote.`
+    );
   });
 });
 

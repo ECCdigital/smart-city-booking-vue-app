@@ -79,6 +79,7 @@
       <MediaUploadSheet
         v-model="uploadSheet"
         :visibility.sync="uploadVisibility"
+        :scope="scope"
         @pick="enqueueFiles"
       />
     </template>
@@ -197,23 +198,16 @@
           mdi-cloud-upload-outline
         </v-icon>
         <div class="flex-grow-1">
-          <strong>Dateien hierher ziehen</strong> oder klicken — landen direkt
-          in der Mediathek<br />
+          <strong>Dateien hierher ziehen</strong> oder klicken
+          <span class="media-library__dropzone-target">
+            — landen direkt in der Mediathek </span
+          ><br />
           <span class="text--secondary" style="font-size: 12px">
             {{ allowedTypesLabel }} bis 15 MB · PDF bis 50 MB ·
             {{ fontUploadLabel }}
           </span>
         </div>
-        <v-select
-          v-model="uploadVisibility"
-          :items="uploadVisibilityItems"
-          label="Sichtbarkeit"
-          dense
-          outlined
-          hide-details
-          class="media-library__dropzone-visibility"
-          @click.native.stop
-        />
+        <MediaVisibilityMenu v-model="uploadVisibility" :scope="scope" />
         <input
           ref="fileInput"
           type="file"
@@ -305,6 +299,7 @@ import MediaDetailPanel from "@/components/Media/MediaDetailPanel.vue";
 import MediaImage from "@/components/Media/MediaImage.vue";
 import MediaUploadQueue from "@/components/Media/MediaUploadQueue.vue";
 import MediaUploadSheet from "@/components/Media/MediaUploadSheet.vue";
+import MediaVisibilityMenu from "@/components/Media/MediaVisibilityMenu.vue";
 import SearchBar from "@/components/commons/SearchBar.vue";
 import {
   FONT_UPLOAD_LABEL,
@@ -324,6 +319,7 @@ export default {
     MediaImage,
     MediaUploadQueue,
     MediaUploadSheet,
+    MediaVisibilityMenu,
     SearchBar,
   },
   props: {
@@ -356,10 +352,7 @@ export default {
         { text: "öffentlich", value: "public" },
         { text: "intern", value: "intern" },
       ],
-      uploadVisibilityItems: [
-        { text: "öffentlich", value: "public" },
-        { text: "intern", value: "intern" },
-      ],
+      // Holds for every file until the library is left.
       uploadVisibility: "public",
       uploadQueue: [],
       uploading: false,
@@ -766,9 +759,13 @@ export default {
   border-color: var(--v-primary-base);
 }
 
-.media-library__dropzone-visibility {
-  max-width: 160px;
-  flex: none;
+/* Just above 1264px the facets, the list and the panel share the row, and the
+   list is at its narrowest: the text drops what the page says anyway, so it
+   keeps to two lines beside the lock with „intern“. */
+@media (min-width: 1265px) and (max-width: 1400px) {
+  .media-library__dropzone-target {
+    display: none;
+  }
 }
 
 .media-phone {

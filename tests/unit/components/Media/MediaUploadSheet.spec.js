@@ -2,6 +2,12 @@ import { describe, expect, it, vi } from "vitest";
 import MediaUploadSheet from "@/components/Media/MediaUploadSheet.vue";
 import { mountComponent } from "@tests/unit/support/mount";
 import { flushPromises } from "@tests/unit/support/api";
+import {
+  openVisibility,
+  pickVisibility,
+  visibilityMenu,
+  visibilityTrigger,
+} from "@tests/unit/support/visibility";
 
 function mountSheet(propsData = {}) {
   return mountComponent(MediaUploadSheet, {
@@ -21,8 +27,8 @@ function optionLabels() {
   ).map((el) => el.textContent.trim());
 }
 
-function sheetText() {
-  return document.querySelector(".media-upload-sheet")?.textContent ?? "";
+function sheet() {
+  return document.querySelector(".media-upload-sheet");
 }
 
 /** Hands `files` to a file input the way the browser's chooser does. */
@@ -82,20 +88,39 @@ describe("MediaUploadSheet", () => {
     const wrapper = mountSheet({ visibility: "public" });
     await settle(wrapper);
 
-    expect(sheetText()).toContain("Sichtbarkeit");
-    Array.from(document.querySelectorAll(".media-upload-sheet button"))
-      .find((el) => el.textContent.trim() === "intern")
-      .click();
-    await settle(wrapper);
+    await pickVisibility(sheet(), "intern");
 
     expect(wrapper.emitted("update:visibility")).toEqual([["intern"]]);
+    // Choosing is no upload yet: the sheet stays open for the files.
+    expect(wrapper.emitted("input")).toBeUndefined();
+  });
+
+  it("keeps the choice behind a gear in the title row", async () => {
+    const wrapper = mountSheet({ visibility: "public" });
+    await settle(wrapper);
+
+    const trigger = visibilityTrigger(sheet().querySelector(".v-card__title"));
+    expect(trigger.querySelector(".mdi-cog-outline")).not.toBeNull();
+    expect(sheet().textContent).not.toContain("Sichtbarkeit");
+    expect(sheet().textContent).not.toContain("intern");
+    expect(visibilityMenu()).toBeNull();
+  });
+
+  it("explains both values for the library it uploads to", async () => {
+    const wrapper = mountSheet({ visibility: "public", scope: "instance" });
+    await settle(wrapper);
+
+    const menu = await openVisibility(sheet());
+
+    expect(menu.textContent).toContain("Ohne Anmeldung abrufbar");
+    expect(menu.textContent).toContain("Nur für Angemeldete");
   });
 
   it("offers no visibility where the caller decides it", async () => {
     const wrapper = mountSheet();
     await settle(wrapper);
 
-    expect(sheetText()).not.toContain("Sichtbarkeit");
+    expect(visibilityTrigger(sheet())).toBeNull();
   });
 
   it("offers only the files where no image is allowed", async () => {
