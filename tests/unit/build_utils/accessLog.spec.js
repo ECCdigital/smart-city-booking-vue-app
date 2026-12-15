@@ -12,17 +12,28 @@ describe.skipIf(dockerMissing).each(VARIANTS)(
   "access log of nginx with STRIP_PREFIX=$stripPrefix",
   ({ stripPrefix, base }) => {
     let nginx;
+    let starting;
 
     beforeAll(async () => {
-      nginx = await startNginx({
+      starting = startNginx({
         BASE_URL: "/admin",
         STRIP_PREFIX: stripPrefix,
         // Nothing listens there: the line is written all the same.
         ADMIN_BFF_UPSTREAM: "http://127.0.0.1:3001",
       });
+      nginx = await starting;
     }, 120000);
 
-    afterAll(() => nginx?.close());
+    // Waits for a start that outlasts beforeAll, such as a slow image pull, so
+    // its container goes too. A failed start has removed its own.
+    afterAll(
+      () =>
+        starting.then(
+          ({ close }) => close(),
+          () => {}
+        ),
+      120000
+    );
 
     it("names the path of a page without the SSO ticket", async () => {
       const line = await nginx.accessLine(
