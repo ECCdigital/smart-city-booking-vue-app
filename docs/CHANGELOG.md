@@ -7,6 +7,10 @@ Every release `v<major>.<minor>.<patch>` is tagged on its branch `version/<major
 
 ## [Unreleased]
 
+### Changed
+
+-   „Buchung stornieren“ with the signed link ([ECCdigital/tickets#1709](https://github.com/ECCdigital/tickets/issues/1709)): `/booking/request-reject/<tenant>?id=…` reads the `token` of the mail's link and no longer asks for the name. It shows booking, period, tenant and the refund or the amount still due with its tier, names an open cancellation request a new one replaces, asks for a reason and, where the booking is paid, for the bank details or „Klärung per E-Mail“, and says why a booking cannot be cancelled. Without a valid token it says that the link does not count. Like „Nachweise einreichen“ it sends no referrer and stays out of search engines. Needs the backend with ECCdigital/tickets#1707: the routes `verify-ownership` and `cancellation-refund-preview/public` are no longer called
+
 ## [4.6.0] — 2026-12-14
 
 Needs backend 4.6.0 and Storefront 1.5.0, rolled out together; see the backend's upgrade notes `docs/migrations/v4.6-upgrade.md`.
