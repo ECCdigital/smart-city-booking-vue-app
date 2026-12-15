@@ -164,37 +164,12 @@ import {
   refundsNothing,
   rejectPaymentOutcome,
 } from "@/utils/cancellationRefund";
-
-const IBAN_REGEX = /^[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}$/;
-const BIC_REGEX = /^[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?$/;
-
-function normalizeIban(value) {
-  return (value || "").replace(/\s+/g, "").toUpperCase();
-}
-
-function normalizeBic(value) {
-  return (value || "").replace(/\s+/g, "").toUpperCase();
-}
-
-function isValidIban(value) {
-  const iban = normalizeIban(value);
-  if (!IBAN_REGEX.test(iban)) return false;
-  const rearranged = iban.slice(4) + iban.slice(0, 4);
-  const numeric = rearranged
-    .split("")
-    .map((ch) => {
-      const code = ch.charCodeAt(0);
-      if (code >= 65 && code <= 90) return (code - 55).toString();
-      return ch;
-    })
-    .join("");
-  let remainder = 0;
-  for (let i = 0; i < numeric.length; i += 7) {
-    const block = remainder.toString() + numeric.substr(i, 7);
-    remainder = parseInt(block, 10) % 97;
-  }
-  return remainder === 1;
-}
+import {
+  formatIban,
+  isValidBic,
+  isValidIban,
+  normalizeBankCode,
+} from "@/utils/iban";
 
 export default {
   name: "GroupBookingRejectConformationDialog",
@@ -357,10 +332,7 @@ export default {
             !v || isValidIban(v) || "Bitte geben Sie eine gültige IBAN an.",
         ],
         bic: [
-          (v) =>
-            !v ||
-            BIC_REGEX.test(normalizeBic(v)) ||
-            "Bitte geben Sie eine gültige BIC an.",
+          (v) => !v || isValidBic(v) || "Bitte geben Sie eine gültige BIC an.",
         ],
       };
     },
@@ -450,8 +422,7 @@ export default {
       };
     },
     onIbanInput(value) {
-      const normalized = normalizeIban(value);
-      const formatted = normalized.replace(/(.{4})/g, "$1 ").trim();
+      const formatted = formatIban(value);
       if (formatted !== value) {
         this.bankDetails.iban = formatted;
       }
@@ -459,8 +430,8 @@ export default {
     buildBankDetailsPayload() {
       if (!this.canProvideBankDetails) return undefined;
       const accountHolder = (this.bankDetails.accountHolder || "").trim();
-      const iban = normalizeIban(this.bankDetails.iban);
-      const bic = normalizeBic(this.bankDetails.bic);
+      const iban = normalizeBankCode(this.bankDetails.iban);
+      const bic = normalizeBankCode(this.bankDetails.bic);
       const bank = (this.bankDetails.bankName || "").trim();
 
       if (!accountHolder && !iban && !bic && !bank) return undefined;
