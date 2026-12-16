@@ -1,13 +1,15 @@
 import ApiAuthService from "@/services/api/ApiAuthService";
 import ToastService from "@/services/ToastService";
 import store from "@/store/index";
-import { endAdminSession } from "@/services/auth/sessionSync";
+import { checkSessionFor, endAdminSession } from "@/services/auth/sessionSync";
 import { isBffAuthMode } from "@/services/auth/authMode";
 
 export async function requiresAuth({ to, next }) {
   if (!to.meta.requiresAuth) return next();
   try {
-    const response = await ApiAuthService.me();
+    const response = await checkSessionFor(to.fullPath, () =>
+      ApiAuthService.me()
+    );
     await store.dispatch("user/update", response.data);
     next();
   } catch {
