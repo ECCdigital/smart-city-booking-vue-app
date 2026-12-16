@@ -7,6 +7,10 @@ Every release `v<major>.<minor>.<patch>` is tagged on its branch `version/<major
 
 ## [Unreleased]
 
+### Changed
+
+-   Contact person and speakers of an event need only a name ([ECCdigital/tickets#783](https://github.com/ECCdigital/tickets/issues/783)): e-mail and phone are optional, an e-mail filled in must be valid. A speaker without a name now keeps the event from being saved, also a stored one at its next save; the message stands at that speaker and the overview has a row „Referent:innen“ until it is solved. The form says what the event page shows and that the mail about new ticket bookings goes to the contact person's e-mail. Overview and navigation say „Fehlt oder ist ungültig“
+
 ## [4.6.1] — rc.0, 2026-12-15
 
 ### Fixed

@@ -83,6 +83,17 @@ export function normalizedSchedules(form) {
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const filled = (value) => typeof value === "string" && value.trim() !== "";
+/** Whether an optional e-mail is filled in but names no address. */
+const invalidEmail = (value) => filled(value) && !EMAIL.test(value.trim());
+
+/**
+ * The fields (`data-field`) of the speaker at `index`. They carry the
+ * position, since `name` and `emailAddress` are fields of the event itself
+ * and stored speakers may share an `id`.
+ */
+export function speakerAnchors(index) {
+  return { name: `speaker-${index}-name`, email: `speaker-${index}-email` };
+}
 
 /**
  * What keeps the event from being saved, in the order of the page: each
@@ -129,15 +140,20 @@ export function eventIssues(form, context = {}) {
   }
   const organizer = form?.eventOrganizer || {};
   if (organizer.addContactPerson) {
-    if (!filled(organizer.contactPersonName))
+    if (!filled(organizer.contactPersonName)) {
       add("contactPersonName", "people");
-    if (!filled(organizer.contactPersonPhoneNumber)) {
-      add("contactPersonPhoneNumber", "people");
     }
-    if (!EMAIL.test((organizer.contactPersonEmailAddress || "").trim())) {
+    if (invalidEmail(organizer.contactPersonEmailAddress)) {
       add("contactPersonEmailAddress", "people");
     }
   }
+  (organizer.speakers || []).forEach((speaker, index) => {
+    const anchors = speakerAnchors(index);
+    if (!filled(speaker.name)) add(anchors.name, "people", "speakerName");
+    if (invalidEmail(speaker.emailAddress)) {
+      add(anchors.email, "people", "speakerEmailAddress");
+    }
+  });
 
   if (registration === REGISTRATION.PORTAL) {
     if (!(Number(form?.attendees?.maxAttendees) > 0)) {
