@@ -43,7 +43,9 @@
           >
             <booking-sidebar
               :booking-attempts="bookingAttempts"
+              :lead-item="leadItem"
               :subsequent-items="subsequentItems"
+              @set-item-amount="setItemAmount"
               @remove-booking-attempt="removeBookingAttempt"
               @remove-subsequent-item="removeSubsequentItem"
             ></booking-sidebar>
@@ -309,9 +311,12 @@ export default {
 
       steps.push(contactDetailsStep);
 
+      // A refused date has no price; the step stays until it is free for sure.
       if (
         this.activePaymentApps.length > 1 &&
-        this.bookingAttempts.some((attempt) => attempt.userPriceEur > 0)
+        this.bookingAttempts.some(
+          (attempt) => attempt.userPriceEur > 0 || attempt.valid === false
+        )
       ) {
         steps.push(paymentStep);
       }
@@ -333,6 +338,13 @@ export default {
         userGrossPriceEur: item.userGrossPriceEur ?? null,
         mandatory: item.mandatory ?? false,
       };
+    },
+
+    /** The amount of an item, for every date of the series. */
+    async setItemAmount(item, amount) {
+      item.amount = amount;
+
+      await this.validateItems(this.bookingAttempts);
     },
 
     async removeSubsequentItem(bookableId) {
@@ -749,7 +761,8 @@ export default {
         0
       );
 
-      for (const bookingAttempt of bookingAttempts) {
+      // A copy: a date removed meanwhile must not make the next one be skipped.
+      for (const bookingAttempt of [...bookingAttempts]) {
         for (const item of bookingAttempt.bookableItems) {
           // A newer check already took the item over.
           if (this.latestChecks.get(item) > check) continue;

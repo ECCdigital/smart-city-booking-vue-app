@@ -76,21 +76,19 @@
       </template>
     </v-list>
 
-    <!-- Zusatzobjekte -->
-    <template v-if="subsequentItems.length > 0">
+    <!-- Mengen der Buchungsobjekte, für alle Termine gleich -->
+    <template v-if="bookingAttempts.length > 0">
       <v-divider></v-divider>
       <v-card-subtitle class="pb-1 pt-3 text-caption font-weight-bold">
-        Ergänzungen
+        {{ $t("checkout.series.amountPerDate") }}
       </v-card-subtitle>
       <v-list dense class="pa-0">
         <v-list-item
-          v-for="item in subsequentItems"
-          :key="'sub-' + item.bookableId"
+          v-for="item in items"
+          :key="'item-' + item.bookableId"
+          data-test="series-item"
           class="pl-4"
         >
-          <v-list-item-icon class="mr-2 my-auto">
-            <v-icon small color="primary">mdi-plus-circle-outline</v-icon>
-          </v-list-item-icon>
           <v-list-item-content class="py-1">
             <v-list-item-title class="text-body-2">
               {{ item.bookable?.title || item.bookableId }}
@@ -98,11 +96,32 @@
             <v-list-item-subtitle v-if="item.mandatory" class="text-caption">
               Pflicht
             </v-list-item-subtitle>
+            <v-list-item-subtitle
+              v-if="followedItems(item)"
+              class="text-caption text-wrap"
+            >
+              {{
+                $t("checkout.amountLimit.follows", {
+                  items: followedItems(item),
+                })
+              }}
+            </v-list-item-subtitle>
           </v-list-item-content>
-          <v-list-item-action v-if="!item.mandatory" class="my-auto">
+          <v-list-item-action class="item-amount my-auto ml-2">
+            <checkout-item-amount
+              :item="item"
+              :position="positionOf(item)"
+              :is-lead="item === leadItem"
+              @change="$emit('set-item-amount', item, $event)"
+              @remove="$emit('remove-subsequent-item', item.bookableId)"
+            ></checkout-item-amount>
+          </v-list-item-action>
+          <v-list-item-action class="item-remove my-auto ml-1">
             <v-btn
+              v-if="item !== leadItem && !item.mandatory"
               icon
               x-small
+              data-test="remove-item"
               @click="$emit('remove-subsequent-item', item.bookableId)"
             >
               <v-icon small>mdi-close</v-icon>
@@ -138,10 +157,19 @@
 </template>
 
 <script>
+import CheckoutItemAmount from "@/components/Checkout/CheckoutItemAmount.vue";
+import { cartOfItems, followedTitles } from "@/utils/checkoutCart";
+
 export default {
   name: "BookingSidebar",
 
+  components: { CheckoutItemAmount },
+
   props: {
+    leadItem: {
+      type: Object,
+      required: true,
+    },
     bookingAttempts: {
       type: Array,
       default: () => [],
@@ -153,6 +181,12 @@ export default {
   },
 
   computed: {
+    items() {
+      return [this.leadItem, ...this.subsequentItems];
+    },
+    cart() {
+      return cartOfItems(this.items);
+    },
     allValid() {
       return (
         this.bookingAttempts.length > 0 &&
@@ -174,6 +208,14 @@ export default {
   },
 
   methods: {
+    positionOf(item) {
+      return this.cart.find(({ id }) => id === item.bookableId);
+    },
+    /** The titles of the items whose amount this one has, "" without any. */
+    followedItems(item) {
+      const position = this.positionOf(item);
+      return position ? followedTitles(this.items, position) : "";
+    },
     formatDate(timestamp) {
       if (!timestamp) return "";
       const date = new Date(timestamp);
@@ -207,6 +249,15 @@ export default {
 .booking-list {
   max-height: 400px;
   overflow-y: auto;
+}
+
+.item-amount {
+  width: 130px;
+}
+
+.item-remove {
+  width: 20px;
+  min-width: 20px;
 }
 
 .booking-item--valid {
