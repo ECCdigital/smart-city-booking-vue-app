@@ -142,7 +142,8 @@ function loginReturnQuery(next) {
  * Leave an internal page for the login, which returns to `next` afterwards.
  * A public path such as the checkout stays where it is, anonymously. Both
  * transports end a dead session through here.
- * @param {string} [next] app path incl. query; defaults to the current one
+ * @param {string} [next] app path incl. query; by default the target of the
+ *   navigation being checked, else the current path
  */
 export function leaveInternalPageForLogin(next) {
   if (isPublicAuthPath()) return;
@@ -154,7 +155,8 @@ export function leaveInternalPageForLogin(next) {
  * Clear client auth state and hard-redirect to login when needed.
  * Redirect is synchronous so bootstrap cannot keep mounting the SPA.
  * @param {{ redirect?: boolean, next?: string }} [options] `next`: the app
- *   path (incl. query) to return to after login; defaults to the current one
+ *   path (incl. query) to return to after login; defaults as in
+ *   `leaveInternalPageForLogin`
  */
 export async function endAdminSession({ redirect = true, next } = {}) {
   if (endingSession) return;

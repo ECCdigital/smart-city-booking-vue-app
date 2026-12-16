@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import axios from "axios";
 import _ from "lodash";
-import { flushPromises } from "@tests/unit/support/api";
+import { flushPromises, unauthorizedError } from "@tests/unit/support/api";
 import { deferred } from "@tests/unit/support/deferred";
 
 /**
  * Where the login leads back to when the session turns out expired during a
  * navigation (ECCdigital/tickets#296). The guard runs with the real auth
- * transports; only the network and keycloak-js are doubles.
+ * transports; only the network and the KeycloakService are doubles.
  */
 
 vi.mock("@/services/KeycloakService", () => ({
@@ -65,8 +65,7 @@ function locatedAt(pathname) {
 async function network(config) {
   const answer = answers[config.url];
   if (answer) return { status: 200, headers: {}, config, data: await answer };
-  const error = new Error("Request failed with status code 401");
-  throw Object.assign(error, { config, response: { status: 401, data: {} } });
+  throw Object.assign(unauthorizedError(), { config });
 }
 
 /** The guard and the API client of a freshly loaded app. */
