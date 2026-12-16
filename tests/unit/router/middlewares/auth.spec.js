@@ -17,7 +17,6 @@ vi.mock("@/services/auth/authMode", () => ({
   isBffAuthMode: () => doubles.bffMode,
 }));
 vi.mock("@/services/auth/sessionSync", () => ({
-  checkSessionFor: (_target, check) => check(),
   endAdminSession: (...args) => doubles.endAdminSession(...args),
 }));
 

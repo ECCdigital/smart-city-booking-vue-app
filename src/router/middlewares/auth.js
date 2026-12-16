@@ -1,7 +1,8 @@
 import ApiAuthService from "@/services/api/ApiAuthService";
 import ToastService from "@/services/ToastService";
 import store from "@/store/index";
-import { checkSessionFor, endAdminSession } from "@/services/auth/sessionSync";
+import { checkSessionFor } from "@/services/auth/checkedNavigation";
+import { endAdminSession } from "@/services/auth/sessionSync";
 import { isBffAuthMode } from "@/services/auth/authMode";
 
 export async function requiresAuth({ to, next }) {

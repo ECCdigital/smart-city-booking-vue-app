@@ -7,14 +7,14 @@
  * Keys must match Storefront `app/utils/sharedAuthSync.ts`.
  */
 
+import { checkedNavigationTarget } from "./checkedNavigation";
+
 export const SHARED_AUTH_CHANNEL = "scb-shared-auth";
 export const MSG_SESSION_ENDED = "session-ended";
 export const STORAGE_SESSION_ENDED_KEY = "scb-shared-auth-ended";
 
 let channel = null;
 let endingSession = false;
-/** The navigation whose session check is running, if any. */
-let checkedNavigation = null;
 
 function getChannel() {
   if (
@@ -101,26 +101,6 @@ export function broadcastSessionEnded() {
 }
 
 /**
- * Run the session check of a navigation. Until it settles, a login redirect
- * returns to `target`, whichever request finds the session dead: the address
- * bar still shows the page being left.
- * @template T
- * @param {string} target app path incl. query
- * @param {() => Promise<T>} check
- * @returns {Promise<T>}
- */
-export async function checkSessionFor(target, check) {
-  const navigation = { target };
-  checkedNavigation = navigation;
-  try {
-    return await check();
-  } finally {
-    // A later navigation has taken over: its target stands
-    if (checkedNavigation === navigation) checkedNavigation = null;
-  }
-}
-
-/**
  * `?next=` for the login redirect so the user lands back where they were
  * going: the target the caller names, else that of the navigation being
  * checked (`checkSessionFor`), else the current location, with the router
@@ -132,7 +112,7 @@ export async function checkSessionFor(target, check) {
 function loginReturnQuery(next) {
   const target =
     next ||
-    checkedNavigation?.target ||
+    checkedNavigationTarget() ||
     `${stripBasePath(window.location.pathname)}${window.location.search || ""}`;
   if (!target || target === "/") return "";
   return `?next=${encodeURIComponent(target)}`;
