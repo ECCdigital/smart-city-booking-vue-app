@@ -203,12 +203,20 @@ export default {
   },
   watch: {
     // A price check can add or drop the payment step: the customer stays on
-    // the step they are on, or goes to the one in its place.
+    // the step they are on, or goes to the one in its place. A payment step
+    // they passed without choosing a method takes them back.
     steps(steps, before) {
+      const positionOf = (component) =>
+        steps.findIndex((step) => step.component === component) + 1;
       const current = before[this.currentStep - 1]?.component;
-      const index = steps.findIndex(({ component }) => component === current);
+      const position =
+        positionOf(current) || Math.min(this.currentStep, steps.length);
+      const payment = positionOf(CheckoutPaymentProvider);
+
       this.currentStep =
-        index === -1 ? Math.min(this.currentStep, steps.length) : index + 1;
+        payment && !this.selectedPaymentApp
+          ? Math.min(position, payment)
+          : position;
     },
     // Another series: the files chosen for the bookings of the old one go.
     seriesSignature() {

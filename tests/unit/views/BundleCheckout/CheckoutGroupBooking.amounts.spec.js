@@ -249,11 +249,11 @@ describe("CheckoutGroupBooking — the amount of an add-on set free", () => {
     expect(amountsPerDate(wrapper)[2]).toEqual({ Raum: 1, Stühle: 2 });
   });
 
-  it("stops at its Höchstmenge je Buchung", async () => {
-    const wrapper = await mountSeries([
-      ROOM,
-      bookable("Stühle", { amount: 10, maxAmountPerBooking: 2 }),
-    ]);
+  it.each([
+    ["Höchstmenge je Buchung", { amount: 10, maxAmountPerBooking: 2 }],
+    ["capacity", { amount: 2, maxAmountPerBooking: 10 }],
+  ])("stops at its %s", async (_limit, settings) => {
+    const wrapper = await mountSeries([ROOM, bookable("Stühle", settings)]);
 
     await click(rowOf(wrapper, "Stühle").plus);
 
@@ -379,6 +379,68 @@ describe("CheckoutGroupBooking — a change of the amount", () => {
     expect(wrapper.findComponent({ name: "CheckoutSummary" }).exists()).toBe(
       true
     );
+  });
+
+  describe("that makes a free series cost something", () => {
+    const FREE = { status: 200, data: { userPriceEur: 0 } };
+    const PAID = { status: 200, data: { userPriceEur: 20 } };
+
+    beforeEach(() => {
+      ApiTenantService.getTenantActivePaymentApps.mockResolvedValue({
+        data: [{ id: "invoice" }, { id: "giroCockpit" }],
+      });
+      ApiCheckoutService.validateCheckoutItem.mockResolvedValue(FREE);
+    });
+
+    /** Raises the amount and goes on to the summary before the prices are in. */
+    async function raiseAndGoOn(wrapper) {
+      await goTo(wrapper, "CheckoutContactDetails");
+      const firstDate = deferred();
+      ApiCheckoutService.validateCheckoutItem
+        .mockResolvedValue(PAID)
+        .mockReturnValueOnce(firstDate.promise);
+      await click(rowOf(wrapper, "Raum").plus);
+      await goTo(wrapper, "CheckoutSummary");
+      firstDate.resolve(PAID);
+      await flushPromises();
+    }
+
+    it("takes the customer back to the payment step", async () => {
+      const wrapper = await mountSeries([bookable("Raum")]);
+
+      await raiseAndGoOn(wrapper);
+
+      expect(wrapper.findComponent({ name: "CheckoutSummary" }).exists()).toBe(
+        false
+      );
+      wrapper
+        .findComponent({ name: "CheckoutPaymentProvider" })
+        .vm.$emit("submit", "invoice");
+      await flushPromises();
+      expect(wrapper.findComponent({ name: "CheckoutSummary" }).exists()).toBe(
+        true
+      );
+    });
+
+    it("keeps the summary where the payment method is chosen already", async () => {
+      ApiCheckoutService.validateCheckoutItem.mockResolvedValue(PAID);
+      const wrapper = await mountSeries([bookable("Raum")]);
+      const payment = await goTo(wrapper, "CheckoutPaymentProvider");
+      payment.vm.$emit("submit", "invoice");
+      await flushPromises();
+      ApiCheckoutService.validateCheckoutItem.mockResolvedValue(FREE);
+      await goTo(wrapper, "CheckoutContactDetails");
+      await click(rowOf(wrapper, "Raum").plus);
+
+      await raiseAndGoOn(wrapper);
+
+      expect(wrapper.vm.steps.map(({ title }) => title)).toContain(
+        "Zahlungsmethode"
+      );
+      expect(wrapper.findComponent({ name: "CheckoutSummary" }).exists()).toBe(
+        true
+      );
+    });
   });
 
   it("prices every date left when one is removed during the check", async () => {
