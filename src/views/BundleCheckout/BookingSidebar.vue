@@ -76,7 +76,7 @@
       </template>
     </v-list>
 
-    <!-- Mengen der Buchungsobjekte, für alle Termine gleich -->
+    <!-- The amount of each item, the same for every date -->
     <template v-if="bookingAttempts.length > 0">
       <v-divider></v-divider>
       <v-card-subtitle class="pb-1 pt-3 text-caption font-weight-bold">
@@ -87,9 +87,9 @@
           v-for="item in items"
           :key="'item-' + item.bookableId"
           data-test="series-item"
-          class="pl-4"
+          class="series-item pl-4"
         >
-          <v-list-item-content class="py-1">
+          <v-list-item-content class="series-item-title py-1">
             <v-list-item-title class="text-body-2">
               {{ item.bookable?.title || item.bookableId }}
             </v-list-item-title>
@@ -249,6 +249,15 @@ export default {
 .booking-list {
   max-height: 400px;
   overflow-y: auto;
+}
+
+/* On a narrow screen the amount goes below the title. */
+.series-item {
+  flex-wrap: wrap;
+}
+
+.series-item-title {
+  flex: 1 1 140px;
 }
 
 .item-amount {

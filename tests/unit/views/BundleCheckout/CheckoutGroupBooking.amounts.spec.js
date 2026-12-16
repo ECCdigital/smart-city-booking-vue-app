@@ -3,6 +3,7 @@ import Vue from "vue";
 import Vuex from "vuex";
 import { mountComponent } from "@tests/unit/support/mount";
 import { flushPromises } from "@tests/unit/support/api";
+import { deferred } from "@tests/unit/support/deferred";
 import ApiAuthService from "@/services/api/ApiAuthService";
 import ApiBookablesService from "@/services/api/ApiBookablesService";
 import ApiCheckoutService from "@/services/api/ApiCheckoutService";
@@ -70,8 +71,8 @@ const offers = (bookableId) => ({
 
 const UNIT_PRICE = 10;
 
-/** The checkout of `bookables`, the first the lead, on Mondays in 2027. */
-async function mountSeries(bookables, { amount = 1, lastDay = 18 } = {}) {
+/** The checkout of `bookables`, the first the lead, on three Mondays. */
+async function mountSeries(bookables, { amount = 1 } = {}) {
   ApiBookablesService.getPublicBookable.mockImplementation(async (id) => ({
     data: bookables.find((candidate) => candidate.id === id),
   }));
@@ -102,7 +103,7 @@ async function mountSeries(bookables, { amount = 1, lastDay = 18 } = {}) {
     .findComponent({ name: "CheckoutSeriesBooking" })
     .vm.$emit("generate-series-bookings", {
       seriesStartDate: "2027-01-04",
-      seriesEndDate: `2027-01-${lastDay}`,
+      seriesEndDate: "2027-01-18",
       seriesFrequency: "weekly",
       seriesInterval: 1,
       selectedWeekdays: [1],
@@ -129,9 +130,10 @@ function rowOf(wrapper, title) {
     minus: row.find("button.decrease-amount"),
     remove: row.find("[data-test=remove-item]"),
     async enter(value) {
-      await input.trigger("focus");
+      input.element.focus();
+      await flushPromises();
       await input.setValue(value);
-      await input.trigger("blur");
+      input.element.blur();
       await flushPromises();
     },
   };
@@ -230,9 +232,21 @@ describe("CheckoutGroupBooking — the amount of an add-on set free", () => {
     expect(rowOf(wrapper, "Stühle").minus.element.disabled).toBe(true);
     expect(rowOf(wrapper, "Stühle").remove.exists()).toBe(false);
 
-    await rowOf(wrapper, "Stühle").enter("0");
-    expect(rowOf(wrapper, "Stühle").amount()).toBe("1");
-    expect(amountsPerDate(wrapper)[0]).toEqual({ Raum: 1, Stühle: 1 });
+    for (const entry of ["0", "0.5", "-2", "viele", ""]) {
+      await rowOf(wrapper, "Stühle").enter(entry);
+      expect(rowOf(wrapper, "Stühle").amount()).toBe("1");
+      expect(amountsPerDate(wrapper)[0]).toEqual({ Raum: 1, Stühle: 1 });
+    }
+  });
+
+  // The price check counts whole units, the booking would not.
+  it("is a whole number", async () => {
+    const wrapper = await mountSeries([ROOM, bookable("Stühle")]);
+
+    await rowOf(wrapper, "Stühle").enter("2.5");
+
+    expect(rowOf(wrapper, "Stühle").amount()).toBe("2");
+    expect(amountsPerDate(wrapper)[2]).toEqual({ Raum: 1, Stühle: 2 });
   });
 
   it("stops at its Höchstmenge je Buchung", async () => {
@@ -245,6 +259,10 @@ describe("CheckoutGroupBooking — the amount of an add-on set free", () => {
 
     expect(rowOf(wrapper, "Stühle").amount()).toBe("2");
     expect(rowOf(wrapper, "Stühle").plus.element.disabled).toBe(true);
+
+    await rowOf(wrapper, "Stühle").enter("7");
+    expect(rowOf(wrapper, "Stühle").amount()).toBe("2");
+    expect(amountsPerDate(wrapper)[0]).toEqual({ Raum: 1, Stühle: 2 });
   });
 });
 
@@ -335,18 +353,44 @@ describe("CheckoutGroupBooking — a change of the amount", () => {
     expect(rowOf(wrapper, "Raum").amount()).toBe("2");
   });
 
+  it("keeps the summary when the payment step goes during the check", async () => {
+    ApiTenantService.getTenantActivePaymentApps.mockResolvedValue({
+      data: [{ id: "invoice" }, { id: "giroCockpit" }],
+    });
+    const free = { status: 200, data: { userPriceEur: 0 } };
+    ApiCheckoutService.validateCheckoutItem.mockResolvedValue(free);
+    const wrapper = await mountSeries([bookable("Raum")]);
+    await goTo(wrapper, "CheckoutContactDetails");
+    ApiCheckoutService.validateCheckoutItem.mockRejectedValue(new Error());
+    await click(rowOf(wrapper, "Raum").plus);
+
+    const firstDate = deferred();
+    ApiCheckoutService.validateCheckoutItem
+      .mockResolvedValue(free)
+      .mockReturnValueOnce(firstDate.promise);
+    await click(rowOf(wrapper, "Raum").minus);
+    await goTo(wrapper, "CheckoutSummary");
+    firstDate.resolve(free);
+    await flushPromises();
+
+    expect(wrapper.vm.steps.map(({ title }) => title)).not.toContain(
+      "Zahlungsmethode"
+    );
+    expect(wrapper.findComponent({ name: "CheckoutSummary" }).exists()).toBe(
+      true
+    );
+  });
+
   it("prices every date left when one is removed during the check", async () => {
     const wrapper = await mountSeries([bookable("Raum")]);
-    let endFirstDate;
+    const firstDate = deferred();
     ApiCheckoutService.validateCheckoutItem.mockReturnValueOnce(
-      new Promise((resolve) => (endFirstDate = resolve))
+      firstDate.promise
     );
 
     await click(rowOf(wrapper, "Raum").plus);
-    wrapper
-      .findComponent({ name: "BookingSidebar" })
-      .vm.$emit("remove-booking-attempt", 0);
-    endFirstDate({ status: 200, data: {} });
+    await click(wrapper.find(".booking-item button"));
+    firstDate.resolve({ status: 200, data: {} });
     await flushPromises();
 
     expect(wrapper.vm.bookingAttempts.map((a) => a.userPriceEur)).toEqual([

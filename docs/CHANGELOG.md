@@ -14,7 +14,7 @@ Needs backend 4.7 for the amount of mandatory Zusatzobjekte.
 -   „Dieser Termin“ or „Ganze Serie“ ([ECCdigital/tickets#1714](https://github.com/ECCdigital/tickets/issues/1714)): where the backend offers it, „Buchung stornieren“ takes one date or the whole series. „Stornierung bestätigen“ names for every date whether it is cancelled and lets a failed part be confirmed again
 -   „Neuen Link anfordern“ ([ECCdigital/tickets#1711](https://github.com/ECCdigital/tickets/issues/1711)): offered where a cancellation link does not count. The new one goes by mail to the address of the booking
 -   Amount of a mandatory Zusatzobjekt ([ECCdigital/tickets#250](https://github.com/ECCdigital/tickets/issues/250)): a „verpflichtend“ entry under „Zusatzobjekte“ has the setting „Menge“, „synchron mit diesem Buchungsobjekt“ (the default, also for existing entries) or „frei wählbar“. It is stored as `freeAmount` of the entry
--   Amounts in the checkout of a series ([ECCdigital/tickets#1725](https://github.com/ECCdigital/tickets/issues/1725)): „Anzahl je Termin“ beside the steps lists every item with its amount, for all dates alike, with the locks, hints and limits of the single checkout
+-   Amounts in the checkout of a series ([ECCdigital/tickets#1725](https://github.com/ECCdigital/tickets/issues/1725)): „Anzahl je Termin“ beside the steps lists every item with its amount, for all dates alike, with the locks, hints and limits of the single checkout. Amounts are whole numbers there
 
 ### Changed
 
@@ -27,6 +27,7 @@ Needs backend 4.7 for the amount of mandatory Zusatzobjekte.
 
 ### Fixed
 
+-   The checkout of a series ([ECCdigital/tickets#1725](https://github.com/ECCdigital/tickets/issues/1725)): a date removed during a price check no longer leaves another one with its old price, and the page no longer turns blank where the payment step goes, as with a coupon of 100 %
 -   The access log of nginx names paths without their query ([ECCdigital/tickets#1433](https://github.com/ECCdigital/tickets/issues/1433)), in the request and in the referer. Before, the SSO ticket, the OIDC code and the tokens of reset and invitation links stood in it
 -   The backend's limits per IP count the visitor, not the BFF ([ECCdigital/tickets#1512](https://github.com/ECCdigital/tickets/issues/1512)): every call of the BFF to the API, through `backendFetch` and the proxy, carries the visitor's address as `X-Forwarded-For`; an address the browser put there itself does not count. Set `TRUSTED_PROXIES` of the backend to the address it sees the BFF under, else it goes on counting the BFF. `/auth/login`, `/auth/card/signin`, `/auth/card/signup` ([ECCdigital/tickets#1705](https://github.com/ECCdigital/tickets/issues/1705)), `/auth/forgot-password` and `/auth/reset-password` hand the `Retry-After` of a `429` on, and the sign-in with password, the sign-in and the registration with card name the wait
 

@@ -28,7 +28,7 @@
         </v-stepper>
 
         <v-row>
-          <v-col :cols="bookingAttempts.length === 0 ? 12 : 8">
+          <v-col cols="12" :md="bookingAttempts.length === 0 ? 12 : 8">
             <component
               :is="steps[currentStep - 1]?.component"
               :progress="progress"
@@ -39,7 +39,8 @@
           </v-col>
           <v-col
             v-if="bookingAttempts.length > 0 && currentStep !== steps.length"
-            cols="4"
+            cols="12"
+            md="4"
           >
             <booking-sidebar
               :booking-attempts="bookingAttempts"
@@ -74,7 +75,7 @@ import ApiCouponService from "@/services/api/ApiCouponService";
 import BookingSidebar from "@/views/BundleCheckout/BookingSidebar.vue";
 import ToastService from "@/services/ToastService";
 import { isTimeDependentBookable } from "@/utils/bookableBookingMode";
-import { settleCheckoutItems } from "@/utils/checkoutCart";
+import { cartOfItems, settleCheckoutItems } from "@/utils/checkoutCart";
 import {
   checkoutUploadErrorKey,
   checkoutUploadFieldsOfItems,
@@ -201,6 +202,14 @@ export default {
     },
   },
   watch: {
+    // A price check can add or drop the payment step: the customer stays on
+    // the step they are on, or goes to the one in its place.
+    steps(steps, before) {
+      const current = before[this.currentStep - 1]?.component;
+      const index = steps.findIndex(({ component }) => component === current);
+      this.currentStep =
+        index === -1 ? Math.min(this.currentStep, steps.length) : index + 1;
+    },
     // Another series: the files chosen for the bookings of the old one go.
     seriesSignature() {
       this.groupCustomerUploads = [];
@@ -311,7 +320,7 @@ export default {
 
       steps.push(contactDetailsStep);
 
-      // A refused date has no price; the step stays until it is free for sure.
+      // The price of a refused date is open: no step less until it is known.
       if (
         this.activePaymentApps.length > 1 &&
         this.bookingAttempts.some(
@@ -340,9 +349,22 @@ export default {
       };
     },
 
-    /** The amount of an item, for every date of the series. */
-    async setItemAmount(item, amount) {
-      item.amount = amount;
+    /**
+     * The amount of an item, for every date of the series: a whole number, as
+     * the price check counts, from 1 up to the item's limit.
+     */
+    async setItemAmount(item, entry) {
+      // Rendered first, or its field would go on showing an entry that is set
+      // back to the amount before.
+      item.amount = entry;
+      await this.$nextTick();
+
+      const { limit } = cartOfItems([
+        this.leadItem,
+        ...this.subsequentItems,
+      ]).find(({ id }) => id === item.bookableId);
+      const amount = Math.min(parseInt(entry, 10) || 1, limit.max ?? Infinity);
+      item.amount = Math.max(1, Math.trunc(amount));
 
       await this.validateItems(this.bookingAttempts);
     },

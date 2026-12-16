@@ -7,7 +7,7 @@
     :suffix="item.bookable?.priceType === 'per-square-meter' ? 'm²' : ''"
     :value="item.amount"
     :disabled="isFollowing"
-    @change="enter"
+    @change="$emit('change', $event)"
   >
     <template v-slot:prepend>
       <v-btn
@@ -38,8 +38,9 @@
 <script>
 /**
  * The amount of an item in the checkout, of a single booking and of a series.
- * It emits `change` with the amount chosen and `remove` where the item is
- * lowered below its least amount; the checkout applies both.
+ * It emits `change` with the amount chosen, a typed one as entered, and
+ * `remove` where the item is lowered below its least amount; the checkout
+ * applies both.
  */
 export default {
   name: "CheckoutItemAmount",
@@ -86,12 +87,6 @@ export default {
   },
 
   methods: {
-    /** What is no amount stays as entered, for the checkout to refuse. */
-    enter(value) {
-      const amount = Number(value);
-      this.$emit("change", amount > 0 ? amount : value);
-    },
-
     increase() {
       if (this.atLimit) return;
       this.$emit(
