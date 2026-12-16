@@ -11,8 +11,8 @@ const FORMAT_KEYS = Object.freeze({
 
 /**
  * The overview beside the event editing page, as the bookable editor's
- * „Übersicht“: per tab what is entered, and what is missing although
- * required. Every heading and row leads to its tab and field (`go`).
+ * „Übersicht“: per tab what is entered, and what is missing or invalid.
+ * Every heading and row leads to its tab and field (`go`).
  */
 export default {
   name: "EventEditOverview",
@@ -28,6 +28,9 @@ export default {
       const info = f.information;
       const t = (key, params) => this.$t(`event.edit.${key}`, params);
       const portal = this.registrationMode === REGISTRATION.PORTAL;
+      const speakerIssue = this.issues.find((issue) =>
+        issue.field.startsWith("speaker-")
+      );
       const date = (d, time) =>
         d
           ? `${new Date(`${d}T00:00:00`).toLocaleDateString("de-DE", {
@@ -72,7 +75,7 @@ export default {
           ["organizer.name", f.eventOrganizer.name, "organizer"],
           ["contact.email", f.eventLocation.emailAddress, "emailAddress"],
           // A contact person added has one row, leading to its first field
-          // missing.
+          // missing or invalid.
           ...(f.eventOrganizer.addContactPerson
             ? [
                 [
@@ -81,6 +84,20 @@ export default {
                   this.issues.find((issue) =>
                     issue.field.startsWith("contactPerson")
                   )?.field || "contactPersonName",
+                ],
+              ]
+            : []),
+          // The speakers have a row only while one keeps the event from
+          // being saved, leading to the first such field.
+          ...(speakerIssue
+            ? [
+                [
+                  "cards.people",
+                  (f.eventOrganizer.speakers || [])
+                    .map((speaker) => speaker.name)
+                    .filter(Boolean)
+                    .join(", "),
+                  speakerIssue.field,
                 ],
               ]
             : []),

@@ -5,8 +5,8 @@ import MediaReferenceField from "@/components/Media/MediaReferenceField.vue";
  * One person of an event, as a contact person or a speaker: name, e-mail,
  * phone and photo from the media library. The fields are named by the
  * caller (`fields`), since the contact person and the speakers store them
- * under different keys. Emits `change` with `{ field, value }` and
- * `remove`.
+ * under different keys; `anchors` names them on the page (`data-field`).
+ * Emits `change` with `{ field, value }` and `remove`.
  */
 export default {
   name: "EventEditPerson",
@@ -15,8 +15,13 @@ export default {
     person: { type: Object, required: true },
     // The keys of name, e-mail, phone and photo in `person`.
     fields: { type: Object, required: true },
+    // The anchors of name and e-mail, the fields an issue can name.
+    anchors: { type: Object, required: true },
     removeLabel: { type: String, required: true },
+    // The messages of name and e-mail.
     errors: { type: Object, default: () => ({}) },
+    nameRequired: { type: Boolean, default: false },
+    emailHint: { type: String, default: "" },
     publicOnly: { type: Boolean, default: false },
     publicOnlyReason: { type: String, default: "" },
     dataTest: { type: String, default: "event-person" },
@@ -24,9 +29,6 @@ export default {
   methods: {
     change(key, value) {
       this.$emit("change", { field: this.fields[key], value });
-    },
-    errorsOf(key) {
-      return this.errors[this.fields[key]] || [];
     },
   },
 };
@@ -37,9 +39,9 @@ export default {
     <div class="event-person__fields">
       <v-text-field
         :value="person[fields.name]"
-        :label="$t('event.edit.people.name')"
-        :error-messages="errorsOf('name')"
-        :data-field="fields.name"
+        :label="$t('event.edit.people.name') + (nameRequired ? ' *' : '')"
+        :error-messages="errors.name"
+        :data-field="anchors.name"
         outlined
         dense
         hide-details="auto"
@@ -50,8 +52,10 @@ export default {
           <v-text-field
             :value="person[fields.email]"
             :label="$t('event.edit.people.email')"
-            :error-messages="errorsOf('email')"
-            :data-field="fields.email"
+            :hint="emailHint"
+            :error-messages="errors.email"
+            :data-field="anchors.email"
+            persistent-hint
             type="email"
             outlined
             dense
@@ -63,8 +67,6 @@ export default {
           <v-text-field
             :value="person[fields.phone]"
             :label="$t('event.edit.people.phone')"
-            :error-messages="errorsOf('phone')"
-            :data-field="fields.phone"
             type="tel"
             outlined
             dense

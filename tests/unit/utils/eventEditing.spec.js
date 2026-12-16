@@ -189,14 +189,90 @@ describe("eventIssues", () => {
     ).toEqual(["location"]);
   });
 
-  it("asks the contact person for name, phone and e-mail", () => {
-    const event = validEvent();
-    event.eventOrganizer.addContactPerson = true;
-    expect(fieldsOf(eventIssues(event))).toEqual([
-      "contactPersonName",
-      "contactPersonPhoneNumber",
-      "contactPersonEmailAddress",
-    ]);
+  describe("of the contact person", () => {
+    const withContact = (contact) => {
+      const event = validEvent();
+      Object.assign(event.eventOrganizer, {
+        addContactPerson: true,
+        ...contact,
+      });
+      return event;
+    };
+
+    it("asks for the name only", () => {
+      expect(eventIssues(withContact({}))).toEqual([
+        { field: "contactPersonName", tab: "people", key: "contactPersonName" },
+      ]);
+    });
+
+    it.each([
+      ["no e-mail", undefined],
+      ["an e-mail of blanks", "  "],
+      ["a valid e-mail", "erika@example.org"],
+    ])("takes a name with %s, without phone", (_, email) => {
+      const event = withContact({
+        contactPersonName: "Erika Muster",
+        contactPersonEmailAddress: email,
+      });
+      expect(eventIssues(event)).toEqual([]);
+    });
+
+    it("refuses an e-mail that is no address", () => {
+      const event = withContact({
+        contactPersonName: "Erika Muster",
+        contactPersonEmailAddress: "erika@",
+      });
+      expect(fieldsOf(eventIssues(event))).toEqual([
+        "contactPersonEmailAddress",
+      ]);
+    });
+  });
+
+  describe("of the speakers", () => {
+    const withSpeakers = (...speakers) => {
+      const event = validEvent();
+      event.eventOrganizer.speakers = speakers;
+      return event;
+    };
+
+    it("asks for the name only, also of an empty entry", () => {
+      const empty = { id: "1", name: "", emailAddress: "", phoneNumber: "" };
+      expect(eventIssues(withSpeakers(empty))).toEqual([
+        { field: "speaker-0-name", tab: "people", key: "speakerName" },
+      ]);
+    });
+
+    it.each([
+      ["no e-mail", undefined],
+      ["an e-mail of blanks", "  "],
+      ["a valid e-mail", "max@example.org"],
+    ])("takes a name with %s, without phone", (_, emailAddress) => {
+      expect(
+        eventIssues(withSpeakers({ name: "Max Muster", emailAddress }))
+      ).toEqual([]);
+    });
+
+    it("refuses an e-mail that is no address", () => {
+      expect(
+        eventIssues(withSpeakers({ name: "Max Muster", emailAddress: "max@" }))
+      ).toEqual([
+        {
+          field: "speaker-0-email",
+          tab: "people",
+          key: "speakerEmailAddress",
+        },
+      ]);
+    });
+
+    it("names the speaker it is about", () => {
+      expect(
+        fieldsOf(eventIssues(withSpeakers({ name: "Max Muster" }, {})))
+      ).toEqual(["speaker-1-name"]);
+    });
+
+    it("takes an event without speakers", () => {
+      expect(eventIssues(withSpeakers())).toEqual([]);
+    });
   });
 
   it("asks the portal for places", () => {
