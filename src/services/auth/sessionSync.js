@@ -7,6 +7,8 @@
  * Keys must match Storefront `app/utils/sharedAuthSync.ts`.
  */
 
+import { checkedNavigationTarget } from "./checkedNavigation";
+
 export const SHARED_AUTH_CHANNEL = "scb-shared-auth";
 export const MSG_SESSION_ENDED = "session-ended";
 export const STORAGE_SESSION_ENDED_KEY = "scb-shared-auth-ended";
@@ -100,16 +102,17 @@ export function broadcastSessionEnded() {
 
 /**
  * `?next=` for the login redirect so the user lands back where they were
- * going. A caller inside a navigation guard names the target itself (the
- * address bar still shows the route being left); otherwise the current
- * location stands, with the router publicPath stripped because `Login.vue`
- * pushes the value onto the router, which speaks app paths. The app root
- * carries nothing: login falls back to the dashboard anyway.
+ * going: the target the caller names, else that of the navigation being
+ * checked (`checkSessionFor`), else the current location, with the router
+ * publicPath stripped because `Login.vue` pushes the value onto the router,
+ * which speaks app paths. The app root carries nothing: login falls back to
+ * the dashboard anyway.
  * @param {string} [next] app path incl. query
  */
 function loginReturnQuery(next) {
   const target =
     next ||
+    checkedNavigationTarget() ||
     `${stripBasePath(window.location.pathname)}${window.location.search || ""}`;
   if (!target || target === "/") return "";
   return `?next=${encodeURIComponent(target)}`;
@@ -119,7 +122,8 @@ function loginReturnQuery(next) {
  * Leave an internal page for the login, which returns to `next` afterwards.
  * A public path such as the checkout stays where it is, anonymously. Both
  * transports end a dead session through here.
- * @param {string} [next] app path incl. query; defaults to the current one
+ * @param {string} [next] app path incl. query; by default the target of the
+ *   navigation being checked, else the current path
  */
 export function leaveInternalPageForLogin(next) {
   if (isPublicAuthPath()) return;
@@ -131,7 +135,8 @@ export function leaveInternalPageForLogin(next) {
  * Clear client auth state and hard-redirect to login when needed.
  * Redirect is synchronous so bootstrap cannot keep mounting the SPA.
  * @param {{ redirect?: boolean, next?: string }} [options] `next`: the app
- *   path (incl. query) to return to after login; defaults to the current one
+ *   path (incl. query) to return to after login; defaults as in
+ *   `leaveInternalPageForLogin`
  */
 export async function endAdminSession({ redirect = true, next } = {}) {
   if (endingSession) return;
