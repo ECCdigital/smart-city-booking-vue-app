@@ -87,6 +87,53 @@ describe("BookableEditCheckoutBookables (Zusatzobjekte)", () => {
     expect(handed).toEqual(stored);
   });
 
+  describe("the amount of a mandatory one", () => {
+    const CHAIRS = { bookableId: "b3", mandatory: true };
+    const chosen = (wrapper) =>
+      find(wrapper, "checkout-amount").find("input:checked").element.value;
+
+    it("is asked for a mandatory entry only", async () => {
+      const { wrapper } = await mountArea([BEAMER]);
+
+      expect(find(wrapper, "checkout-amount").exists()).toBe(false);
+    });
+
+    it("is synchronous for an entry without the setting", async () => {
+      const { wrapper } = await mountArea([CHAIRS]);
+
+      expect(find(wrapper, "checkout-amount").text()).toContain("synchron");
+      expect(find(wrapper, "checkout-amount").text()).toContain("frei wählbar");
+      expect(chosen(wrapper)).toBe("synchronous");
+    });
+
+    it("is set free with only the list as the patch", async () => {
+      const { wrapper, patches } = await mountArea([BEAMER, CHAIRS]);
+
+      await find(wrapper, "checkout-amount")
+        .find("input[value='free']")
+        .trigger("change");
+
+      expect(lastPatch(patches)).toEqual({
+        checkoutBookableIds: [BEAMER, { ...CHAIRS, freeAmount: true }],
+      });
+    });
+
+    it("is set back to synchronous", async () => {
+      const { wrapper, patches } = await mountArea([
+        { ...CHAIRS, freeAmount: true },
+      ]);
+      expect(chosen(wrapper)).toBe("free");
+
+      await find(wrapper, "checkout-amount")
+        .find("input[value='synchronous']")
+        .trigger("change");
+
+      expect(lastPatch(patches)).toEqual({
+        checkoutBookableIds: [{ ...CHAIRS, freeAmount: false }],
+      });
+    });
+  });
+
   it("removes one", async () => {
     const { wrapper, patches } = await mountArea([BEAMER]);
 

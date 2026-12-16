@@ -26,7 +26,6 @@ function contextWith(checkoutBookableIds) {
     $emit(event, payload) {
       emitted.push({ event, payload });
     },
-    selectMandatoryItem: AdditionalBookables.methods.selectMandatoryItem,
   };
 }
 
@@ -66,7 +65,7 @@ describe("AdditionalBookables.fetchBookables", () => {
     expect(context.items.every((item) => item.isAvailable === null)).toBe(true);
   });
 
-  it("selects the mandatory add-ons with the lead item's amount", async () => {
+  it("leaves the mandatory add-ons to the checkout to add", async () => {
     const context = contextWith([
       { bookableId: "catering", mandatory: false },
       { bookableId: "table", mandatory: true },
@@ -77,17 +76,7 @@ describe("AdditionalBookables.fetchBookables", () => {
 
     await AdditionalBookables.methods.fetchBookables.call(context);
 
-    expect(context.emitted).toEqual([
-      {
-        event: "item-selected",
-        payload: {
-          bookableId: "table",
-          amount: 2,
-          valid: true,
-          mandatory: true,
-        },
-      },
-    ]);
+    expect(context.emitted).toEqual([]);
   });
 
   it("drops an add-on out of reach and keeps the others", async () => {

@@ -21,10 +21,10 @@ export default {
   methods: {
     entryId: (entry) => entry.bookableId,
     newEntry: (bookableId) => ({ bookableId, mandatory: false }),
-    setMandatory(index, mandatory) {
+    patchEntry(index, change) {
       this.patch({
         checkoutBookableIds: this.checkoutBookableIds.map((entry, i) =>
-          i === index ? { ...entry, mandatory: !!mandatory } : entry
+          i === index ? { ...entry, ...change } : entry
         ),
       });
     },
@@ -61,8 +61,29 @@ export default {
             :label="$t('bookable.edit.list.mandatory')"
             hide-details
             data-test="checkout-mandatory"
-            @change="setMandatory(index, $event)"
+            @change="patchEntry(index, { mandatory: !!$event })"
           ></v-checkbox>
+          <!-- Whether the amount of a Pflicht-Zusatz follows the bookable
+               that requires it; an entry without the setting does. -->
+          <v-radio-group
+            v-if="entry.mandatory"
+            class="ml-6 mt-2"
+            dense
+            hide-details
+            :label="$t('bookable.edit.list.amount')"
+            :value="entry.freeAmount === true ? 'free' : 'synchronous'"
+            data-test="checkout-amount"
+            @change="patchEntry(index, { freeAmount: $event === 'free' })"
+          >
+            <v-radio
+              value="synchronous"
+              :label="$t('bookable.edit.list.amount-synchronous')"
+            ></v-radio>
+            <v-radio
+              value="free"
+              :label="$t('bookable.edit.list.amount-free')"
+            ></v-radio>
+          </v-radio-group>
         </v-list-item-content>
       </template>
       <!-- The entry as it was set, not to change: its bookable is gone. -->

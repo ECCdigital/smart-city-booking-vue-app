@@ -153,7 +153,8 @@ export default {
      * the subsequent items. Since backend 4.3 the public list carries the
      * listed offers only (`isPublic`), while an add-on - a caterer, a
      * standing table - is usually not listed; a direct link reaches it
-     * anyway. An add-on out of reach is left out, the others stay.
+     * anyway. An add-on out of reach is left out, the others stay. The
+     * mandatory ones are among the subsequent items already.
      */
     async fetchBookables() {
       const checkoutBookableIds =
@@ -183,21 +184,6 @@ export default {
           console.error(result.reason);
         }
         return [];
-      });
-
-      for (const item of this.items) {
-        if (item.mandatory) {
-          this.selectMandatoryItem(item.bookable, this.leadItem.amount);
-        }
-      }
-    },
-
-    selectMandatoryItem(bookable, amount = 1) {
-      this.$emit("item-selected", {
-        bookableId: bookable.id,
-        amount: amount,
-        valid: true,
-        mandatory: true,
       });
     },
 

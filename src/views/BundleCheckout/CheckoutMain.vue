@@ -108,6 +108,7 @@ import ToastService from "@/services/ToastService";
 import { isTimeDependentBookable } from "@/utils/bookableBookingMode";
 import { formatCheckoutValidationError } from "@/utils/checkoutErrors";
 import { isOutOfReach } from "@/services/api/apiErrorMessage";
+import { settleCheckoutItems } from "@/utils/checkoutCart";
 
 export default {
   name: "CheckoutMain",
@@ -174,6 +175,7 @@ export default {
       bookWithoutDiscount: false,
       // Price checks still waiting for their answer (ECCdigital/tickets#1303).
       runningChecks: 0,
+      checkCount: 0,
       // The latest price check of each item, so an older one that answers
       // late does not overwrite it. Vue 2 does not observe a WeakMap.
       latestChecks: new WeakMap(),
@@ -262,7 +264,8 @@ export default {
         query: {
           tenant: this.tenant,
           id: this.leadItem.bookableId,
-          amount: this.leadItem.amount,
+          // Its own amount, where an add-on sets it here.
+          amount: this.leadItem.chosenAmount ?? this.leadItem.amount,
           timeBegin: this.timeBegin,
           timeEnd: this.timeEnd,
         },
@@ -433,12 +436,13 @@ export default {
       return stepsToReturn;
     },
 
-    removeSubsequentItem(bookableId) {
+    async removeSubsequentItem(bookableId) {
       const index = this.subsequentItems.findIndex(
         (item) => item.bookableId === bookableId
       );
       if (index !== -1) {
         this.subsequentItems.splice(index, 1);
+        await this.validateItems();
       }
     },
 
@@ -567,15 +571,20 @@ export default {
       }
     },
 
+    async fetchBookable(bookableId) {
+      const { data } = await ApiBookablesService.getPublicBookable(
+        bookableId,
+        this.tenant
+      );
+      return data;
+    },
+
     async fetchSubsequentBookables() {
       try {
         for (const bookableItem of this.subsequentItems) {
-          const { data } = await ApiBookablesService.getPublicBookable(
-            bookableItem.bookableId,
-            this.tenant
+          bookableItem.bookable = await this.fetchBookable(
+            bookableItem.bookableId
           );
-
-          bookableItem.bookable = data;
         }
       } catch (error) {
         this.subsequentItems.forEach((item) => (item.bookable = null));
@@ -583,17 +592,25 @@ export default {
     },
 
     async validateItems() {
-      const check = {};
+      const check = ++this.checkCount;
       this.runningChecks++;
       try {
-        await this.runPriceCheck(check);
+        const incomplete = await settleCheckoutItems(
+          this.leadItem,
+          this.subsequentItems,
+          this.fetchBookable
+        );
+        await this.runPriceCheck(check, incomplete);
       } finally {
         this.runningChecks--;
       }
     },
 
-    async runPriceCheck(check) {
+    // `incomplete`: the items whose mandatory add-on did not load.
+    async runPriceCheck(check, incomplete) {
       for (let item of [this.leadItem, ...this.subsequentItems]) {
+        // A newer check already took the item over.
+        if (this.latestChecks.get(item) > check) continue;
         this.latestChecks.set(item, check);
         const isLatest = () => this.latestChecks.get(item) === check;
         if (
@@ -604,6 +621,9 @@ export default {
           delete item.error;
         } else {
           try {
+            if (incomplete.has(item.bookableId)) {
+              throw new Error("A mandatory add-on did not load");
+            }
             const response = await ApiCheckoutService.validateCheckoutItem(
               this.tenant,
               item,
@@ -658,14 +678,9 @@ export default {
     },
 
     async addSubsequentItem(item) {
-      const { data } = await ApiBookablesService.getPublicBookable(
-        item.bookableId,
-        this.tenant
-      );
-
       const bookableItem = {
         ...item,
-        bookable: data,
+        bookable: await this.fetchBookable(item.bookableId),
         regularPriceEur: null,
         userPriceEur: null,
         regularGrossPriceEur: null,

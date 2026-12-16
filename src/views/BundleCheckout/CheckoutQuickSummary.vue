@@ -106,6 +106,9 @@
             <span v-if="item.valid === null" class="font-italic">
               (Prüfen...)
             </span>
+            <small v-if="isFollowing(item)" class="d-block">
+              {{ $t("checkout.amountLimit.follows", followedItems(item)) }}
+            </small>
           </v-col>
           <v-col class="col-4">
             <v-text-field
@@ -118,14 +121,15 @@
               "
               :value="item.amount"
               @change="setItemAmount(item.bookableId, $event)"
-              :disabled="item.mandatory"
+              :disabled="isFollowing(item)"
             >
               <template v-slot:prepend>
                 <v-btn
                   icon
                   x-small
+                  class="decrease-amount"
                   @click="decreaseItemAmount(item)"
-                  :disabled="item.mandatory"
+                  :disabled="isFollowing(item) || atRequiredMinimum(item)"
                 >
                   <v-icon>mdi-minus</v-icon>
                 </v-btn>
@@ -137,7 +141,7 @@
                   x-small
                   class="increase-amount"
                   @click="increaseItemAmount(item)"
-                  :disabled="item.mandatory || atAmountLimit(item)"
+                  :disabled="isFollowing(item) || atAmountLimit(item)"
                 >
                   <v-icon>mdi-plus</v-icon>
                 </v-btn>
@@ -331,7 +335,7 @@ import CheckoutUtils from "@/views/MultiCheckout/CheckoutUtils";
 import ApiPaymentService from "@/services/api/ApiPaymentService";
 import ApiCheckoutService from "@/services/api/ApiCheckoutService";
 import { isTimeDependentBookable } from "@/utils/bookableBookingMode";
-import { bookingAmountLimit } from "@/utils/bookingAmountLimit";
+import { cartOfItems, followedTitles } from "@/utils/checkoutCart";
 import {
   addressBlacklistedRefusal,
   getCheckoutErrorToastKey,
@@ -456,53 +460,56 @@ export default {
 
       return CheckoutUtils.formatCurrency(value);
     },
-    setAmountOfMandatoryItems(item) {
-      const mandatoryItemIds = item.bookable.checkoutBookableIds
-        .filter((cb) => cb.mandatory)
-        .map((cb) => cb.bookableId);
-      if (mandatoryItemIds.length > 0) {
-        for (const mandatoryItemId of mandatoryItemIds) {
-          const mandatoryItem = this.subsequentItems.find(
-            (item) => item.bookableId === mandatoryItemId
-          );
-          if (mandatoryItem) {
-            mandatoryItem.amount = item.amount;
-          }
-        }
-      }
-    },
-
     setItemAmount(bookableId, amount) {
       const item = [this.leadItem, ...this.subsequentItems].find(
         (item) => item.bookableId === bookableId
       );
       if (item) {
         item.amount = amount;
-        this.setAmountOfMandatoryItems(item);
       }
 
       this.$emit("validate-items");
     },
 
-    // Only the lead item stops at its limit here; an add-on's limit is the
-    // backend's refusal to say.
+    positionOf(item) {
+      return this.cart.find(({ id }) => id === item.bookableId);
+    },
+
+    // A synchronous mandatory add-on: its amount is that of other items.
+    isFollowing(item) {
+      return this.positionOf(item)?.follows.length > 0;
+    },
+
+    followedItems(item) {
+      return { items: followedTitles(this.items, this.positionOf(item)) };
+    },
+
     atAmountLimit(item) {
-      if (item !== this.leadItem) return false;
-      const { max } = bookingAmountLimit(item.bookable);
+      const max = this.positionOf(item)?.limit.max ?? null;
       return max !== null && Number(item.amount) >= max;
+    },
+
+    minAmountOf(item) {
+      return this.positionOf(item)?.minAmount ?? 1;
+    },
+
+    // Neither the lead item nor a mandatory add-on is to take out.
+    atRequiredMinimum(item) {
+      const stays =
+        item === this.leadItem || !!this.positionOf(item)?.isRequired;
+      return stays && !(item.amount > this.minAmountOf(item));
     },
 
     increaseItemAmount(item) {
       if (this.atAmountLimit(item)) return;
-      item.amount++;
-      this.setAmountOfMandatoryItems(item);
+      const max = this.positionOf(item)?.limit.max ?? Infinity;
+      item.amount = Math.min(Number(item.amount) + 1, max);
 
       this.$emit("validate-items");
     },
     decreaseItemAmount(item) {
-      if (item.amount > 1) {
+      if (item.amount > this.minAmountOf(item)) {
         item.amount--;
-        this.setAmountOfMandatoryItems(item);
       } else {
         const index = this.subsequentItems.indexOf(item);
         if (index > -1) {
@@ -729,6 +736,12 @@ export default {
     /** „Privat“ or „Geschäftlich“, as the checkbox of the contact step says. */
     bookingKind() {
       return bookingKindLabel(this.contactDetails);
+    },
+    items() {
+      return [this.leadItem, ...(this.subsequentItems || [])];
+    },
+    cart() {
+      return cartOfItems(this.items);
     },
     showDiscountOption() {
       return this.bookingDiscountPercent > 0;

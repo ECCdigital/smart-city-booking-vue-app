@@ -72,6 +72,7 @@ import ApiCouponService from "@/services/api/ApiCouponService";
 import BookingSidebar from "@/views/BundleCheckout/BookingSidebar.vue";
 import ToastService from "@/services/ToastService";
 import { isTimeDependentBookable } from "@/utils/bookableBookingMode";
+import { settleCheckoutItems } from "@/utils/checkoutCart";
 import {
   checkoutUploadErrorKey,
   checkoutUploadFieldsOfItems,
@@ -109,6 +110,7 @@ export default {
       },
       // Price checks still waiting for their answer (ECCdigital/tickets#1303).
       runningChecks: 0,
+      checkCount: 0,
       // The latest price check of each item, so an older one that answers
       // late does not overwrite it. Vue 2 does not observe a WeakMap.
       latestChecks: new WeakMap(),
@@ -341,18 +343,7 @@ export default {
         this.subsequentItems.splice(index, 1);
       }
 
-      for (const bookingAttempt of this.bookingAttempts) {
-        const itemIndex = bookingAttempt.bookableItems.findIndex(
-          (item) => item.bookableId === bookableId
-        );
-        if (itemIndex !== -1) {
-          bookingAttempt.bookableItems.splice(itemIndex, 1);
-        }
-      }
-
-      if (this.bookingAttempts.length > 0) {
-        await this.validateItems(this.bookingAttempts);
-      }
+      await this.validateItems(this.bookingAttempts);
     },
 
     buildBookingAttemptBookableItems() {
@@ -360,6 +351,41 @@ export default {
         this.createBookableItem(this.leadItem),
         ...this.subsequentItems.map((item) => this.createBookableItem(item)),
       ];
+    },
+
+    /**
+     * Adds the mandatory add-ons and sets the amounts as the backend books
+     * them, in every date alike. An item a date has keeps its price. Returns
+     * the ids of the items whose mandatory add-on did not load.
+     */
+    async settleItems(bookingAttempts) {
+      const incomplete = await settleCheckoutItems(
+        this.leadItem,
+        this.subsequentItems,
+        this.fetchBookable
+      );
+      for (const attempt of bookingAttempts) {
+        attempt.bookableItems = [this.leadItem, ...this.subsequentItems].map(
+          (item) => {
+            const existing = attempt.bookableItems.find(
+              ({ bookableId }) => bookableId === item.bookableId
+            );
+            if (!existing) return this.createBookableItem(item);
+            existing.amount = item.amount;
+            existing.mandatory = item.mandatory ?? false;
+            return existing;
+          }
+        );
+      }
+      return incomplete;
+    },
+
+    async fetchBookable(bookableId) {
+      const { data } = await ApiBookablesService.getPublicBookable(
+        bookableId,
+        this.tenantId
+      );
+      return data;
     },
 
     async continueFromAdditionalBookables() {
@@ -371,18 +397,14 @@ export default {
     },
 
     async addSubsequentItem(item) {
+      const bookable = await this.fetchBookable(item.bookableId);
       if (this.subsequentItems.some((i) => i.bookableId === item.bookableId)) {
         return;
       }
 
-      const { data } = await ApiBookablesService.getPublicBookable(
-        item.bookableId,
-        this.tenantId
-      );
-
       const bookableItem = {
         ...item,
-        bookable: data,
+        bookable,
         valid: null,
         regularPriceEur: null,
         userPriceEur: null,
@@ -391,13 +413,6 @@ export default {
       };
 
       this.subsequentItems.push(bookableItem);
-
-      for (const bookingAttempt of this.bookingAttempts) {
-        bookingAttempt.bookableItems.push(
-          this.createBookableItem(bookableItem)
-        );
-      }
-
       await this.validateItems(this.bookingAttempts);
     },
 
@@ -717,16 +732,17 @@ export default {
     },
 
     async validateItems(bookingAttempts) {
-      const check = {};
+      const check = ++this.checkCount;
       this.runningChecks++;
       try {
-        await this.runPriceCheck(bookingAttempts, check);
+        const incomplete = await this.settleItems(bookingAttempts);
+        await this.runPriceCheck(bookingAttempts, check, incomplete);
       } finally {
         this.runningChecks--;
       }
     },
 
-    async runPriceCheck(bookingAttempts, check) {
+    async runPriceCheck(bookingAttempts, check, incomplete) {
       this.progress.percentage = 0;
       const totalBookableItems = bookingAttempts.reduce(
         (sum, bookingAttempt) => sum + bookingAttempt.bookableItems.length,
@@ -735,6 +751,8 @@ export default {
 
       for (const bookingAttempt of bookingAttempts) {
         for (const item of bookingAttempt.bookableItems) {
+          // A newer check already took the item over.
+          if (this.latestChecks.get(item) > check) continue;
           this.latestChecks.set(item, check);
           const isLatest = () => this.latestChecks.get(item) === check;
           if (
@@ -745,6 +763,9 @@ export default {
             delete item.error;
           } else {
             try {
+              if (incomplete.has(item.bookableId)) {
+                throw new Error("A mandatory add-on did not load");
+              }
               const response = await ApiCheckoutService.validateCheckoutItem(
                 this.tenantId,
                 item,
