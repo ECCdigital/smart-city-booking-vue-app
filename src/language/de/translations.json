@@ -3678,6 +3678,9 @@
       "perBookingCaption": "Höchstmenge je Buchung: {max} {unit}",
       "follows": "Anzahl richtet sich nach: {items}"
     },
+    "series": {
+      "amountPerDate": "Anzahl je Termin"
+    },
     "block_period": {
       "unavailable": {
         "availability": "Bereits ausgebucht",

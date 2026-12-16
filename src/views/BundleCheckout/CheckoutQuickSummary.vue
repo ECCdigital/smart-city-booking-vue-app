@@ -111,42 +111,13 @@
             </small>
           </v-col>
           <v-col class="col-4">
-            <v-text-field
-              class="centered-input"
-              dense
-              flat
-              hide-details
-              :suffix="
-                item.bookable.priceType === 'per-square-meter' ? 'm²' : ''
-              "
-              :value="item.amount"
-              @change="setItemAmount(item.bookableId, $event)"
-              :disabled="isFollowing(item)"
-            >
-              <template v-slot:prepend>
-                <v-btn
-                  icon
-                  x-small
-                  class="decrease-amount"
-                  @click="decreaseItemAmount(item)"
-                  :disabled="isFollowing(item) || atRequiredMinimum(item)"
-                >
-                  <v-icon>mdi-minus</v-icon>
-                </v-btn>
-              </template>
-
-              <template v-slot:append-outer>
-                <v-btn
-                  icon
-                  x-small
-                  class="increase-amount"
-                  @click="increaseItemAmount(item)"
-                  :disabled="isFollowing(item) || atAmountLimit(item)"
-                >
-                  <v-icon>mdi-plus</v-icon>
-                </v-btn>
-              </template>
-            </v-text-field>
+            <checkout-item-amount
+              :item="item"
+              :position="positionOf(item)"
+              :is-lead="item === leadItem"
+              @change="setItemAmount(item, $event)"
+              @remove="removeItem(item)"
+            ></checkout-item-amount>
           </v-col>
           <v-col class="text-right">
             <span
@@ -330,6 +301,7 @@
 
 <script>
 import CheckoutAddressBlacklistedAlert from "@/components/Checkout/CheckoutAddressBlacklistedAlert.vue";
+import CheckoutItemAmount from "@/components/Checkout/CheckoutItemAmount.vue";
 import { bookingKindLabel, isBusinessBooking } from "@/utils/businessBooking";
 import CheckoutUtils from "@/views/MultiCheckout/CheckoutUtils";
 import ApiPaymentService from "@/services/api/ApiPaymentService";
@@ -357,7 +329,7 @@ import { mapActions } from "vuex";
 export default {
   name: "CheckoutQuickSummary",
 
-  components: { CheckoutAddressBlacklistedAlert },
+  components: { CheckoutAddressBlacklistedAlert, CheckoutItemAmount },
 
   props: {
     // A price check is running: the items still hold the last result
@@ -460,12 +432,16 @@ export default {
 
       return CheckoutUtils.formatCurrency(value);
     },
-    setItemAmount(bookableId, amount) {
-      const item = [this.leadItem, ...this.subsequentItems].find(
-        (item) => item.bookableId === bookableId
-      );
-      if (item) {
-        item.amount = amount;
+    setItemAmount(item, amount) {
+      item.amount = amount;
+
+      this.$emit("validate-items");
+    },
+
+    removeItem(item) {
+      const index = this.subsequentItems.indexOf(item);
+      if (index > -1) {
+        this.subsequentItems.splice(index, 1);
       }
 
       this.$emit("validate-items");
@@ -484,41 +460,6 @@ export default {
       return { items: followedTitles(this.items, this.positionOf(item)) };
     },
 
-    atAmountLimit(item) {
-      const max = this.positionOf(item)?.limit.max ?? null;
-      return max !== null && Number(item.amount) >= max;
-    },
-
-    minAmountOf(item) {
-      return this.positionOf(item)?.minAmount ?? 1;
-    },
-
-    // Neither the lead item nor a mandatory add-on is to take out.
-    atRequiredMinimum(item) {
-      const stays =
-        item === this.leadItem || !!this.positionOf(item)?.isRequired;
-      return stays && !(item.amount > this.minAmountOf(item));
-    },
-
-    increaseItemAmount(item) {
-      if (this.atAmountLimit(item)) return;
-      const max = this.positionOf(item)?.limit.max ?? Infinity;
-      item.amount = Math.min(Number(item.amount) + 1, max);
-
-      this.$emit("validate-items");
-    },
-    decreaseItemAmount(item) {
-      if (item.amount > this.minAmountOf(item)) {
-        item.amount--;
-      } else {
-        const index = this.subsequentItems.indexOf(item);
-        if (index > -1) {
-          this.subsequentItems.splice(index, 1);
-        }
-      }
-
-      this.$emit("validate-items");
-    },
     submit() {
       this.$emit("submit");
     },
@@ -854,9 +795,3 @@ export default {
   },
 };
 </script>
-
-<style>
-.centered-input .v-text-field__slot input {
-  text-align: center;
-}
-</style>

@@ -28,7 +28,7 @@
         </v-stepper>
 
         <v-row>
-          <v-col :cols="bookingAttempts.length === 0 ? 12 : 8">
+          <v-col cols="12" :md="bookingAttempts.length === 0 ? 12 : 8">
             <component
               :is="steps[currentStep - 1]?.component"
               :progress="progress"
@@ -39,11 +39,14 @@
           </v-col>
           <v-col
             v-if="bookingAttempts.length > 0 && currentStep !== steps.length"
-            cols="4"
+            cols="12"
+            md="4"
           >
             <booking-sidebar
               :booking-attempts="bookingAttempts"
+              :lead-item="leadItem"
               :subsequent-items="subsequentItems"
+              @set-item-amount="setItemAmount"
               @remove-booking-attempt="removeBookingAttempt"
               @remove-subsequent-item="removeSubsequentItem"
             ></booking-sidebar>
@@ -72,7 +75,7 @@ import ApiCouponService from "@/services/api/ApiCouponService";
 import BookingSidebar from "@/views/BundleCheckout/BookingSidebar.vue";
 import ToastService from "@/services/ToastService";
 import { isTimeDependentBookable } from "@/utils/bookableBookingMode";
-import { settleCheckoutItems } from "@/utils/checkoutCart";
+import { cartOfItems, settleCheckoutItems } from "@/utils/checkoutCart";
 import {
   checkoutUploadErrorKey,
   checkoutUploadFieldsOfItems,
@@ -199,6 +202,22 @@ export default {
     },
   },
   watch: {
+    // A price check can add or drop the payment step: the customer stays on
+    // the step they are on, or goes to the one in its place. A payment step
+    // they passed without choosing a method takes them back.
+    steps(steps, before) {
+      const positionOf = (component) =>
+        steps.findIndex((step) => step.component === component) + 1;
+      const current = before[this.currentStep - 1]?.component;
+      const position =
+        positionOf(current) || Math.min(this.currentStep, steps.length);
+      const payment = positionOf(CheckoutPaymentProvider);
+
+      this.currentStep =
+        payment && !this.selectedPaymentApp
+          ? Math.min(position, payment)
+          : position;
+    },
     // Another series: the files chosen for the bookings of the old one go.
     seriesSignature() {
       this.groupCustomerUploads = [];
@@ -309,9 +328,12 @@ export default {
 
       steps.push(contactDetailsStep);
 
+      // The price of a refused date is open: no step less until it is known.
       if (
         this.activePaymentApps.length > 1 &&
-        this.bookingAttempts.some((attempt) => attempt.userPriceEur > 0)
+        this.bookingAttempts.some(
+          (attempt) => attempt.userPriceEur > 0 || attempt.valid === false
+        )
       ) {
         steps.push(paymentStep);
       }
@@ -333,6 +355,26 @@ export default {
         userGrossPriceEur: item.userGrossPriceEur ?? null,
         mandatory: item.mandatory ?? false,
       };
+    },
+
+    /**
+     * The amount of an item, for every date of the series: a whole number, as
+     * the price check counts, from 1 up to the item's limit.
+     */
+    async setItemAmount(item, entry) {
+      // Rendered first, or its field would go on showing an entry that is set
+      // back to the amount before.
+      item.amount = entry;
+      await this.$nextTick();
+
+      const { limit } = cartOfItems([
+        this.leadItem,
+        ...this.subsequentItems,
+      ]).find(({ id }) => id === item.bookableId);
+      const amount = Math.min(parseInt(entry, 10) || 1, limit.max ?? Infinity);
+      item.amount = Math.max(1, Math.trunc(amount));
+
+      await this.validateItems(this.bookingAttempts);
     },
 
     async removeSubsequentItem(bookableId) {
@@ -749,7 +791,8 @@ export default {
         0
       );
 
-      for (const bookingAttempt of bookingAttempts) {
+      // A copy: a date removed meanwhile must not make the next one be skipped.
+      for (const bookingAttempt of [...bookingAttempts]) {
         for (const item of bookingAttempt.bookableItems) {
           // A newer check already took the item over.
           if (this.latestChecks.get(item) > check) continue;
