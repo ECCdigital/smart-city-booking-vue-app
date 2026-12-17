@@ -1,5 +1,7 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
+import Vue from "vue";
 import Vuex from "vuex";
+import _ from "lodash";
 import { mountComponent } from "@tests/unit/support/mount";
 import { flushPromises } from "@tests/unit/support/api";
 import { deferred } from "@tests/unit/support/deferred";
@@ -21,12 +23,14 @@ import EventManagement from "@/components/Events/Manage/EventManagement.vue";
 
 const find = (wrapper, name) => wrapper.find(`[data-test='${name}']`);
 
-function createStore(maxAttendees = 20) {
+function createStore(maxAttendees = 20, needsRegistration = true) {
   return new Vuex.Store({
     modules: {
       events: {
         namespaced: true,
-        getters: { form: () => ({ attendees: { maxAttendees } }) },
+        getters: {
+          form: () => ({ attendees: { maxAttendees, needsRegistration } }),
+        },
       },
       tenants: {
         namespaced: true,
@@ -294,7 +298,10 @@ describe("EventManagement: the stored event", () => {
       provide: {
         eventEditPage: {
           stored: (path) =>
-            path === "attendees.maxAttendees" ? 20 : undefined,
+            ({
+              "attendees.maxAttendees": 20,
+              "attendees.needsRegistration": true,
+            }[path]),
         },
       },
     });
@@ -321,5 +328,128 @@ describe("EventManagement: the stored event", () => {
 
     expect(wrapper.text()).toContain("Grace Hopper");
     expect(wrapper.text()).not.toContain("Ada Lovelace");
+  });
+});
+
+describe("EventManagement: without registration", () => {
+  const ui = { mocks: { $router: { push: vi.fn() } } };
+
+  beforeEach(() => {
+    ApiEventService.getTickets.mockClear();
+    ApiEventService.getEventBookings.mockClear();
+    ApiEventService.getTickets.mockResolvedValue({
+      data: [
+        { id: "t1", type: "ticket", eventId: "event-1", title: "Regulär" },
+      ],
+    });
+    ApiEventService.getEventBookings.mockResolvedValue({ data: [] });
+  });
+
+  /** The page, its saved event first without registration. */
+  function mountWithPage(saved) {
+    const page = Vue.observable({ saved });
+    const wrapper = mountComponent(EventManagement, {
+      store: createStore(),
+      propsData: { eventId: "event-1" },
+      stubs: { BookingExportButton: true },
+      provide: {
+        eventEditPage: { stored: (path) => _.get(page.saved, path) },
+      },
+      ...ui,
+    });
+    return { wrapper, page };
+  }
+
+  it("shows the note instead of occupancy and participants", async () => {
+    const wrapper = mountComponent(EventManagement, {
+      store: createStore(20, false),
+      propsData: { eventId: "event-1" },
+      stubs: { BookingExportButton: true },
+      ...ui,
+    });
+    await flushPromises();
+
+    expect(find(wrapper, "manage-without-registration").text()).toContain(
+      "Die Teilnahme an dieser Veranstaltung ist ohne Anmeldung möglich. Deshalb stehen keine Tickets zur Verfügung, und es gibt keine Informationen über die Teilnehmenden."
+    );
+    expect(find(wrapper, "manage-tickets").exists()).toBe(false);
+    expect(find(wrapper, "manage-participants").exists()).toBe(false);
+    expect(wrapper.text()).not.toContain("Belegung");
+    expect(ApiEventService.getTickets).not.toHaveBeenCalled();
+    expect(ApiEventService.getEventBookings).not.toHaveBeenCalled();
+  });
+
+  it("leads to the tab „Teilnahme“", async () => {
+    const wrapper = mountComponent(EventManagement, {
+      store: createStore(20, false),
+      propsData: { eventId: "event-1" },
+      stubs: { BookingExportButton: true },
+      ...ui,
+    });
+    await flushPromises();
+
+    await find(wrapper, "manage-to-participation").trigger("click");
+
+    expect(wrapper.emitted("go")).toEqual([[{ tab: "participation" }]]);
+  });
+
+  it("keeps occupancy and participants for registration on another website", async () => {
+    const { wrapper } = mountWithPage({
+      externalBookingUrl: "https://example.org/anmelden",
+      attendees: { needsRegistration: false },
+    });
+    await flushPromises();
+
+    expect(find(wrapper, "manage-without-registration").exists()).toBe(false);
+    expect(find(wrapper, "manage-tickets").exists()).toBe(true);
+  });
+
+  it("follows the saved event, not an unsaved change", async () => {
+    // Saved with registration; the form says none, not saved yet.
+    const wrapper = mountComponent(EventManagement, {
+      store: createStore(20, false),
+      propsData: { eventId: "event-1" },
+      stubs: { BookingExportButton: true },
+      provide: {
+        eventEditPage: {
+          stored: (path) =>
+            path === "attendees.needsRegistration" ? true : undefined,
+        },
+      },
+      ...ui,
+    });
+    await flushPromises();
+
+    expect(find(wrapper, "manage-without-registration").exists()).toBe(false);
+    expect(find(wrapper, "manage-participants").exists()).toBe(true);
+  });
+
+  it("shows occupancy and participants once saved with registration", async () => {
+    const { wrapper, page } = mountWithPage({
+      attendees: { needsRegistration: false },
+    });
+    await flushPromises();
+    expect(find(wrapper, "manage-without-registration").exists()).toBe(true);
+
+    page.saved = { attendees: { needsRegistration: true } };
+    await flushPromises();
+
+    expect(ApiEventService.getTickets).toHaveBeenCalledWith("event-1");
+    expect(find(wrapper, "manage-without-registration").exists()).toBe(false);
+    expect(find(wrapper, "manage-tickets").text()).toContain("Regulär");
+  });
+
+  it("shows the note once saved without registration", async () => {
+    const { wrapper, page } = mountWithPage({
+      attendees: { needsRegistration: true },
+    });
+    await flushPromises();
+    expect(find(wrapper, "manage-tickets").exists()).toBe(true);
+
+    page.saved = { attendees: { needsRegistration: false } };
+    await flushPromises();
+
+    expect(find(wrapper, "manage-without-registration").exists()).toBe(true);
+    expect(find(wrapper, "manage-tickets").exists()).toBe(false);
   });
 });

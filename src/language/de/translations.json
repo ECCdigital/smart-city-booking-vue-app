@@ -1345,6 +1345,11 @@
       "loadFailed": "Tickets und Buchungen konnten nicht geladen werden.",
       "retry": "Erneut laden",
       "refresh": "Aktualisieren",
+      "withoutRegistration": {
+        "title": "Teilnahme ohne Anmeldung",
+        "text": "Die Teilnahme an dieser Veranstaltung ist ohne Anmeldung möglich. Deshalb stehen keine Tickets zur Verfügung, und es gibt keine Informationen über die Teilnehmenden.",
+        "toParticipation": "Zur Teilnahme"
+      },
       "occupancy": {
         "title": "Belegung",
         "ofCapacity": "{booked} von {capacity} Plätzen belegt",
