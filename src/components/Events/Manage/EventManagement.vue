@@ -19,6 +19,7 @@ import {
   participants,
   ticketOccupancy,
 } from "@/utils/eventManagement";
+import { REGISTRATION, registrationModeOf } from "@/utils/eventEditing";
 
 /**
  * The tab „Veranstaltungsmanagement“ of the event editing page: where the
@@ -28,7 +29,9 @@ import {
  * and filtered by state with the search band of the booking list. It reads
  * the stored event, not the form: tickets and bookings are saved apart. The
  * bookings come whole for whoever may change the event, as its attendee list
- * does; a row opens its booking only where the user may read it.
+ * does; a row opens its booking only where the user may read it. An event
+ * saved without registration has neither: a note says why, in their place,
+ * and nothing is loaded.
  */
 export default {
   name: "EventManagement",
@@ -68,6 +71,23 @@ export default {
         return this.eventEditPage.stored("attendees.maxAttendees");
       }
       return this.form.attendees?.maxAttendees;
+    },
+    /**
+     * Whether the saved event lets people come without registration: then
+     * it has no tickets and no participants, and the tab says so instead.
+     */
+    withoutRegistration() {
+      const event = this.eventEditPage
+        ? {
+            externalBookingUrl: this.eventEditPage.stored("externalBookingUrl"),
+            attendees: {
+              needsRegistration: this.eventEditPage.stored(
+                "attendees.needsRegistration"
+              ),
+            },
+          }
+        : this.form;
+      return registrationModeOf(event) === REGISTRATION.NONE;
     },
     ticketRows() {
       return ticketOccupancy(this.tickets, this.bookings, this.maxAttendees);
@@ -156,6 +176,10 @@ export default {
   },
   watch: {
     eventId: { immediate: true, handler: "load" },
+    // Saved with registration again: now there is something to load.
+    withoutRegistration(without) {
+      if (!without) this.load();
+    },
   },
   methods: {
     statusColor,
@@ -164,6 +188,11 @@ export default {
     /** Loads tickets and bookings; only the latest load's answer is taken. */
     async load() {
       const load = ++this.loads;
+      if (this.withoutRegistration) {
+        this.loading = false;
+        this.loadFailed = false;
+        return;
+      }
       const current = () => load === this.loads;
       const eventId = this.eventId;
       this.loading = true;
@@ -221,8 +250,27 @@ export default {
 
 <template>
   <div class="event-manage" data-test="event-management">
+    <SectionCard
+      v-if="withoutRegistration"
+      icon="mdi-account-check-outline"
+      :title="$t('event.manage.withoutRegistration.title')"
+    >
+      <div class="event-manage__empty" data-test="manage-without-registration">
+        <p>{{ $t("event.manage.withoutRegistration.text") }}</p>
+        <!-- Without the primary colour: its text reaches AA contrast. -->
+        <v-btn
+          small
+          outlined
+          data-test="manage-to-participation"
+          @click="$emit('go', { tab: 'participation' })"
+        >
+          {{ $t("event.manage.withoutRegistration.toParticipation") }}
+        </v-btn>
+      </div>
+    </SectionCard>
+
     <v-progress-linear
-      v-if="loading && !tickets.length"
+      v-else-if="loading && !tickets.length"
       indeterminate
       color="primary"
     />
@@ -243,7 +291,7 @@ export default {
       </template>
     </v-alert>
 
-    <template v-else-if="!loading || tickets.length">
+    <template v-else-if="!withoutRegistration && (!loading || tickets.length)">
       <SectionCard
         icon="mdi-chart-box-outline"
         :title="$t('event.manage.occupancy.title')"
