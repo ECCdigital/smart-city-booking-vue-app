@@ -187,31 +187,48 @@ export default {
         .filter((task) => task !== null);
     },
 
+    /**
+     * Takes the workflow a call about a task answers. A failed call answers
+     * undefined: the board keeps the stored workflow and lays it out again,
+     * which puts a dragged card back.
+     */
+    takeWorkflow(answer) {
+      if (answer?.states) {
+        this.workflow = answer;
+      } else {
+        this.combineWorkflow();
+      }
+    },
+
     async moveTask(evt, status) {
       if (evt.added) {
-        this.workflow = await ApiWorkflowService.updateTask({
-          taskId: evt.added.element.id,
-          operation: "move",
-          destination: status,
-          newIndex: evt.added.newIndex,
-        });
+        this.takeWorkflow(
+          await ApiWorkflowService.updateTask({
+            taskId: evt.added.element.id,
+            operation: "move",
+            destination: status,
+            newIndex: evt.added.newIndex,
+          })
+        );
         this.backlog = await ApiWorkflowService.getBacklog();
         this.$emit("update:booking", evt.added.element.id);
       }
       if (evt.moved) {
-        this.workflow = await ApiWorkflowService.updateTask({
-          taskId: evt.moved.element.id,
-          operation: "move",
-          destination: status,
-          newIndex: evt.moved.newIndex,
-        });
+        this.takeWorkflow(
+          await ApiWorkflowService.updateTask({
+            taskId: evt.moved.element.id,
+            operation: "move",
+            destination: status,
+            newIndex: evt.moved.newIndex,
+          })
+        );
         this.backlog = await ApiWorkflowService.getBacklog();
         this.$emit("update:booking", evt.moved.element.id);
       }
     },
 
     async archiveTask(taskId) {
-      this.workflow = await ApiWorkflowService.archiveTask({ taskId });
+      this.takeWorkflow(await ApiWorkflowService.archiveTask({ taskId }));
       this.backlog = await ApiWorkflowService.getBacklog();
     },
 
@@ -294,6 +311,9 @@ export default {
         return;
       }
 
+      // Without the workflow (not loaded yet, or its call failed) there is
+      // no column to move to.
+      if (!this.workflow?.states) return;
       const taskId = evt.added.element.id;
       const oldStatus = this.findTaskCurrentStatus(taskId);
       const newStatus = this.workflow.states.find(
@@ -353,7 +373,7 @@ export default {
     },
 
     findTaskCurrentStatus(taskId) {
-      return this.workflow.states.find((state) =>
+      return this.workflow?.states?.find((state) =>
         state.tasks.some((task) => task.id === taskId)
       );
     },

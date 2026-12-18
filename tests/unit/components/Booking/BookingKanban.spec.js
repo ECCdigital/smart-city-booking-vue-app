@@ -9,6 +9,8 @@ vi.mock("@/services/api/ApiWorkflowService", () => ({
   default: {
     getWorkflowStates: vi.fn(),
     getBacklog: vi.fn(),
+    updateTask: vi.fn(),
+    archiveTask: vi.fn(),
   },
 }));
 vi.mock("@/services/permissions/BookingPermissionService", () => ({
@@ -22,6 +24,7 @@ vi.mock("@/services/permissions/BookingPermissionService", () => ({
 
 import ApiWorkflowService from "@/services/api/ApiWorkflowService";
 import BookingKanban from "@/components/Booking/BookingKanban.vue";
+import KanbanColumn from "@/components/Booking/KanbanColumn.vue";
 
 const BOOKINGS = [
   { id: "bk-1", name: "Petra Sommer", status: "requested" },
@@ -67,9 +70,9 @@ function mountBoard() {
 function columns(wrapper) {
   return wrapper.findAll(".kanban-column").wrappers.map((column) => ({
     title: column.find(".kanban-column-header span").text(),
-    cards: column.findAll(".kanban-card").wrappers.map((card) =>
-      card.find(".text-subtitle-2").text()
-    ),
+    cards: column
+      .findAll(".kanban-card")
+      .wrappers.map((card) => card.find(".text-subtitle-2").text()),
   }));
 }
 
@@ -82,6 +85,7 @@ describe("BookingKanban", () => {
     errors = [];
     previousErrorHandler = Vue.config.errorHandler;
     Vue.config.errorHandler = (error) => errors.push(error);
+    vi.clearAllMocks();
     ApiWorkflowService.getBacklog.mockResolvedValue([]);
   });
 
@@ -146,5 +150,109 @@ describe("BookingKanban", () => {
       { title: "Eingang", cards: ["Petra Sommer"] },
       { title: "Erledigt", cards: ["Jonas Wendt"] },
     ]);
+  });
+
+  describe("a failed answer of the workflow (ECCdigital/tickets#1769)", () => {
+    async function mountLoadedBoard() {
+      ApiWorkflowService.getWorkflowStates.mockResolvedValue(
+        structuredClone(WORKFLOW)
+      );
+      // ApiWorkflowService answers a failed call with undefined.
+      ApiWorkflowService.updateTask.mockResolvedValue(undefined);
+      ApiWorkflowService.archiveTask.mockResolvedValue(undefined);
+      const wrapper = mountBoard();
+      await flushPromises();
+      await wrapper.setProps({ bookings: BOOKINGS });
+      await flushPromises();
+      return wrapper;
+    }
+
+    /** Drags the first card of one column to the end of another, as vuedraggable does. */
+    async function dragCard(wrapper, from, to) {
+      const [source, target] = [from, to].map((id) =>
+        wrapper
+          .findAllComponents(KanbanColumn)
+          .wrappers.find((column) => column.props("statusId") === id)
+      );
+      const [card] = source.props("tasks").splice(0, 1);
+      target.props("tasks").push(card);
+      target.vm.$emit(
+        "change-task",
+        {
+          added: { element: card, newIndex: target.props("tasks").length - 1 },
+        },
+        to
+      );
+      await flushPromises();
+    }
+
+    it("puts a moved card back and keeps the workflow when moving fails", async () => {
+      const wrapper = await mountLoadedBoard();
+
+      await dragCard(wrapper, "open", "done");
+
+      expect(errors).toEqual([]);
+      expect(wrapper.vm.workflow).toEqual(WORKFLOW);
+      expect(columns(wrapper)).toEqual([
+        { title: "Eingang", cards: ["Petra Sommer"] },
+        { title: "Erledigt", cards: ["Jonas Wendt"] },
+      ]);
+    });
+
+    it("takes the next move without an error after a failed one", async () => {
+      const wrapper = await mountLoadedBoard();
+      await dragCard(wrapper, "open", "done");
+
+      const moved = structuredClone(WORKFLOW);
+      moved.states[1].tasks.push(moved.states[0].tasks.shift());
+      ApiWorkflowService.updateTask.mockResolvedValue(moved);
+      await dragCard(wrapper, "open", "done");
+
+      expect(errors).toEqual([]);
+      expect(columns(wrapper)).toEqual([
+        { title: "Eingang", cards: [] },
+        { title: "Erledigt", cards: ["Jonas Wendt", "Petra Sommer"] },
+      ]);
+    });
+
+    it("keeps the workflow when archiving fails", async () => {
+      const wrapper = await mountLoadedBoard();
+
+      wrapper
+        .findAllComponents(KanbanColumn)
+        .at(0)
+        .vm.$emit("archive-task", "bk-1");
+      await flushPromises();
+
+      expect(errors).toEqual([]);
+      expect(wrapper.vm.workflow).toEqual(WORKFLOW);
+      expect(columns(wrapper)).toEqual([
+        { title: "Eingang", cards: ["Petra Sommer"] },
+        { title: "Erledigt", cards: ["Jonas Wendt"] },
+      ]);
+    });
+
+    it("moves nothing without an error while the workflow could not be loaded", async () => {
+      ApiWorkflowService.getWorkflowStates.mockResolvedValue(undefined);
+      ApiWorkflowService.getBacklog.mockResolvedValue([
+        { id: "bk-1", added: 1 },
+      ]);
+      const wrapper = mountBoard();
+      await flushPromises();
+      await wrapper.setProps({ bookings: BOOKINGS, showBacklog: true });
+      await flushPromises();
+
+      const backlog = wrapper.findComponent(KanbanColumn);
+      const [card] = backlog.props("tasks");
+      backlog.vm.$emit(
+        "change-task",
+        { added: { element: card, newIndex: 0 } },
+        "backlog"
+      );
+      await flushPromises();
+
+      expect(errors).toEqual([]);
+      expect(ApiWorkflowService.updateTask).not.toHaveBeenCalled();
+    });
   });
 });
