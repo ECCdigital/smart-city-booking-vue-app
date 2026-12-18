@@ -159,6 +159,7 @@ export default {
           small
           outlined
           color="primary"
+          class="event-edit-people__add"
           data-test="event-add-contact"
           @click="setContact(true)"
         >
@@ -196,7 +197,7 @@ export default {
           small
           outlined
           color="primary"
-          class="mt-2"
+          class="event-edit-people__add mt-2"
           data-test="event-add-speaker"
           @click="addSpeaker"
         >
@@ -207,3 +208,12 @@ export default {
     </SectionCard>
   </div>
 </template>
+
+<style scoped>
+/* The app's buttons capitalise every word (!important, variables.scss);
+   the labels are phrases, so the override needs the same weight. */
+.event-edit-people__add {
+  text-transform: none !important;
+  letter-spacing: normal;
+}
+</style>

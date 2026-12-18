@@ -167,6 +167,16 @@ describe("EventManagement", () => {
     expect(table).toContain("Ticket gelöscht");
   });
 
+  it("counts the shown rows in German below the list", async () => {
+    const { wrapper } = await mount();
+
+    expect(
+      find(wrapper, "manage-participants")
+        .find(".v-data-footer__pagination")
+        .text()
+    ).toBe("1–2 von 2");
+  });
+
   it("lists every booking, whatever its state, until a state is picked", async () => {
     const { wrapper } = await mount();
     const table = () => find(wrapper, "manage-participants").text();

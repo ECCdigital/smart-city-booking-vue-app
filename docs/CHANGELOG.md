@@ -18,6 +18,7 @@ Every release `v<major>.<minor>.<patch>` is tagged on its branch `version/<major
 -   Signing out and the end of a session no longer throw `Cannot read properties of undefined (reading 'firstName')` in the navigation ([ECCdigital/tickets#1770](https://github.com/ECCdigital/tickets/issues/1770)): without a user its profile menu shows „User Name“
 -   `/events/create` opened directly no longer throws `Cannot read properties of undefined (reading 'routeName')` and stays empty ([ECCdigital/tickets#1771](https://github.com/ECCdigital/tickets/issues/1771)): it leads to creating an event on the editing page
 -   „Zutritt & Schließsysteme“ and the card authentication of the instance name the secret a save was refused for ([ECCdigital/tickets#1772](https://github.com/ECCdigital/tickets/issues/1772)): after another server or account (`secret_required`) the message says which secret to enter again and why, and its field is marked until it changes, as on the tenant's mail settings. Before, the page said only „Fehler beim Speichern der Änderungen.“
+-   Three texts around events ([ECCdigital/tickets#1773](https://github.com/ECCdigital/tickets/issues/1773)): the tickets of a new event say that adding a ticket saves the event first, „Kontaktperson hinzufügen“ and „Referent:in hinzufügen“ read as written instead of in capitals, and the list of participants counts „1–2 von 2“ instead of „1-2 of 2“
 
 ## [4.6.1] — rc.0, 2026-12-15
 

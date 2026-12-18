@@ -245,6 +245,22 @@ describe("EventEditPeople: contact person and speakers", () => {
     );
   });
 
+  // jsdom applies no stylesheet, so the spec reads the class that takes the
+  // buttons out of the app's capitals (`$btn-text-transform`).
+  it("writes the add buttons as their labels read, not in capitals", async () => {
+    const { wrapper } = await mountPeople(
+      event([], { addContactPerson: false })
+    );
+
+    const contactButton = find(wrapper, "event-add-contact");
+    const speakerButton = find(wrapper, "event-add-speaker");
+    expect(contactButton.text()).toBe("Kontaktperson hinzufügen");
+    expect(speakerButton.text()).toBe("Referent:in hinzufügen");
+    for (const button of [contactButton, speakerButton]) {
+      expect(button.classes()).toContain("event-edit-people__add");
+    }
+  });
+
   it("marks the contact person without a name", async () => {
     const { wrapper } = await mountPeople(event([], { contactPersonName: "" }));
 
