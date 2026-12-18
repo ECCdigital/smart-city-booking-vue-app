@@ -25,6 +25,7 @@ vi.mock("@/services/permissions/BookingPermissionService", () => ({
 import ApiWorkflowService from "@/services/api/ApiWorkflowService";
 import BookingKanban from "@/components/Booking/BookingKanban.vue";
 import KanbanColumn from "@/components/Booking/KanbanColumn.vue";
+import BookingConfirmStatusChangeDialog from "@/components/Booking/BookingConfirmStatusChangeDialog.vue";
 
 const BOOKINGS = [
   { id: "bk-1", name: "Petra Sommer", status: "requested" },
@@ -49,13 +50,19 @@ const WORKFLOW = {
 let errors;
 let previousErrorHandler;
 
-function mountBoard() {
+/** `skipConfirmation`: the user chose not to be asked for every status change. */
+function mountBoard({ skipConfirmation = false } = {}) {
   const store = new Vuex.Store({
     modules: {
       userPreferences: {
         namespaced: true,
-        getters: { shouldSkipStatusConfirmation: () => () => false },
-        actions: { loadSkipStatusConfirmations: vi.fn() },
+        getters: {
+          shouldSkipStatusConfirmation: () => () => skipConfirmation,
+        },
+        actions: {
+          loadSkipStatusConfirmations: vi.fn(),
+          setSkipStatusConfirmation: vi.fn(),
+        },
       },
     },
   });
@@ -425,5 +432,128 @@ describe("BookingKanban after a failed write", () => {
       { title: "Eingang", cards: [] },
       { title: "Erledigt", cards: ["Jonas Wendt"] },
     ]);
+  });
+  describe("a status change after a lost answer", () => {
+    /** „Eingang“ and „Erledigt“ as before, and „Bezahlt“, which sets the booking paid. */
+    const WITH_STATUS_COLUMN = {
+      states: [
+        ...structuredClone(WORKFLOW.states),
+        {
+          id: "paid",
+          name: "Bezahlt",
+          tasks: [],
+          actions: [{ type: "bookingStatus", bookingStatus: "paid" }],
+        },
+      ],
+    };
+
+    async function mountStatusBoard(options) {
+      ApiWorkflowService.getWorkflowStates.mockResolvedValueOnce(
+        structuredClone(WITH_STATUS_COLUMN)
+      );
+      ApiWorkflowService.getBacklog.mockResolvedValueOnce([]);
+      const wrapper = mountBoard(options);
+      await flushPromises();
+      await wrapper.setProps({ bookings: BOOKINGS });
+      await flushPromises();
+      return wrapper;
+    }
+
+    /** A move whose answer is lost, and loading the board again fails too. */
+    async function loseAMove(wrapper) {
+      ApiWorkflowService.getWorkflowStates.mockResolvedValueOnce(undefined);
+      ApiWorkflowService.getBacklog.mockResolvedValueOnce(undefined);
+      await dragCard(wrapper, "open", "done");
+      ApiWorkflowService.updateTask.mockClear();
+    }
+
+    function dialog(wrapper) {
+      return wrapper.findComponent(BookingConfirmStatusChangeDialog);
+    }
+
+    it("moves into the column without asking where the user chose not to be asked", async () => {
+      const wrapper = await mountStatusBoard({ skipConfirmation: true });
+
+      await dragCard(wrapper, "open", "paid");
+
+      expect(dialog(wrapper).exists()).toBe(false);
+      expect(ApiWorkflowService.updateTask).toHaveBeenCalledWith(
+        expect.objectContaining({ taskId: "bk-1", destination: "paid" })
+      );
+    });
+
+    it("asks even where the user chose not to be asked, as the card's column is unknown", async () => {
+      const wrapper = await mountStatusBoard({ skipConfirmation: true });
+      await loseAMove(wrapper);
+
+      await dragCard(wrapper, "open", "paid");
+
+      expect(errors).toEqual([]);
+      expect(dialog(wrapper).exists()).toBe(true);
+      expect(ApiWorkflowService.updateTask).not.toHaveBeenCalled();
+    });
+
+    it("cancelling puts the card back and writes nothing", async () => {
+      const wrapper = await mountStatusBoard();
+      await loseAMove(wrapper);
+      await dragCard(wrapper, "open", "paid");
+
+      dialog(wrapper).vm.$emit("reject");
+      await flushPromises();
+
+      expect(errors).toEqual([]);
+      expect(dialog(wrapper).exists()).toBe(false);
+      expect(ApiWorkflowService.updateTask).not.toHaveBeenCalled();
+      expect(columns(wrapper)).toEqual([
+        { title: "Eingang", cards: ["Petra Sommer"] },
+        { title: "Erledigt", cards: ["Jonas Wendt"] },
+        { title: "Bezahlt", cards: [] },
+      ]);
+    });
+
+    it("confirming still moves the card", async () => {
+      const wrapper = await mountStatusBoard();
+      await loseAMove(wrapper);
+      await dragCard(wrapper, "open", "paid");
+
+      dialog(wrapper).vm.$emit("confirm");
+      await flushPromises();
+
+      expect(ApiWorkflowService.updateTask).toHaveBeenCalledTimes(1);
+      expect(ApiWorkflowService.updateTask).toHaveBeenCalledWith(
+        expect.objectContaining({ taskId: "bk-1", destination: "paid" })
+      );
+    });
+
+    it("cancelling with the card's column known moves it back there, as before", async () => {
+      const wrapper = await mountStatusBoard();
+      await dragCard(wrapper, "open", "paid");
+
+      dialog(wrapper).vm.$emit("reject");
+      await flushPromises();
+
+      expect(ApiWorkflowService.updateTask).toHaveBeenCalledTimes(1);
+      expect(ApiWorkflowService.updateTask).toHaveBeenCalledWith(
+        expect.objectContaining({ taskId: "bk-1", destination: "open" })
+      );
+    });
+
+    it("skips the question again once the server has answered", async () => {
+      const wrapper = await mountStatusBoard({ skipConfirmation: true });
+      await loseAMove(wrapper);
+      // The next move gets its answer: the card went to „Erledigt“.
+      const moved = structuredClone(WITH_STATUS_COLUMN);
+      moved.states[1].tasks.push(moved.states[0].tasks.shift());
+      ApiWorkflowService.updateTask.mockResolvedValueOnce(moved);
+      ApiWorkflowService.getBacklog.mockResolvedValueOnce([]);
+      await dragCard(wrapper, "open", "done");
+
+      await dragCard(wrapper, "done", "paid");
+
+      expect(dialog(wrapper).exists()).toBe(false);
+      expect(ApiWorkflowService.updateTask).toHaveBeenLastCalledWith(
+        expect.objectContaining({ destination: "paid" })
+      );
+    });
   });
 });

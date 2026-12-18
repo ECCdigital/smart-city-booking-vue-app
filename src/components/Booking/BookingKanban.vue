@@ -111,6 +111,9 @@ export default {
   data() {
     return {
       workflow: {},
+      // Whether the stored workflow is the server's: false after a write
+      // whose answer got lost while loading the board again failed too.
+      workflowCurrent: true,
       backlog: [],
       combinedWorkflow: [],
       combinedBacklog: [],
@@ -207,6 +210,7 @@ export default {
         ? answer
         : await ApiWorkflowService.getWorkflowStates();
       if (workflow?.states) this.workflow = workflow;
+      this.workflowCurrent = Boolean(workflow?.states);
       const backlog = await ApiWorkflowService.getBacklog();
       if (backlog) this.backlog = backlog;
       this.combineWorkflow();
@@ -331,7 +335,9 @@ export default {
         );
 
         // A release with open or unchecked proofs always shows its hint,
-        // even where the user chose not to be asked again.
+        // even where the user chose not to be asked again. So does a move
+        // while the card's column is unknown: the choice holds for one
+        // change from one column only.
         this.proofBooking = this.releasesBooking(statusChangeActions)
           ? evt.added.element.bookingItem
           : null;
@@ -339,6 +345,7 @@ export default {
 
         if (
           this.openProofCount === 0 &&
+          this.workflowCurrent &&
           this.shouldSkipStatusConfirmation(statusKey)
         ) {
           this.moveTask(evt, statusId);
@@ -398,6 +405,14 @@ export default {
     },
 
     statusChangeRejected() {
+      if (!this.workflowCurrent) {
+        // The column the card came from is unknown: the board only puts the
+        // card back and writes nothing.
+        this.combineWorkflow();
+        this.combineBacklog();
+        this.resetStatusChangeState();
+        return;
+      }
       this.executeStatusChange(this.oldStatusId);
     },
 
