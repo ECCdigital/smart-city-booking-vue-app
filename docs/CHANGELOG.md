@@ -7,6 +7,10 @@ Every release `v<major>.<minor>.<patch>` is tagged on its branch `version/<major
 
 ## [Unreleased]
 
+### Fixed
+
+-   The login says „Sitzung abgelaufen“ when the Admin UI starts with an expired session, e.g. after a browser restart (ECCdigital/tickets#334). In auth mode `bff` and in `direct` with local login the redirect to the login lost the toast, and the app root never showed it
+
 ## [4.4.3] — 2026-12-15
 
 ### Fixed
