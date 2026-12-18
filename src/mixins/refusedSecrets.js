@@ -12,7 +12,14 @@ import {
  * The host names where a secret's value is: `secretValue(secret, source)`
  * reads it from `source`, a copy of what the save sent, or from the page
  * itself without one.
+ *
+ * A refusal belongs to the load its save started from: one that answers
+ * after the page loaded anew, e.g. for another tenant, marks nothing.
  */
+
+// The load each copy of `startSecretsSave` was made from.
+const loadOfSave = new WeakMap();
+
 export default {
   provide() {
     return { secretError: this.secretError };
@@ -21,6 +28,8 @@ export default {
     return {
       // Each with the value its field had in the refused save.
       missingSecrets: [],
+      // Counts the loads `forgetRefusedSecrets` was told of.
+      secretsLoad: 0,
     };
   },
   computed: {
@@ -51,21 +60,29 @@ export default {
      */
     startSecretsSave(sending) {
       this.missingSecrets = [];
-      return JSON.parse(JSON.stringify(sending));
+      const copy = JSON.parse(JSON.stringify(sending));
+      loadOfSave.set(copy, this.secretsLoad);
+      return copy;
     },
-    /** Forgets the marks: the page holds what was loaded anew. */
+    /**
+     * Forgets the marks: the page holds what was loaded anew, and the
+     * refusal of a save started before marks nothing.
+     */
     forgetRefusedSecrets() {
       this.missingSecrets = [];
+      this.secretsLoad += 1;
     },
     /**
      * Notes the secrets `error` refuses, if it is a `secret_required`. A
-     * field changed while the save ran is not marked.
+     * field changed while the save ran is not marked, nor any once the page
+     * loaded anew.
      *
      * @param {*} error The error of the save
      * @param {Object} sent What the save sent, the copy of
      *   `startSecretsSave`
      */
     noteRefusedSecrets(error, sent) {
+      if (loadOfSave.get(sent) !== this.secretsLoad) return;
       this.missingSecrets = getMissingSecrets(error)
         .map((secret) => ({ ...secret, value: this.secretValue(secret, sent) }))
         .filter((secret) => this.secretValue(secret) === secret.value);
