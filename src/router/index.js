@@ -402,8 +402,11 @@ const routes = [
     },
   },
   {
+    // The old creation wizard: nothing links it any more, and its stepper
+    // fails without a step. Its address creates an event on the editing page.
     path: "/events/create",
     name: "event-create",
+    redirect: { name: "event-edit" },
     component: EventCreate,
     meta: {
       title: "Veranstaltung erstellen",
