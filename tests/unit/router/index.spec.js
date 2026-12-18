@@ -17,6 +17,28 @@ describe("router", () => {
     expect(route.matched).toHaveLength(1);
   });
 
+  // Nothing links the old creation wizard any more; its address, typed in or
+  // bookmarked, creates an event on the editing page (ECCdigital/tickets#1771).
+  it("leads /events/create to creating an event on its editing page", () => {
+    const { route } = router.resolve("/events/create");
+
+    expect(route.name).toBe("event-edit");
+    expect(route.path).toBe("/events/edit");
+    expect(route.query).toEqual({});
+  });
+
+  // The two entries of „Veranstaltung erstellen“ in the event list.
+  it.each([
+    ["event-edit", "/events/edit", undefined],
+    ["simple-event-creator", "/events/create/simple-event", true],
+  ])("opens the menu entry %s at %s", (name, path, simpleEvent) => {
+    const { route } = router.resolve({ name });
+
+    expect(route.name).toBe(name);
+    expect(route.path).toBe(path);
+    expect(route.meta.simpleEvent).toBe(simpleEvent);
+  });
+
   // vue-router keeps only the first route of a name and warns about the
   // second, so each name opens its own page (ECCdigital/tickets#317).
   it("gives every route a name of its own", () => {
