@@ -170,7 +170,15 @@ export default {
 
     combineBacklog() {
       if (!this.backlog) return;
+      // A backlog kept after a failed refresh may still hold a card the
+      // workflow has taken since; the server's backlog never does.
+      const inWorkflow = new Set(
+        (this.workflow?.states || []).flatMap((state) =>
+          state.tasks.map((task) => task.id)
+        )
+      );
       this.combinedBacklog = this.backlog
+        .filter((task) => !inWorkflow.has(task.id))
         .map((task) => {
           const bookingItem = this.bookings.find(
             (booking) => booking.id === task.id
@@ -188,48 +196,39 @@ export default {
     },
 
     /**
-     * Takes the workflow a call about a task answers. A failed call answers
-     * undefined: the board keeps the stored workflow and lays it out again,
-     * which puts a dragged card back.
+     * Takes what the server answers a write about a task. A failed call
+     * answers undefined, and whether the server took the write is unknown:
+     * the board loads workflow and backlog again. What fails to load keeps
+     * its last state, and the board lays both out again, which puts a
+     * dragged card back; it writes nothing to restore it.
      */
-    takeWorkflow(answer) {
-      if (answer?.states) {
-        this.workflow = answer;
-      } else {
-        this.combineWorkflow();
-      }
+    async takeWorkflow(answer) {
+      const workflow = answer?.states
+        ? answer
+        : await ApiWorkflowService.getWorkflowStates();
+      if (workflow?.states) this.workflow = workflow;
+      const backlog = await ApiWorkflowService.getBacklog();
+      if (backlog) this.backlog = backlog;
+      this.combineWorkflow();
+      this.combineBacklog();
     },
 
     async moveTask(evt, status) {
-      if (evt.added) {
-        this.takeWorkflow(
-          await ApiWorkflowService.updateTask({
-            taskId: evt.added.element.id,
-            operation: "move",
-            destination: status,
-            newIndex: evt.added.newIndex,
-          })
-        );
-        this.backlog = await ApiWorkflowService.getBacklog();
-        this.$emit("update:booking", evt.added.element.id);
-      }
-      if (evt.moved) {
-        this.takeWorkflow(
-          await ApiWorkflowService.updateTask({
-            taskId: evt.moved.element.id,
-            operation: "move",
-            destination: status,
-            newIndex: evt.moved.newIndex,
-          })
-        );
-        this.backlog = await ApiWorkflowService.getBacklog();
-        this.$emit("update:booking", evt.moved.element.id);
-      }
+      const change = evt.added || evt.moved;
+      if (!change) return;
+      await this.takeWorkflow(
+        await ApiWorkflowService.updateTask({
+          taskId: change.element.id,
+          operation: "move",
+          destination: status,
+          newIndex: change.newIndex,
+        })
+      );
+      this.$emit("update:booking", change.element.id);
     },
 
     async archiveTask(taskId) {
-      this.takeWorkflow(await ApiWorkflowService.archiveTask({ taskId }));
-      this.backlog = await ApiWorkflowService.getBacklog();
+      await this.takeWorkflow(await ApiWorkflowService.archiveTask({ taskId }));
     },
 
     onOpenBooking(bookingId) {

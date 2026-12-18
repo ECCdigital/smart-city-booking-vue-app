@@ -280,3 +280,150 @@ describe("BookingKanban", () => {
     });
   });
 });
+
+/**
+ * A write about a task whose answer fails may or may not have reached the
+ * server: the board asks for workflow and backlog again, and only when that
+ * fails too lays out the last state it knows (ECCdigital/tickets#1769).
+ */
+describe("BookingKanban after a failed write", () => {
+  const BACKLOG_BOOKING = {
+    id: "bk-3",
+    name: "Ida Brandt",
+    status: "requested",
+  };
+  const ALL_BOOKINGS = [...BOOKINGS, BACKLOG_BOOKING];
+
+  beforeEach(() => {
+    errors = [];
+    previousErrorHandler = Vue.config.errorHandler;
+    Vue.config.errorHandler = (error) => errors.push(error);
+    vi.clearAllMocks();
+    // ApiWorkflowService answers a failed call with undefined.
+    ApiWorkflowService.updateTask.mockResolvedValue(undefined);
+    ApiWorkflowService.archiveTask.mockResolvedValue(undefined);
+  });
+
+  afterEach(() => {
+    Vue.config.errorHandler = previousErrorHandler;
+  });
+
+  /** A board with bk-1 in „Eingang“, bk-2 in „Erledigt“ and bk-3 in the backlog. */
+  async function mountBoardWithBacklog() {
+    ApiWorkflowService.getWorkflowStates.mockResolvedValueOnce(
+      structuredClone(WORKFLOW)
+    );
+    ApiWorkflowService.getBacklog.mockResolvedValueOnce([
+      { id: "bk-3", added: null },
+    ]);
+    const wrapper = mountBoard();
+    await flushPromises();
+    await wrapper.setProps({ bookings: ALL_BOOKINGS, showBacklog: true });
+    await flushPromises();
+    return wrapper;
+  }
+
+  /** Drags the first card of one column to the end of another, as vuedraggable does. */
+  async function dragCard(wrapper, from, to) {
+    const [source, target] = [from, to].map((id) =>
+      wrapper
+        .findAllComponents(KanbanColumn)
+        .wrappers.find((column) => column.props("statusId") === id)
+    );
+    const [card] = source.props("tasks").splice(0, 1);
+    target.props("tasks").push(card);
+    target.vm.$emit(
+      "change-task",
+      {
+        added: { element: card, newIndex: target.props("tasks").length - 1 },
+      },
+      to
+    );
+    await flushPromises();
+  }
+
+  /** The workflow as the server has it once bk-3 went to „Erledigt“. */
+  function withBacklogCardDone() {
+    const workflow = structuredClone(WORKFLOW);
+    workflow.states[1].tasks.push({ id: "bk-3", added: 3 });
+    return workflow;
+  }
+
+  it("lays out what the server has when the answer of a move is lost", async () => {
+    const wrapper = await mountBoardWithBacklog();
+    // The server took the move; only its answer got lost.
+    ApiWorkflowService.getWorkflowStates.mockResolvedValueOnce(
+      withBacklogCardDone()
+    );
+    ApiWorkflowService.getBacklog.mockResolvedValueOnce([]);
+
+    await dragCard(wrapper, "backlog", "done");
+
+    expect(errors).toEqual([]);
+    expect(ApiWorkflowService.getWorkflowStates).toHaveBeenCalledTimes(2);
+    expect(columns(wrapper)).toEqual([
+      { title: "Backlog", cards: [] },
+      { title: "Eingang", cards: ["Petra Sommer"] },
+      { title: "Erledigt", cards: ["Jonas Wendt", "Ida Brandt"] },
+    ]);
+  });
+
+  it("puts a backlog card back when the move and loading the board again fail", async () => {
+    const wrapper = await mountBoardWithBacklog();
+    ApiWorkflowService.getWorkflowStates.mockResolvedValueOnce(undefined);
+    ApiWorkflowService.getBacklog.mockResolvedValueOnce(undefined);
+
+    await dragCard(wrapper, "backlog", "done");
+
+    expect(errors).toEqual([]);
+    expect(ApiWorkflowService.updateTask).toHaveBeenCalledTimes(1);
+    expect(columns(wrapper)).toEqual([
+      { title: "Backlog", cards: ["Ida Brandt"] },
+      { title: "Eingang", cards: ["Petra Sommer"] },
+      { title: "Erledigt", cards: ["Jonas Wendt"] },
+    ]);
+  });
+
+  it("keeps the last backlog without the moved card when only its refresh fails", async () => {
+    const wrapper = await mountBoardWithBacklog();
+    ApiWorkflowService.updateTask.mockResolvedValueOnce(withBacklogCardDone());
+    ApiWorkflowService.getBacklog.mockResolvedValueOnce(undefined);
+
+    await dragCard(wrapper, "backlog", "done");
+
+    expect(errors).toEqual([]);
+    expect(columns(wrapper)).toEqual([
+      { title: "Backlog", cards: [] },
+      { title: "Eingang", cards: ["Petra Sommer"] },
+      { title: "Erledigt", cards: ["Jonas Wendt", "Ida Brandt"] },
+    ]);
+
+    // The next bookings from the view lay the board out the same way.
+    await wrapper.setProps({ bookings: [...ALL_BOOKINGS] });
+    await flushPromises();
+    expect(columns(wrapper)[0]).toEqual({ title: "Backlog", cards: [] });
+  });
+
+  it("lays out what the server has when the answer of archiving is lost", async () => {
+    const wrapper = await mountBoardWithBacklog();
+    const archived = structuredClone(WORKFLOW);
+    archived.states[0].tasks = [];
+    ApiWorkflowService.getWorkflowStates.mockResolvedValueOnce(archived);
+    ApiWorkflowService.getBacklog.mockResolvedValueOnce([
+      { id: "bk-3", added: null },
+    ]);
+
+    wrapper
+      .findAllComponents(KanbanColumn)
+      .wrappers.find((column) => column.props("statusId") === "open")
+      .vm.$emit("archive-task", "bk-1");
+    await flushPromises();
+
+    expect(errors).toEqual([]);
+    expect(columns(wrapper)).toEqual([
+      { title: "Backlog", cards: ["Ida Brandt"] },
+      { title: "Eingang", cards: [] },
+      { title: "Erledigt", cards: ["Jonas Wendt"] },
+    ]);
+  });
+});
