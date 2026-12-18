@@ -8,6 +8,11 @@ import TenantEditAccessLocks from "@/components/Tenant/Edit/TenantEditAccessLock
 import AccessPointPermissionService from "@/services/permissions/AccessPointPermissionService";
 import ToastService from "@/services/ToastService";
 import {
+  getApiErrorMessage,
+  isMissingSecretOf,
+} from "@/services/api/apiErrorMessage";
+import refusedSecrets from "@/mixins/refusedSecrets";
+import {
   handOnStoredSecrets,
   secretsSavedState,
   startSavingSecrets,
@@ -26,6 +31,7 @@ export default {
     AccessPointManagement,
     TenantEditAccessLocks,
   },
+  mixins: [refusedSecrets],
   data() {
     return {
       activeTab: 0,
@@ -95,6 +101,7 @@ export default {
         this.isLoading = true;
         const response = await ApiTenantService.getTenant(this.tenantId);
         this.tenant = response.data || {};
+        this.missingSecrets = [];
         this.initializeApps();
       } catch (e) {
         console.error(e);
@@ -131,6 +138,13 @@ export default {
 
       return [...untouched, ...Object.values(this.apps)];
     },
+    /** The value of a secret's field, in the page or in `apps`. */
+    secretValue(secret, { apps } = this) {
+      const app = Object.values(apps).find((candidate) =>
+        isMissingSecretOf(secret, secret.field, candidate)
+      );
+      return app?.[secret.field];
+    },
     onUpdateTenant(next) {
       this.tenant = { ...this.tenant, ...next };
     },
@@ -158,9 +172,12 @@ export default {
 
       this.inProgress = true;
       await startSavingSecrets(this.secretsSaved);
+      this.missingSecrets = [];
       // The tenant keeps what is stored until the save succeeds: the
       // providers compare against it.
       const applications = this.mergedApps();
+      // What the save sends, to tell a refused secret from one typed since.
+      const sent = JSON.parse(JSON.stringify({ apps: this.apps }));
 
       try {
         await ApiTenantService.submitTenant({ ...this.tenant, applications });
@@ -179,12 +196,15 @@ export default {
           )
         );
       } catch (e) {
-        await this.addToast(
-          ToastService.createToast(
-            "accessPoint.management.toasts.tenantSaveFailed",
-            "error"
-          )
+        this.noteRefusedSecrets(e, sent);
+        const toast = ToastService.createToast(
+          "accessPoint.management.toasts.tenantSaveFailed",
+          "error"
         );
+        await this.addToast({
+          ...toast,
+          message: getApiErrorMessage(e, toast.message),
+        });
       } finally {
         this.inProgress = false;
       }

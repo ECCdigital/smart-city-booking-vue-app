@@ -421,6 +421,9 @@
                         </div>
                         <SecretField
                           v-model="editDialog.app.apiToken"
+                          :error-messages="
+                            secretError('apiToken', editDialog.app)
+                          "
                           background-color="accent"
                           filled
                           dense
@@ -646,6 +649,11 @@ let cardIdCounter = 0;
 export default {
   name: "CardAuthList",
   components: { SecretField },
+  /**
+   * The page that saves may provide `secretError(field, app)`: the message of
+   * a secret its last save was refused for.
+   */
+  inject: { secretError: { default: () => () => [] } },
   props: {
     /** Full applications array from the instance */
     applications: { type: Array, default: () => [] },

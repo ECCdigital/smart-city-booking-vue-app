@@ -16,6 +16,7 @@ Every release `v<major>.<minor>.<patch>` is tagged on its branch `version/<major
 -   The workflow board no longer throws `this.workflow.states is undefined` when the bookings arrive before the workflow ([ECCdigital/tickets#1769](https://github.com/ECCdigital/tickets/issues/1769)): it lays out its columns once the workflow is there, and stays without an error when loading workflow or backlog fails
 -   The login says „Sitzung abgelaufen“ when the Admin UI starts with an expired session, e.g. after a browser restart (ECCdigital/tickets#334). In auth mode `bff` and in `direct` with local login the redirect to the login lost the toast, and the app root never showed it
 -   Signing out and the end of a session no longer throw `Cannot read properties of undefined (reading 'firstName')` in the navigation ([ECCdigital/tickets#1770](https://github.com/ECCdigital/tickets/issues/1770)): without a user its profile menu shows „User Name“
+-   „Zutritt & Schließsysteme“ and the card authentication of the instance name the secret a save was refused for ([ECCdigital/tickets#1772](https://github.com/ECCdigital/tickets/issues/1772)): after another server or account (`secret_required`) the message says which secret to enter again and why, and its field is marked until it changes, as on the tenant's mail settings. Before, the page said only „Fehler beim Speichern der Änderungen.“
 
 ## [4.6.1] — rc.0, 2026-12-15
 

@@ -30,6 +30,11 @@ export default {
     ConnectionTestAlert,
     SecretField,
   },
+  /**
+   * The page that saves may provide `secretError(field, app)`: the message of
+   * a secret its last save was refused for.
+   */
+  inject: { secretError: { default: () => () => [] } },
   props: {
     tenant: { type: Object, required: true },
     apps: { type: Object, required: true },
@@ -265,6 +270,7 @@ export default {
                   filled
                   dense
                   :label="$t('accessPoint.tenant.apiToken')"
+                  :error-messages="secretError('apiToken', localApps.nuki)"
                   v-model="localApps.nuki.apiToken"
                   @input="emitApps()"
                   :placeholder="$t('accessPoint.tenant.apiTokenPlaceholder')"
@@ -503,6 +509,9 @@ export default {
                   filled
                   dense
                   :label="$t('accessPoint.tenant.salto.clientSecret')"
+                  :error-messages="
+                    secretError('clientSecret', localApps['salto-ks'])
+                  "
                   v-model="localApps['salto-ks'].clientSecret"
                   @input="emitApps()"
                   :placeholder="
@@ -541,6 +550,9 @@ export default {
                   filled
                   dense
                   :label="$t('accessPoint.tenant.salto.password')"
+                  :error-messages="
+                    secretError('password', localApps['salto-ks'])
+                  "
                   v-model="localApps['salto-ks'].password"
                   @input="emitApps()"
                   :placeholder="
