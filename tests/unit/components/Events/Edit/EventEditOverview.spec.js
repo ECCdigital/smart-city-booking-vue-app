@@ -33,7 +33,7 @@ describe("EventEditOverview: the place", () => {
       { field: "location", tab: "place", key: "location" },
     ]);
 
-    expect(placeBlock(wrapper).text()).toContain("Fehlt, ist aber Pflicht");
+    expect(placeBlock(wrapper).text()).toContain("Fehlt oder ist ungültig");
   });
 
   it("leads from that mark to the location", async () => {
@@ -53,7 +53,7 @@ describe("EventEditOverview: the place", () => {
   it("marks nothing for a place with a name and a location to save", async () => {
     const wrapper = await mountOverview([]);
 
-    expect(placeBlock(wrapper).text()).not.toContain("Fehlt, ist aber Pflicht");
+    expect(placeBlock(wrapper).text()).not.toContain("Fehlt oder ist ungültig");
   });
 });
 
@@ -76,23 +76,26 @@ async function withContactPerson(wrapper, contact) {
 }
 
 describe("EventEditOverview: the contact person", () => {
-  it("marks a contact person with a field missing and leads to it", async () => {
+  it("marks a contact person with an invalid e-mail and leads to it", async () => {
     const wrapper = await mountOverview([
       {
-        field: "contactPersonPhoneNumber",
+        field: "contactPersonEmailAddress",
         tab: "people",
-        key: "contactPersonPhoneNumber",
+        key: "contactPersonEmailAddress",
       },
     ]);
-    await withContactPerson(wrapper, { contactPersonName: "Erika Muster" });
+    await withContactPerson(wrapper, {
+      contactPersonName: "Erika Muster",
+      contactPersonEmailAddress: "erika@",
+    });
 
     expect(peopleBlock(wrapper).text()).toContain("Kontaktperson");
-    expect(peopleBlock(wrapper).text()).toContain("Fehlt, ist aber Pflicht");
+    expect(peopleBlock(wrapper).text()).toContain("Fehlt oder ist ungültig");
     await peopleBlock(wrapper)
-      .find("[data-test='overview-contactPersonPhoneNumber']")
+      .find("[data-test='overview-contactPersonEmailAddress']")
       .trigger("click");
     expect(wrapper.emitted("go")).toEqual([
-      [{ tab: "people", field: "contactPersonPhoneNumber" }],
+      [{ tab: "people", field: "contactPersonEmailAddress" }],
     ]);
   });
 
@@ -102,8 +105,41 @@ describe("EventEditOverview: the contact person", () => {
 
     expect(peopleBlock(wrapper).text()).toContain("Erika Muster");
     expect(peopleBlock(wrapper).text()).not.toContain(
-      "Fehlt, ist aber Pflicht"
+      "Fehlt oder ist ungültig"
     );
+  });
+});
+
+describe("EventEditOverview: the speakers", () => {
+  const withSpeakers = (wrapper, speakers) =>
+    wrapper.vm.$store.dispatch("events/updateForm", {
+      parent: "eventOrganizer",
+      field: "speakers",
+      value: speakers,
+    });
+
+  it("marks a speaker without a name and leads to the field", async () => {
+    const wrapper = await mountOverview([
+      { field: "speaker-1-name", tab: "people", key: "speakerName" },
+    ]);
+    await withSpeakers(wrapper, [{ name: "Max Muster" }, { name: "" }]);
+
+    const row = peopleBlock(wrapper).find(
+      "[data-test='overview-speaker-1-name']"
+    );
+    expect(row.text()).toContain("Referent:innen");
+    expect(row.text()).toContain("Fehlt oder ist ungültig");
+    await row.trigger("click");
+    expect(wrapper.emitted("go")).toEqual([
+      [{ tab: "people", field: "speaker-1-name" }],
+    ]);
+  });
+
+  it("has no row for speakers to save", async () => {
+    const wrapper = await mountOverview([]);
+    await withSpeakers(wrapper, [{ name: "Max Muster" }]);
+
+    expect(peopleBlock(wrapper).text()).not.toContain("Referent:innen");
   });
 });
 
@@ -114,7 +150,7 @@ describe("EventEditOverview: the program", () => {
     ]);
 
     const row = wrapper.find("[data-test='overview-schedules']");
-    expect(row.text()).toContain("Fehlt, ist aber Pflicht");
+    expect(row.text()).toContain("Fehlt oder ist ungültig");
     await row.trigger("click");
     expect(wrapper.emitted("go")).toEqual([
       [{ tab: "program", field: "schedules" }],

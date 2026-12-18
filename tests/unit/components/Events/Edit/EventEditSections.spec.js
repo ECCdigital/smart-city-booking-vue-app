@@ -32,7 +32,7 @@ import EventEditDate from "@/components/Events/Edit/EventEditDate.vue";
 import EventEditTickets from "@/components/Events/Edit/EventEditTickets.vue";
 import EventEditPlace from "@/components/Events/Edit/EventEditPlace.vue";
 import EventEditPeople from "@/components/Events/Edit/EventEditPeople.vue";
-import { REGISTRATION } from "@/utils/eventEditing";
+import { REGISTRATION, eventIssues } from "@/utils/eventEditing";
 
 const find = (wrapper, name) => wrapper.find(`[data-test='${name}']`);
 
@@ -45,7 +45,7 @@ function createStore() {
   });
 }
 
-async function mount(component, { event, router, page, simple } = {}) {
+async function mount(component, { event, router, page, simple, issues } = {}) {
   const store = createStore();
   if (event) await store.dispatch("events/restoreFromApi", event);
   const wrapper = mountComponent(component, {
@@ -54,9 +54,11 @@ async function mount(component, { event, router, page, simple } = {}) {
     provide: {
       ...(page ? { eventEditPage: page } : {}),
       ...(simple ? { eventEditSimple: () => true } : {}),
+      ...(issues ? { eventEditIssues: { list: issues } } : {}),
     },
-    // The ticket dialog is tested through its rules (`eventTickets`).
-    stubs: { EventTicketDialog: true },
+    // The ticket dialog is tested through its rules (`eventTickets`), the
+    // photo field with the media library.
+    stubs: { EventTicketDialog: true, MediaReferenceField: true },
   });
   await flushPromises();
   return { wrapper, store };
@@ -184,6 +186,94 @@ describe("the simple page", () => {
 
     expect(find(wrapper, "event-max-attendees").exists()).toBe(true);
     expect(wrapper.text()).not.toContain("Wer kann sich anmelden?");
+  });
+});
+
+describe("EventEditPeople: contact person and speakers", () => {
+  const event = (speakers, organizer = {}) => ({
+    information: { name: "Konzert" },
+    eventLocation: { emailAddress: "info@example.org" },
+    eventOrganizer: {
+      name: "Stadt Guben",
+      addContactPerson: true,
+      contactPersonName: "Erika Muster",
+      speakers,
+      ...organizer,
+    },
+  });
+  const mountPeople = (form) =>
+    mount(EventEditPeople, { event: form, issues: eventIssues(form) });
+
+  const contact = (wrapper) => find(wrapper, "event-contact-person");
+  const speakers = (wrapper) =>
+    wrapper.findAll("[data-test='event-speaker']").wrappers;
+  const labels = (person) =>
+    person.findAll("label").wrappers.map((label) => label.text());
+  const messages = (wrapper) =>
+    wrapper
+      .findAll(".v-messages.error--text .v-messages__message")
+      .wrappers.map((message) => message.text());
+
+  const MAIL_HINT =
+    "Neue Ticket-Buchungen melden wir an diese Adresse. Ohne Adresse entfällt die Meldung.";
+
+  it("requires the name of either, e-mail and phone of none", async () => {
+    const { wrapper } = await mountPeople(event([{ name: "Max Muster" }]));
+
+    for (const person of [contact(wrapper), speakers(wrapper)[0]]) {
+      expect(labels(person)).toEqual(
+        expect.arrayContaining(["Vor- und Nachname *", "E-Mail", "Telefon"])
+      );
+    }
+  });
+
+  it("tells of the mail about ticket bookings at the contact person only", async () => {
+    const { wrapper } = await mountPeople(event([{ name: "Max Muster" }]));
+
+    expect(contact(wrapper).text()).toContain(MAIL_HINT);
+    expect(speakers(wrapper)[0].text()).not.toContain(MAIL_HINT);
+  });
+
+  it("says what the event page shows of them", async () => {
+    const { wrapper } = await mountPeople(event([]));
+
+    expect(wrapper.text()).toContain(
+      "Geben Sie optional zusätzlich eine Kontaktperson an, an die Teilnehmende sich mit Fragen wenden können. Name, Foto, E-Mail und Telefon erscheinen auf der Veranstaltungsseite, soweit angegeben."
+    );
+    expect(wrapper.text()).toContain(
+      "Geben Sie optional an, wer die Veranstaltung leitet oder dort spricht. Name, Foto und E-Mail erscheinen auf der Veranstaltungsseite, soweit angegeben, auf eingebetteten Seiten auch das Telefon."
+    );
+  });
+
+  it("marks the contact person without a name", async () => {
+    const { wrapper } = await mountPeople(event([], { contactPersonName: "" }));
+
+    expect(messages(contact(wrapper))).toEqual([
+      "Bitte den Namen der Kontaktperson eintragen.",
+    ]);
+  });
+
+  it("marks a missing name at the speaker it is about", async () => {
+    const { wrapper } = await mountPeople(
+      event([{ name: "Max Muster" }, { name: "" }])
+    );
+
+    const [first, second] = speakers(wrapper);
+    expect(messages(first)).toEqual([]);
+    expect(messages(second)).toEqual([
+      "Bitte den Namen der Referent:in eintragen oder den Eintrag entfernen.",
+    ]);
+  });
+
+  it("marks an invalid e-mail of a speaker there, not at the general one", async () => {
+    const { wrapper } = await mountPeople(
+      event([{ name: "Max Muster", emailAddress: "max@" }])
+    );
+
+    expect(messages(speakers(wrapper)[0])).toEqual([
+      "Bitte eine gültige E-Mail-Adresse der Referent:in eintragen.",
+    ]);
+    expect(messages(wrapper)).toHaveLength(1);
   });
 });
 

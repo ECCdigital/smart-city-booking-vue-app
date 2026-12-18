@@ -2,7 +2,10 @@ import ApiAuthService from "@/services/api/ApiAuthService";
 import ToastService from "@/services/ToastService";
 import store from "@/store/index";
 import { checkSessionFor } from "@/services/auth/checkedNavigation";
-import { endAdminSession } from "@/services/auth/sessionSync";
+import {
+  endAdminSession,
+  isSessionExpiredError,
+} from "@/services/auth/sessionSync";
 import { isBffAuthMode } from "@/services/auth/authMode";
 
 export async function requiresAuth({ to, next }) {
@@ -13,10 +16,13 @@ export async function requiresAuth({ to, next }) {
     );
     await store.dispatch("user/update", response.data);
     next();
-  } catch {
+  } catch (error) {
     // A public entry is opened by visitors who never signed in: they are led
-    // to the login like everyone else, without an expired-session error.
-    if (!to.meta.publicEntry) {
+    // to the login like everyone else, without an expired-session error. The
+    // stored user tells them from a person whose session expired.
+    const expiredAtPublicEntry =
+      store.getters["user/isLoggedIn"] && isSessionExpiredError(error);
+    if (!to.meta.publicEntry || expiredAtPublicEntry) {
       await store.dispatch(
         "toasts/add",
         ToastService.createToast("session.expired", "error")

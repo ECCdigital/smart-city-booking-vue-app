@@ -13,8 +13,15 @@ export const SHARED_AUTH_CHANNEL = "scb-shared-auth";
 export const MSG_SESSION_ENDED = "session-ended";
 export const STORAGE_SESSION_ENDED_KEY = "scb-shared-auth-ended";
 
+/**
+ * Set for the login page that the redirect loads; gone once it was read.
+ * Of the Admin UI alone, the Storefront does not know it.
+ */
+const SESSION_EXPIRED_HINT_KEY = "sessionExpiredHint";
+
 let channel = null;
 let endingSession = false;
+let leavingForLogin = false;
 
 function getChannel() {
   if (
@@ -119,26 +126,55 @@ function loginReturnQuery(next) {
 }
 
 /**
+ * Whether the failed request says that the session is over. A gateway or
+ * network error leaves that open.
+ */
+export function isSessionExpiredError(error) {
+  return error?.response?.status === 401;
+}
+
+/**
  * Leave an internal page for the login, which returns to `next` afterwards.
  * A public path such as the checkout stays where it is, anonymously. Both
  * transports end a dead session through here.
- * @param {string} [next] app path incl. query; by default the target of the
- *   navigation being checked, else the current path
+ * @param {{ next?: string, expired?: boolean }} [options] `next`: app path
+ *   incl. query; by default the target of the navigation being checked, else
+ *   the current path; `expired`: the login says that the session expired. A
+ *   toast added here would go down with this document.
  */
-export function leaveInternalPageForLogin(next) {
+export function leaveInternalPageForLogin({ next, expired = false } = {}) {
   if (isPublicAuthPath()) return;
+  leavingForLogin = true;
+  if (expired) {
+    sessionStorage.setItem(SESSION_EXPIRED_HINT_KEY, "1");
+  }
   const base = (process.env.BASE_URL || "/").replace(/\/$/, "");
   window.location.replace(`${base}/login${loginReturnQuery(next)}`);
 }
 
 /**
+ * Whether the login page has to say that the session expired; true only once.
+ * The document being left may still mount the login through the router and
+ * must not take the hint from the one that replaces it.
+ */
+export function takeSessionExpiredHint() {
+  if (leavingForLogin) return false;
+  const expired = sessionStorage.getItem(SESSION_EXPIRED_HINT_KEY) === "1";
+  sessionStorage.removeItem(SESSION_EXPIRED_HINT_KEY);
+  return expired;
+}
+
+/**
  * Clear client auth state and hard-redirect to login when needed.
  * Redirect is synchronous so bootstrap cannot keep mounting the SPA.
- * @param {{ redirect?: boolean, next?: string }} [options] `next`: the app
- *   path (incl. query) to return to after login; defaults as in
- *   `leaveInternalPageForLogin`
+ * @param {{ redirect?: boolean, next?: string, expired?: boolean }} [options]
+ *   `next` and `expired` as for `leaveInternalPageForLogin`
  */
-export async function endAdminSession({ redirect = true, next } = {}) {
+export async function endAdminSession({
+  redirect = true,
+  next,
+  expired = false,
+} = {}) {
   if (endingSession) return;
   endingSession = true;
 
@@ -153,7 +189,7 @@ export async function endAdminSession({ redirect = true, next } = {}) {
 
     // Redirect first — do not wait on dynamic imports / store cleanup
     if (redirect && typeof window !== "undefined") {
-      leaveInternalPageForLogin(next);
+      leaveInternalPageForLogin({ next, expired });
     }
 
     broadcastSessionEnded();

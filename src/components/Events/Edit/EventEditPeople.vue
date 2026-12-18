@@ -1,6 +1,7 @@
 <script>
 import uniqueId from "lodash/uniqueId";
 import eventEditing from "@/mixins/eventEditing";
+import { speakerAnchors } from "@/utils/eventEditing";
 import SectionCard from "@/components/commons/SectionCard.vue";
 import EventEditPerson from "./EventEditPerson.vue";
 
@@ -38,13 +39,13 @@ export default {
     speakers() {
       return this.organizer.speakers || [];
     },
-    contactErrors() {
-      return Object.fromEntries(
-        Object.values(CONTACT_FIELDS).map((f) => [f, this.errorsFor(f)])
-      );
-    },
   },
   methods: {
+    speakerAnchors,
+    /** The messages of one person, whose fields have these `anchors`. */
+    personErrors({ name, email }) {
+      return { name: this.errorsFor(name), email: this.errorsFor(email) };
+    },
     changeContact({ field, value }) {
       this.update("eventOrganizer", field, value);
     },
@@ -142,7 +143,10 @@ export default {
           v-if="organizer.addContactPerson"
           :person="organizer"
           :fields="contactFields"
-          :errors="contactErrors"
+          :anchors="contactFields"
+          :errors="personErrors(contactFields)"
+          :email-hint="$t('event.edit.people.contactEmailHint')"
+          name-required
           :remove-label="$t('event.edit.people.removeContact')"
           :public-only="wantsPublication"
           :public-only-reason="$t('event.edit.basics.publicOnly')"
@@ -178,6 +182,9 @@ export default {
           :key="speaker.id || index"
           :person="speaker"
           :fields="speakerFields"
+          :anchors="speakerAnchors(index)"
+          :errors="personErrors(speakerAnchors(index))"
+          name-required
           :remove-label="$t('event.edit.people.removeSpeaker')"
           :public-only="wantsPublication"
           :public-only-reason="$t('event.edit.basics.publicOnly')"

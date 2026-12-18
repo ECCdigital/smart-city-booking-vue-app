@@ -1498,9 +1498,10 @@
         "phone": "Telefon"
       },
       "people": {
-        "hint": "Geben Sie optional an, wer die Veranstaltung leitet oder dort spricht. Referent:innen erscheinen mit Namen und Foto auf der Veranstaltungsseite.",
+        "hint": "Geben Sie optional an, wer die Veranstaltung leitet oder dort spricht. Name, Foto und E-Mail erscheinen auf der Veranstaltungsseite, soweit angegeben, auf eingebetteten Seiten auch das Telefon.",
         "contact": "Kontaktperson",
-        "contactHint": "Geben Sie optional zusätzlich eine Kontaktperson an, an die Teilnehmende sich mit Fragen wenden können. Sie erscheint mit Namen und Foto auf der Veranstaltungsseite.",
+        "contactHint": "Geben Sie optional zusätzlich eine Kontaktperson an, an die Teilnehmende sich mit Fragen wenden können. Name, Foto, E-Mail und Telefon erscheinen auf der Veranstaltungsseite, soweit angegeben.",
+        "contactEmailHint": "Neue Ticket-Buchungen melden wir an diese Adresse. Ohne Adresse entfällt die Meldung.",
         "addContact": "Kontaktperson hinzufügen",
         "removeContact": "Kontaktperson entfernen",
         "addSpeaker": "Referent:in hinzufügen",
@@ -1626,7 +1627,7 @@
       "overview": {
         "title": "Übersicht",
         "empty": "Nicht angegeben",
-        "missing": "Fehlt, ist aber Pflicht",
+        "missing": "Fehlt oder ist ungültig",
         "tickets": "{count} Tickets",
         "noTicketNeeded": "Kein Ticket nötig",
         "programNone": "Ohne festgelegtes Programm",
@@ -1644,8 +1645,9 @@
         "organizer": "Bitte den Veranstalter eintragen.",
         "emailAddress": "Bitte eine gültige E-Mail-Adresse für Rückfragen eintragen.",
         "contactPersonName": "Bitte den Namen der Kontaktperson eintragen.",
-        "contactPersonPhoneNumber": "Bitte die Telefonnummer der Kontaktperson eintragen.",
         "contactPersonEmailAddress": "Bitte eine gültige E-Mail-Adresse der Kontaktperson eintragen.",
+        "speakerName": "Bitte den Namen der Referent:in eintragen oder den Eintrag entfernen.",
+        "speakerEmailAddress": "Bitte eine gültige E-Mail-Adresse der Referent:in eintragen.",
         "maxAttendees": "Bitte die Zahl der Teilnahmeplätze eintragen.",
         "externalBookingUrl": "Bitte die Adresse der Anmeldeseite eintragen. Sie beginnt mit https://.",
         "schedules": "Bitte im Programm eine gültige Uhrzeit eintragen, etwa 10:30."
