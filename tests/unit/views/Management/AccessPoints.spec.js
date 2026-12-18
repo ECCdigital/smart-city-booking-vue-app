@@ -4,7 +4,7 @@ import AccessPoints from "@/views/Management/AccessPoints.vue";
 import ApiTenantService from "@/services/api/ApiTenantService";
 import ApiAccessAppsService from "@/services/api/ApiAccessAppsService";
 import { mountComponent } from "@tests/unit/support/mount";
-import { flushPromises } from "@tests/unit/support/api";
+import { flushPromises, lifecycleError } from "@tests/unit/support/api";
 import { deferred } from "@tests/unit/support/deferred";
 import { STORED_SECRET } from "@/utilities/stored-secret";
 
@@ -60,6 +60,8 @@ function iqsOfStoredIdentity() {
   ];
 }
 
+const addToast = vi.fn();
+
 function store() {
   return new Vuex.Store({
     modules: {
@@ -67,7 +69,7 @@ function store() {
         namespaced: true,
         getters: { currentTenantId: () => "t1" },
       },
-      toasts: { namespaced: true, actions: { add: () => {} } },
+      toasts: { namespaced: true, actions: { add: addToast } },
     },
   });
 }
@@ -80,8 +82,19 @@ async function settle(wrapper) {
 
 /** The providers page with the Salto panel open and its IQs loaded. */
 async function mountPage({ salto = storedSalto(), iqs } = {}) {
+  const wrapper = await mountProviders([salto], { iqs });
+
+  const header = saltoPanel(wrapper).find(".v-expansion-panel-header");
+  await header.trigger("click");
+  await settle(wrapper);
+
+  return wrapper;
+}
+
+/** The providers page of a tenant with `applications`, every panel closed. */
+async function mountProviders(applications, { iqs } = {}) {
   ApiTenantService.getTenant.mockResolvedValue({
-    data: { id: "t1", name: "Mandant", applications: [salto] },
+    data: { id: "t1", name: "Mandant", applications },
   });
   ApiAccessAppsService.getSaltoIqs.mockResolvedValue({
     data: iqs || iqsOfStoredIdentity(),
@@ -95,10 +108,6 @@ async function mountPage({ salto = storedSalto(), iqs } = {}) {
       $router: { replace: vi.fn() },
     },
   });
-  await settle(wrapper);
-
-  const header = saltoPanel(wrapper).find(".v-expansion-panel-header");
-  await header.trigger("click");
   await settle(wrapper);
 
   return wrapper;
@@ -391,5 +400,130 @@ describe("AccessPoints saves the secrets of Salto KS write only", () => {
 
     expect(ApiTenantService.submitTenant).toHaveBeenCalledTimes(2);
     expect(savedSalto().clientSecret).toBe("später");
+  });
+});
+
+/** Pareva as the tenant stored it, its password write only. */
+function storedPareva() {
+  return {
+    type: "access",
+    id: "pareva",
+    title: "Pareva",
+    serverUrl: "https://pareva.example.de",
+    lockerId: "locker-1",
+    user: "biletado",
+    password: STORED_SECRET,
+    active: true,
+  };
+}
+
+/**
+ * A stored secret belongs to its server and account: with another one the
+ * backend refuses the marker, 400 `secret_required` naming the secret
+ * (ECCdigital/tickets#1772).
+ */
+describe("AccessPoints, a save refused for a stored secret", () => {
+  const REFUSED =
+    "Pareva: Die Server-URL ist neu. Geben Sie das Passwort erneut ein.";
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  function paneOf(wrapper, title) {
+    return wrapper
+      .findAll(".v-expansion-panel")
+      .wrappers.find((panel) => panel.text().includes(title));
+  }
+
+  function field(wrapper, title, label) {
+    return paneOf(wrapper, title)
+      .findAll(".v-text-field")
+      .wrappers.find((f) => f.find("label").text() === label);
+  }
+
+  async function mountPareva() {
+    const wrapper = await mountProviders([storedPareva()]);
+    await paneOf(wrapper, "Pareva")
+      .find(".v-expansion-panel-header")
+      .trigger("click");
+    await settle(wrapper);
+    return wrapper;
+  }
+
+  async function saveNewServer() {
+    const wrapper = await mountPareva();
+    ApiTenantService.submitTenant.mockRejectedValue(
+      lifecycleError(400, "secret_required", {
+        missing: [
+          {
+            type: "access",
+            id: "pareva",
+            field: "password",
+            reason: "server_url_changed",
+          },
+        ],
+      })
+    );
+    await field(wrapper, "Pareva", "Server-URL")
+      .find("input")
+      .setValue("https://pareva-neu.example.de");
+    await save(wrapper);
+    return wrapper;
+  }
+
+  const lastToast = () => addToast.mock.calls.at(-1)[1];
+
+  it("says which secret to enter again and why", async () => {
+    await saveNewServer();
+
+    expect(lastToast()).toEqual(
+      expect.objectContaining({ message: REFUSED, type: "error" })
+    );
+  });
+
+  it("marks the field of that secret", async () => {
+    const wrapper = await saveNewServer();
+
+    const password = field(wrapper, "Pareva", "Passwort");
+    expect(password.classes()).toContain("error--text");
+    expect(password.text()).toContain(REFUSED);
+  });
+
+  it("drops the mark once a new secret is typed into the field", async () => {
+    const wrapper = await saveNewServer();
+
+    await field(wrapper, "Pareva", "Passwort")
+      .find("input")
+      .setValue("neu-geheim");
+    await settle(wrapper);
+
+    expect(field(wrapper, "Pareva", "Passwort").classes()).not.toContain(
+      "error--text"
+    );
+  });
+
+  it("saves a change the secret does not belong to", async () => {
+    const wrapper = await mountPareva();
+
+    await field(wrapper, "Pareva", "Locker-ID")
+      .find("input")
+      .setValue("locker-2");
+    await save(wrapper);
+
+    const pareva = ApiTenantService.submitTenant.mock.calls
+      .at(-1)[0]
+      .applications.find((app) => app.id === "pareva");
+    expect(pareva.lockerId).toBe("locker-2");
+    expect(pareva.password).toBe(STORED_SECRET);
+    expect(lastToast()).toEqual(
+      expect.objectContaining({
+        message: "Änderungen wurden erfolgreich gespeichert.",
+        type: "success",
+      })
+    );
+    expect(field(wrapper, "Pareva", "Passwort").classes()).not.toContain(
+      "error--text"
+    );
   });
 });

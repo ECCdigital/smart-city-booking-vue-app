@@ -159,6 +159,7 @@ export default {
           small
           outlined
           color="primary"
+          class="text-none"
           data-test="event-add-contact"
           @click="setContact(true)"
         >
@@ -196,7 +197,7 @@ export default {
           small
           outlined
           color="primary"
-          class="mt-2"
+          class="text-none mt-2"
           data-test="event-add-speaker"
           @click="addSpeaker"
         >
