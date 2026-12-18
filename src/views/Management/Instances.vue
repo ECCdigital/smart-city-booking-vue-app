@@ -104,7 +104,11 @@ import { brandingForSave, defaultBranding } from "@/utils/instanceBranding";
 import { catalogForSave } from "@/utils/instanceCatalog";
 import { legalDocumentsForSave } from "@/utils/instanceLegalDocuments";
 import i18n from "@/language/index";
-import { getApiErrorMessage } from "@/services/api/apiErrorMessage";
+import {
+  getApiErrorMessage,
+  isMissingSecretOf,
+} from "@/services/api/apiErrorMessage";
+import refusedSecrets from "@/mixins/refusedSecrets";
 import {
   handOnStoredSecrets,
   secretsSavedState,
@@ -129,7 +133,7 @@ export default {
     InstanceEditBookables,
     InstanceEditCheckout,
   },
-  mixins: [unsavedChangesGuard],
+  mixins: [unsavedChangesGuard, refusedSecrets],
   provide() {
     return { secretsSaved: this.secretsSaved };
   },
@@ -342,6 +346,7 @@ export default {
     },
     async fetchInstance() {
       this.instance = await ApiInstanceService.getInstance();
+      this.missingSecrets = [];
       await this.fetchCatalog();
 
       const branding = defaultBranding();
@@ -462,6 +467,15 @@ export default {
         console.error("Could not reload the public instance", error);
       }
     },
+    /** The value of a secret's field, in the page or in `instance`. */
+    secretValue(secret, { instance } = this) {
+      const owner = secret.type
+        ? (instance?.applications || []).find((app) =>
+            isMissingSecretOf(secret, secret.field, app)
+          )
+        : instance;
+      return owner?.[secret.field];
+    },
     /** The API tokens of the card authentications, by the app's id. */
     cardTokens() {
       return new Map(
@@ -511,7 +525,10 @@ export default {
 
       this.inProgress = true;
       await startSavingSecrets(this.secretsSaved);
+      this.missingSecrets = [];
       const sentTokens = this.cardTokens();
+      // What the save sends, to tell a refused secret from one typed since.
+      const sent = JSON.parse(JSON.stringify({ instance: this.instance }));
       try {
         await ApiInstanceService.updateInstance(this.instancePayload());
         // The rest of the Admin UI reads the instance as stored at once,
@@ -535,6 +552,7 @@ export default {
         });
       } catch (e) {
         this.showApiErrors(e);
+        this.noteRefusedSecrets(e, sent);
         await this.addToast({
           message: getApiErrorMessage(
             e,
