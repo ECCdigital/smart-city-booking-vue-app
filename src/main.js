@@ -14,7 +14,10 @@ import {
   endAdminSession,
   isAdminLoginPath,
   isPublicAuthPath,
+  isSessionExpiredError,
+  leaveInternalPageForLogin,
   pathLikelyRequiresAuth,
+  stripBasePath,
   subscribeSessionEnded,
 } from "@/services/auth/sessionSync";
 import "vuetify/dist/vuetify.min.css";
@@ -87,6 +90,7 @@ async function bootstrap() {
     ) {
       await trySilentSsoCheck();
     }
+    await endExpiredDirectSessionAtRoot();
 
     if (isLoginRoute) {
       localStorage.removeItem("authType");
@@ -101,14 +105,20 @@ async function bootstrap() {
  * - none: no session (public cold visit)
  */
 async function restoreBffSession() {
+  const signedInBefore = isUserStored();
+  let expired = false;
   try {
     const response = await ApiAuthService.me();
     if (response?.data) {
       await store.dispatch("user/update", response.data);
       return "ok";
     }
-  } catch {
+  } catch (error) {
     // invalid / missing cookies — interceptor may already have redirected
+    expired = signedInBefore && isSessionExpiredError(error);
+    if (!isSessionExpiredError(error)) {
+      console.error("Failed to check the session:", error);
+    }
   }
 
   ApiClientService.clearTokens();
@@ -120,11 +130,40 @@ async function restoreBffSession() {
 
   // Protected entry (e.g. /dashboard) without a valid cookie → login
   if (pathLikelyRequiresAuth(window.location.pathname)) {
-    await endAdminSession({ redirect: true });
+    await endAdminSession({ redirect: true, expired });
     return "ended";
   }
 
   return "none";
+}
+
+/**
+ * The user outlives a browser restart in the local storage and goes with the
+ * end of the session, so at the start it tells an expired session from a
+ * visitor who never signed in.
+ */
+function isUserStored() {
+  return !!store.getters["user/getUser"];
+}
+
+/**
+ * Direct mode asks for the session in the router guard, but the app root leads
+ * to the login past it. An expired session is therefore ended here.
+ */
+async function endExpiredDirectSessionAtRoot() {
+  if (stripBasePath(window.location.pathname) !== "/" || !isUserStored()) {
+    return;
+  }
+  try {
+    await ApiAuthService.me();
+  } catch (error) {
+    if (!isSessionExpiredError(error)) {
+      console.error("Failed to check the session:", error);
+      return;
+    }
+    await store.dispatch("user/delete");
+    leaveInternalPageForLogin({ expired: true });
+  }
 }
 
 function isKeycloakActive() {
