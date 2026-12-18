@@ -140,6 +140,9 @@ export default {
     ...mapActions("userPreferences", ["loadSkipStatusConfirmations"]),
 
     combineWorkflow() {
+      // The bookings may arrive before the workflow, and a failed call leaves
+      // it undefined: the board waits for the states.
+      if (!this.workflow?.states) return;
       this.combinedWorkflow = this.workflow.states.map((state) => {
         const filteredTasks = state.tasks
           .map((task) => {
@@ -166,6 +169,7 @@ export default {
     },
 
     combineBacklog() {
+      if (!this.backlog) return;
       this.combinedBacklog = this.backlog
         .map((task) => {
           const bookingItem = this.bookings.find(
