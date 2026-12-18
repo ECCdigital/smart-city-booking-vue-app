@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import router from "@/router";
+import EventCreate from "@/views/Bookables/Events/EventCreate.vue";
+import EventCreateInformation from "@/views/Bookables/Events/Form/Information.vue";
 
 // The review queue (`adminPath` of an event row), „Verwendung“ in the media
 // library and „Bearbeiten“ in the event list link an event as
@@ -25,6 +27,25 @@ describe("router", () => {
     expect(route.name).toBe("event-edit");
     expect(route.path).toBe("/events/edit");
     expect(route.query).toEqual({});
+  });
+
+  // Removing the wizard is a requirement of its own (ECCdigital/tickets#1771):
+  // its steps still open inside it, each under its own meta.
+  it("still opens a step of the old creation wizard inside the wizard", () => {
+    const { route } = router.resolve("/events/create/information");
+
+    expect(route.name).toBe("event-create-information");
+    const [wizard, step] = route.matched.map(
+      (record) => record.components.default
+    );
+    expect(route.matched).toHaveLength(2);
+    expect(wizard).toBe(EventCreate);
+    expect(step).toBe(EventCreateInformation);
+    expect(route.meta).toEqual({
+      title: "Information",
+      requiresAuth: true,
+      interfaceName: "events",
+    });
   });
 
   // The two entries of „Veranstaltung erstellen“ in the event list.

@@ -403,16 +403,12 @@ const routes = [
   },
   {
     // The old creation wizard: nothing links it any more, and its stepper
-    // fails without a step. Its address creates an event on the editing page.
+    // fails without a step. Its address creates an event on the editing page;
+    // its steps still open inside it (`component`), each under its own meta.
     path: "/events/create",
     name: "event-create",
     redirect: { name: "event-edit" },
     component: EventCreate,
-    meta: {
-      title: "Veranstaltung erstellen",
-      requiresAuth: true,
-      interfaceName: "events",
-    },
     children: [
       {
         path: "information",
