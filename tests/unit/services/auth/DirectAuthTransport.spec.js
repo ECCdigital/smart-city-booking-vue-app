@@ -56,8 +56,16 @@ function keycloakSessionWithDeadRefresh() {
   return transport;
 }
 
+/** What the login page says that the redirect loads, in a fresh document. */
+async function loginTellsExpiredSession() {
+  vi.resetModules();
+  const loginPage = await import("@/services/auth/sessionSync");
+  return loginPage.takeSessionExpiredHint();
+}
+
 beforeEach(() => {
   localStorage.clear();
+  sessionStorage.clear();
 });
 
 afterEach(() => {
@@ -138,5 +146,33 @@ describe("DirectAuthTransport.onResponseError with requests waiting on a failed 
     await expect(waiting).rejects.toThrow();
     expect(client).not.toHaveBeenCalled();
     expect(navigations).toEqual([]);
+  });
+});
+
+describe("DirectAuthTransport — what the login says after a renewal answered with 401", () => {
+  function expiredLocalSession() {
+    const transport = localSessionWithDeadRefresh();
+    transport.refresh.mockRejectedValue(unauthorized("auth/refresh"));
+    const fail = (url) => transport.onResponseError(unauthorized(url));
+    transport.bindClient({ get: fail, post: fail });
+    return transport;
+  }
+
+  it("names the expired session when a page asked for data", async () => {
+    locatedAt("/bookings");
+
+    await expect(expiredLocalSession().me()).rejects.toThrow();
+
+    expect(await loginTellsExpiredSession()).toBe(true);
+  });
+
+  it("stays silent when the person was signing out", async () => {
+    locatedAt("/bookings");
+    const transport = expiredLocalSession();
+
+    await transport.logout();
+
+    expect(transport.isAuthenticated()).toBe(false);
+    expect(await loginTellsExpiredSession()).toBe(false);
   });
 });

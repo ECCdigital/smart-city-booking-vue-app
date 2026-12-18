@@ -88,3 +88,46 @@ describe("endAdminSession — where the login sends the user afterwards", () => 
     expect(replace).not.toHaveBeenCalled();
   });
 });
+
+describe("takeSessionExpiredHint — what the login says about the session", () => {
+  /** The module as the document that the redirect loads evaluates it. */
+  async function loginPage() {
+    vi.resetModules();
+    return import("@/services/auth/sessionSync");
+  }
+
+  it("tells the login page once that the session expired", async () => {
+    locatedAt("/bookings");
+    await endAdminSession({ expired: true });
+
+    const { takeSessionExpiredHint } = await loginPage();
+
+    expect(takeSessionExpiredHint()).toBe(true);
+    expect(takeSessionExpiredHint()).toBe(false);
+  });
+
+  it("stays silent when the session ended otherwise, e.g. by signing out in another tab", async () => {
+    locatedAt("/bookings");
+    await endAdminSession();
+
+    const { takeSessionExpiredHint } = await loginPage();
+
+    expect(takeSessionExpiredHint()).toBe(false);
+  });
+
+  it("keeps the hint for the login page while the old document is still running", async () => {
+    locatedAt("/bookings");
+    const leaving = await loginPage();
+    leaving.leaveInternalPageForLogin({ expired: true });
+
+    expect(leaving.takeSessionExpiredHint()).toBe(false);
+    expect((await loginPage()).takeSessionExpiredHint()).toBe(true);
+  });
+
+  it("leaves no hint behind on a public path, which stays open", async () => {
+    locatedAt("/checkout");
+    await endAdminSession({ expired: true });
+
+    expect((await loginPage()).takeSessionExpiredHint()).toBe(false);
+  });
+});

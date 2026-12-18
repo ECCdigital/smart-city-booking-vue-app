@@ -1,7 +1,10 @@
 import axios from "axios";
 import keycloakService from "../KeycloakService";
 import { getApiHttpBaseUrl } from "./authMode";
-import { leaveInternalPageForLogin } from "./sessionSync";
+import {
+  isSessionExpiredError,
+  leaveInternalPageForLogin,
+} from "./sessionSync";
 
 /**
  * Legacy auth: Bearer tokens in localStorage, direct calls to the backend API.
@@ -114,7 +117,11 @@ class DirectAuthTransport {
       } catch (refreshError) {
         this.onTokenRefreshed(null);
         this.clearSession();
-        leaveInternalPageForLogin();
+        // Nobody who is signing out needs to hear that the session expired
+        const signingOut = originalRequest.url?.includes("auth/signout");
+        leaveInternalPageForLogin({
+          expired: !signingOut && isSessionExpiredError(refreshError),
+        });
         return Promise.reject(refreshError);
       } finally {
         this.isRefreshing = false;
