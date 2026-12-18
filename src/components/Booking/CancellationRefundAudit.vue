@@ -15,6 +15,7 @@
 <script>
 import CancellationRefundPanel from "@/components/Booking/CancellationRefundPanel.vue";
 import { isUnpaidCancellation } from "@/utils/cancellationRefund";
+import { BOOKING_STATUS } from "@/utils/bookingStatus";
 
 export default {
   name: "CancellationRefundAudit",
@@ -35,7 +36,14 @@ export default {
     unpaid() {
       return isUnpaidCancellation(this.audit, this.status);
     },
+    /** An accepted withdrawal, not a cancellation, ended the booking. */
+    withdrawn() {
+      return this.status === BOOKING_STATUS.WITHDRAWN;
+    },
     title() {
+      if (this.withdrawn) {
+        return this.$t("booking.cancellationRefund.auditTitleWithdrawn");
+      }
       return this.$t(
         this.unpaid
           ? "booking.cancellationRefund.auditTitleUnpaid"
@@ -66,7 +74,10 @@ export default {
         dateStyle: "medium",
         timeStyle: "short",
       }).format(new Date(Number(this.audit.cancelledAt)));
-      return `${this.$t("booking.cancellationRefund.cancelledAt")}: ${label}`;
+      const key = this.withdrawn
+        ? "booking.cancellationRefund.withdrawnAt"
+        : "booking.cancellationRefund.cancelledAt";
+      return `${this.$t(key)}: ${label}`;
     },
   },
 };
