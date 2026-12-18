@@ -4,11 +4,19 @@ const doubles = vi.hoisted(() => ({
   dispatch: vi.fn(),
   me: vi.fn(),
   bffMode: false,
+  userStored: false,
   endAdminSession: vi.fn(),
 }));
 
 vi.mock("@/store/index", () => ({
-  default: { dispatch: (...args) => doubles.dispatch(...args) },
+  default: {
+    dispatch: (...args) => doubles.dispatch(...args),
+    getters: {
+      get "user/isLoggedIn"() {
+        return doubles.userStored;
+      },
+    },
+  },
 }));
 vi.mock("@/services/api/ApiAuthService", () => ({
   default: { me: (...args) => doubles.me(...args) },
@@ -16,7 +24,8 @@ vi.mock("@/services/api/ApiAuthService", () => ({
 vi.mock("@/services/auth/authMode", () => ({
   isBffAuthMode: () => doubles.bffMode,
 }));
-vi.mock("@/services/auth/sessionSync", () => ({
+vi.mock("@/services/auth/sessionSync", async (importOriginal) => ({
+  ...(await importOriginal()),
   endAdminSession: (...args) => doubles.endAdminSession(...args),
 }));
 
@@ -33,6 +42,7 @@ beforeEach(() => {
   doubles.dispatch = vi.fn();
   doubles.me = vi.fn(async () => ({ data: { user: {}, permissions: {} } }));
   doubles.bffMode = false;
+  doubles.userStored = false;
   doubles.endAdminSession = vi.fn();
 });
 

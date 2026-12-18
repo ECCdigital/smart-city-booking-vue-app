@@ -24,11 +24,18 @@ Needs backend 4.7 for the amount of mandatory Zusatzobjekte.
 -   The checkout, also of a series, shows and checks the amounts the backend books ([ECCdigital/tickets#250](https://github.com/ECCdigital/tickets/issues/250)): mandatory Zusatzobjekte, also those a Zusatzobjekt requires, are in the summary from the start. A synchronous one has the amount of the item that requires it, the largest of several, also where it is the bookable the checkout began with; its amount is locked and a hint names what it follows („Anzahl richtet sich nach: …“). One set free is chosen from 1 on
 -   Every item of the checkout's summary stops at its limit, not only the first. A limit of a synchronous Zusatzobjekt („Anzahl / Kapazität“, „Höchstmenge je Buchung“) also caps the item it follows, so a Zusatzobjekt with a small limit allows less than before
 -   The checkout of a series keeps the step „Zahlungsmethode“ while a date is refused ([ECCdigital/tickets#1725](https://github.com/ECCdigital/tickets/issues/1725))
+-   Contact person and speakers of an event need only a name ([ECCdigital/tickets#783](https://github.com/ECCdigital/tickets/issues/783)): e-mail and phone are optional, an e-mail filled in must be valid. A speaker without a name now keeps the event from being saved, also a stored one at its next save; the message stands at that speaker and the overview has a row „Referent:innen“ until it is solved. The form says what the event page shows and that the mail about new ticket bookings goes to the contact person's e-mail. Overview and navigation say „Fehlt oder ist ungültig“
 
 ### Fixed
 
 -   After an expired session the login leads to the page the user was going to ([ECCdigital/tickets#296](https://github.com/ECCdigital/tickets/issues/296)): where the expiry shows while changing pages, `next` named the page being left, in auth mode `bff` and `direct`
 -   The checkout of a series ([ECCdigital/tickets#1725](https://github.com/ECCdigital/tickets/issues/1725)): a date removed during a price check no longer leaves another one with its old price, and the page no longer turns blank where the payment step goes, as with a coupon of 100 %
+-   The login says „Sitzung abgelaufen“ when the Admin UI starts with an expired session, e.g. after a browser restart (ECCdigital/tickets#334). In auth mode `bff` and in `direct` with local login the redirect to the login lost the toast, and the app root never showed it
+
+## [4.6.1] — rc.0, 2026-12-15
+
+### Fixed
+
 -   The access log of nginx names paths without their query ([ECCdigital/tickets#1433](https://github.com/ECCdigital/tickets/issues/1433)), in the request and in the referer. Before, the SSO ticket, the OIDC code and the tokens of reset and invitation links stood in it
 -   The backend's limits per IP count the visitor, not the BFF ([ECCdigital/tickets#1512](https://github.com/ECCdigital/tickets/issues/1512)): every call of the BFF to the API, through `backendFetch` and the proxy, carries the visitor's address as `X-Forwarded-For`; an address the browser put there itself does not count. Set `TRUSTED_PROXIES` of the backend to the address it sees the BFF under, else it goes on counting the BFF. `/auth/login`, `/auth/card/signin`, `/auth/card/signup` ([ECCdigital/tickets#1705](https://github.com/ECCdigital/tickets/issues/1705)), `/auth/forgot-password` and `/auth/reset-password` hand the `Retry-After` of a `429` on, and the sign-in with password, the sign-in and the registration with card name the wait
 
