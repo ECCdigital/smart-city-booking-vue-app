@@ -254,5 +254,29 @@ describe("BookingKanban", () => {
       expect(errors).toEqual([]);
       expect(ApiWorkflowService.updateTask).not.toHaveBeenCalled();
     });
+
+    it("reorders nothing while the workflow could not be loaded", async () => {
+      ApiWorkflowService.getWorkflowStates.mockResolvedValue(undefined);
+      ApiWorkflowService.getBacklog.mockResolvedValue([
+        { id: "bk-1", added: 1 },
+        { id: "bk-2", added: 2 },
+      ]);
+      const wrapper = mountBoard();
+      await flushPromises();
+      await wrapper.setProps({ bookings: BOOKINGS, showBacklog: true });
+      await flushPromises();
+
+      const backlog = wrapper.findComponent(KanbanColumn);
+      const [card] = backlog.props("tasks");
+      backlog.vm.$emit(
+        "change-task",
+        { moved: { element: card, oldIndex: 0, newIndex: 1 } },
+        "backlog"
+      );
+      await flushPromises();
+
+      expect(errors).toEqual([]);
+      expect(ApiWorkflowService.updateTask).not.toHaveBeenCalled();
+    });
   });
 });

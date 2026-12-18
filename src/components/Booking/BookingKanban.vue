@@ -306,14 +306,15 @@ export default {
     },
 
     handleChangeTask(evt, statusId) {
+      // Without the workflow (not loaded yet, or its call failed) there is
+      // no column to move to, nor an order to keep.
+      if (!this.workflow?.states) return;
+
       if (!evt.added) {
         this.moveTask(evt, statusId);
         return;
       }
 
-      // Without the workflow (not loaded yet, or its call failed) there is
-      // no column to move to.
-      if (!this.workflow?.states) return;
       const taskId = evt.added.element.id;
       const oldStatus = this.findTaskCurrentStatus(taskId);
       const newStatus = this.workflow.states.find(
