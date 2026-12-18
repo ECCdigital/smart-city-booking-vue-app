@@ -101,7 +101,7 @@ export default {
         this.isLoading = true;
         const response = await ApiTenantService.getTenant(this.tenantId);
         this.tenant = response.data || {};
-        this.missingSecrets = [];
+        this.forgetRefusedSecrets();
         this.initializeApps();
       } catch (e) {
         console.error(e);
@@ -172,12 +172,11 @@ export default {
 
       this.inProgress = true;
       await startSavingSecrets(this.secretsSaved);
-      this.missingSecrets = [];
       // The tenant keeps what is stored until the save succeeds: the
       // providers compare against it.
       const applications = this.mergedApps();
       // What the save sends, to tell a refused secret from one typed since.
-      const sent = JSON.parse(JSON.stringify({ apps: this.apps }));
+      const sent = this.startSecretsSave({ apps: this.apps });
 
       try {
         await ApiTenantService.submitTenant({ ...this.tenant, applications });

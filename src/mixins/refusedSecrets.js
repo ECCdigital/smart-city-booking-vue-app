@@ -43,11 +43,27 @@ export default {
   },
   methods: {
     /**
+     * Starts a save: the marks of the last one go, and the answer is a copy
+     * of what this one sends, for `noteRefusedSecrets`.
+     *
+     * @param {Object} sending What the save sends, as `secretValue` reads it
+     * @returns {Object} The copy
+     */
+    startSecretsSave(sending) {
+      this.missingSecrets = [];
+      return JSON.parse(JSON.stringify(sending));
+    },
+    /** Forgets the marks: the page holds what was loaded anew. */
+    forgetRefusedSecrets() {
+      this.missingSecrets = [];
+    },
+    /**
      * Notes the secrets `error` refuses, if it is a `secret_required`. A
      * field changed while the save ran is not marked.
      *
      * @param {*} error The error of the save
-     * @param {Object} sent What the save sent, as `secretValue` reads it
+     * @param {Object} sent What the save sent, the copy of
+     *   `startSecretsSave`
      */
     noteRefusedSecrets(error, sent) {
       this.missingSecrets = getMissingSecrets(error)

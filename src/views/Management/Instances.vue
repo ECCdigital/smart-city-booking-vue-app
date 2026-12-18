@@ -346,7 +346,7 @@ export default {
     },
     async fetchInstance() {
       this.instance = await ApiInstanceService.getInstance();
-      this.missingSecrets = [];
+      this.forgetRefusedSecrets();
       await this.fetchCatalog();
 
       const branding = defaultBranding();
@@ -525,10 +525,9 @@ export default {
 
       this.inProgress = true;
       await startSavingSecrets(this.secretsSaved);
-      this.missingSecrets = [];
       const sentTokens = this.cardTokens();
       // What the save sends, to tell a refused secret from one typed since.
-      const sent = JSON.parse(JSON.stringify({ instance: this.instance }));
+      const sent = this.startSecretsSave({ instance: this.instance });
       try {
         await ApiInstanceService.updateInstance(this.instancePayload());
         // The rest of the Admin UI reads the instance as stored at once,
