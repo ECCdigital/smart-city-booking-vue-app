@@ -60,6 +60,7 @@
               ref="activeChild"
               :tenant="tenant"
               :apps="apps"
+              :webhooks="webhooks"
               :workflow="workflow"
               :roles="roles"
               :challenges="verificationChallenges"
@@ -67,6 +68,7 @@
               :has-unsaved-changes="hasUnsavedChanges"
               @update:tenant="onUpdateTenant"
               @update:apps="onUpdateApps"
+              @update:webhooks="onUpdateWebhooks"
               @update:workflow="onUpdateWorkflow"
               @update:challenges="onUpdateChallenges"
               @open-receipt-template="openReceiptTemplate"
@@ -181,6 +183,11 @@ import {
   createLockAndAccessAppDefaults,
   findTenantApp,
 } from "@/utilities/access-apps";
+import {
+  applicationsForSave,
+  webhooksOf,
+} from "@/utilities/tenant-applications";
+import TenantEditWebhooks from "@/components/Tenant/Edit/TenantEditWebhooks.vue";
 
 export default {
   name: "TenantOverview",
@@ -204,6 +211,7 @@ export default {
     TenantEditLegal,
     TenantEditReadiness,
     TenantEditSupervision,
+    TenantEditWebhooks,
   },
   mixins: [unsavedChangesGuard],
   provide() {
@@ -278,6 +286,12 @@ export default {
           comp: "TenantEditCatalog",
         },
         {
+          key: "webhooks",
+          label: this.$t("tenant.webhooks.tab"),
+          icon: "mdi-webhook",
+          comp: "TenantEditWebhooks",
+        },
+        {
           key: "legal",
           label: "Rechtliches",
           icon: "mdi-scale-balance",
@@ -302,6 +316,7 @@ export default {
       originalSnapshot: null,
       tenant: {},
       apps: {},
+      webhooks: [],
       workflow: {
         active: false,
         states: [],
@@ -400,6 +415,7 @@ export default {
         JSON.stringify({
           tenant: this.tenant,
           apps: this.apps,
+          webhooks: this.webhooks,
           workflow: this.workflow,
           verificationChallenges: this.verificationChallenges,
         }) !== this.originalSnapshot
@@ -503,6 +519,7 @@ export default {
         this.originalSnapshot = JSON.stringify({
           tenant: this.tenant,
           apps: this.apps,
+          webhooks: this.webhooks,
           workflow: this.workflow,
           verificationChallenges: this.verificationChallenges,
           catalog: this.catalog,
@@ -524,9 +541,14 @@ export default {
       // Schließsysteme" gepflegt; hier werden sie nur unverändert
       // mitgespeichert.
       this.apps = map;
+      this.webhooks = webhooksOf(existing);
     },
     replaceApps() {
-      this.tenant.applications = Object.values(this.apps);
+      this.tenant.applications = applicationsForSave(
+        this.tenant.applications,
+        this.apps,
+        this.webhooks
+      );
     },
     async fetchWorkflow() {
       const data = await ApiWorkflowService.getWorkflow(this.tenant.id);
@@ -557,6 +579,9 @@ export default {
     },
     onUpdateApps(next) {
       this.apps = { ...this.apps, ...next };
+    },
+    onUpdateWebhooks(next) {
+      this.webhooks = next;
     },
     onUpdateWorkflow(next) {
       this.workflow = { ...this.workflow, ...next };
@@ -611,7 +636,11 @@ export default {
       this.missingSecrets = [];
       // What the save sends, to tell a refused secret from one typed since.
       const sent = JSON.parse(
-        JSON.stringify({ tenant: this.tenant, apps: this.apps })
+        JSON.stringify({
+          tenant: this.tenant,
+          apps: this.apps,
+          webhooks: this.webhooks,
+        })
       );
 
       try {
@@ -685,6 +714,7 @@ export default {
           this.originalSnapshot = JSON.stringify({
             tenant: this.tenant,
             apps: this.apps,
+            webhooks: this.webhooks,
             workflow: this.workflow,
             verificationChallenges: this.verificationChallenges,
           });
@@ -713,10 +743,13 @@ export default {
         this.inProgress = false;
       }
     },
-    /** The value of a secret's field, in the page or in `tenant` and `apps`. */
-    secretValue(secret, { tenant, apps } = this) {
+    /**
+     * The value of a secret's field, in the page or in `tenant`, `apps` and
+     * `webhooks`.
+     */
+    secretValue(secret, { tenant, apps, webhooks } = this) {
       const owner = secret.type
-        ? Object.values(apps).find((app) =>
+        ? [...Object.values(apps), ...webhooks].find((app) =>
             isMissingSecretOf(secret, secret.field, app)
           )
         : tenant;

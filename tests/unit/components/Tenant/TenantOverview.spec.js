@@ -13,6 +13,7 @@ vi.mock("@/services/api/ApiTenantService", () => ({
     getTenant: vi.fn(),
     submitTenant: vi.fn(),
     getDefaultMailTempaltes: vi.fn(),
+    getDomainEventTypes: vi.fn().mockResolvedValue({ types: [], patterns: [] }),
   },
 }));
 vi.mock("@/services/api/ApiWorkflowService", () => ({
@@ -570,5 +571,112 @@ describe("TenantOverview, a secret entered again after a refused save", () => {
     expect(password.text()).not.toContain("Geben Sie das Passwort");
     expect(wrapper.vm.hasUnsavedChanges).toBe(false);
     expect(unsavedChip(wrapper)).toBe(false);
+  });
+});
+
+describe("TenantOverview, the webhooks of a tenant", () => {
+  const webhook = (id) => ({
+    type: "webhook",
+    id,
+    title: id,
+    active: true,
+    url: `https://${id}.example/hooks`,
+    secret: STORED_SECRET,
+    events: ["booking.*"],
+  });
+  const unknown = { type: "later", id: "later-app", title: "Später" };
+
+  /** The password input of the webhook at `index`. */
+  const secretInput = (wrapper, index) =>
+    wrapper
+      .findAll('[data-test="webhook"]')
+      .at(index)
+      .find('input[type="password"]');
+  const sentApps = (call) =>
+    ApiTenantService.submitTenant.mock.calls[call][0].applications;
+  const sentSecrets = (call) =>
+    sentApps(call)
+      .filter((app) => app.type === "webhook")
+      .map((app) => app.secret);
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    ApiTenantService.getTenant.mockResolvedValue({
+      data: {
+        ...storedTenant(),
+        applications: [unknown, webhook("one"), webhook("two")],
+      },
+    });
+    // What the call got, not what the page makes of it afterwards.
+    ApiTenantService.submitTenant.mockImplementation(async (tenant) => {
+      const calls = ApiTenantService.submitTenant.mock.calls;
+      calls[calls.length - 1] = [JSON.parse(JSON.stringify(tenant))];
+      return { data: {} };
+    });
+  });
+
+  it("keeps them and an application it does not know on a save of another tab", async () => {
+    const wrapper = await mountPage("payments");
+    wrapper.vm.onUpdateTenant({ name: "Neustadt" });
+    await settle();
+    await save(wrapper);
+
+    expect(sentApps(0)).toEqual(
+      expect.arrayContaining([unknown, webhook("one"), webhook("two")])
+    );
+  });
+
+  it("holds the marker for every secret typed before the save", async () => {
+    const wrapper = await mountPage("webhooks");
+    await secretInput(wrapper, 0).setValue("first-secret-of-length");
+    await secretInput(wrapper, 1).setValue("second-secret-of-length");
+    await settle();
+    await save(wrapper);
+    await settle();
+
+    expect(sentSecrets(0)).toEqual([
+      "first-secret-of-length",
+      "second-secret-of-length",
+    ]);
+    expect(wrapper.vm.webhooks.map((w) => w.secret)).toEqual([
+      STORED_SECRET,
+      STORED_SECRET,
+    ]);
+    expect(unsavedChip(wrapper)).toBe(false);
+
+    wrapper.vm.onUpdateTenant({ name: "Neustadt" });
+    await settle();
+    await save(wrapper);
+    expect(sentSecrets(1)).toEqual([STORED_SECRET, STORED_SECRET]);
+  });
+
+  it("marks the secret a refused save asks for again until it is typed", async () => {
+    ApiTenantService.submitTenant.mockRejectedValue(
+      lifecycleError(400, "secret_required", {
+        missing: [
+          {
+            type: "webhook",
+            id: "two",
+            field: "secret",
+            reason: "url_changed",
+          },
+        ],
+      })
+    );
+    const wrapper = await mountPage("webhooks");
+    wrapper.vm.onUpdateTenant({ name: "Neustadt" });
+    await settle();
+    await save(wrapper);
+
+    const marked = () =>
+      wrapper
+        .findAll('[data-test="webhook"]')
+        .wrappers.map((card) => card.text().includes(message));
+    const message = wrapper.vm.missingSecrets[0].message;
+    expect(marked()).toEqual([false, true]);
+
+    await secretInput(wrapper, 1).setValue("second-secret-of-length");
+    await settle();
+    expect(marked()).toEqual([false, false]);
   });
 });

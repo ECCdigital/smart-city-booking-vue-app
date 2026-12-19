@@ -171,6 +171,7 @@
       "reason_required": "Bitte geben Sie einen Grund an.",
       "iban_invalid": "Diese IBAN ist ungültig.",
       "bic_invalid": "Dieser BIC ist ungültig.",
+      "invalid_webhook_application": "Der Webhook „{id}“ ist ungültig (Feld {field}: {reason}).",
       "customer_upload_settings_invalid": "Die Einstellungen zu Nachweisen sind ungültig.",
       "customer_upload_limit_out_of_range": "Eine Grenze für Nachweise muss eine ganze Zahl von 1 bis {max} sein.",
       "customer_upload_reason_missing": "Bitte nennen Sie einen Grund.",
@@ -1996,6 +1997,44 @@
       "vatIdHint": "z. B. DE123456789",
       "vatIdInvalid": "Bitte die USt-ID mit zwei Buchstaben Länderkennung und danach Ziffern oder Buchstaben eingeben, z. B. DE123456789.",
       "taxNumber": "Steuernummer"
+    },
+    "webhooks": {
+      "tab": "Webhooks",
+      "title": "Webhooks",
+      "intro": "Ein Webhook meldet einem anderen System, was in diesem Mandanten geschieht, etwa wenn eine Buchung angefragt, bestätigt oder abgelehnt wird. Biletado schickt dazu je Ereignis eine signierte Nachricht an die Adresse.",
+      "empty": "Noch kein Webhook eingerichtet.",
+      "add": "Webhook hinzufügen",
+      "remove": "Webhook entfernen",
+      "untitled": "Neuer Webhook",
+      "active": "Aktiv",
+      "name": "Bezeichnung",
+      "url": "Adresse (https)",
+      "secret": "Geheimnis für die Signatur",
+      "secretHint": "16 bis 256 Zeichen. Wird nie angezeigt; das empfangende System prüft damit die Signatur.",
+      "events": "Ereignisse",
+      "catalogueUnavailable": "Die Liste der Ereignisse ist nicht abrufbar. Die gespeicherte Auswahl bleibt erhalten.",
+      "patterns": {
+        "all": "Alle Ereignisse",
+        "resource": "Alle Ereignisse: {resource}"
+      },
+      "resources": {
+        "booking": "Buchung"
+      },
+      "types": {
+        "booking": {
+          "requested": "Buchung angefragt",
+          "committed": "Buchung bestätigt",
+          "rejected": "Buchung abgelehnt",
+          "cancelled": "Buchung storniert"
+        }
+      },
+      "rules": {
+        "required": "Pflichtfeld",
+        "https": "Die Adresse muss mit https:// beginnen.",
+        "secretLength": "Das Geheimnis hat 16 bis 256 Zeichen.",
+        "secretAgain": "Die Adresse wurde geändert: Bitte das Geheimnis neu eingeben.",
+        "events": "Mindestens ein Ereignis wählen."
+      }
     },
     "customerUploads": {
       "title": "Nachweise von Buchenden",
