@@ -97,6 +97,48 @@ describe("TenantEditWebhooks", () => {
     ).toBe(false);
   });
 
+  it("offers no event of the tenant shown before while the next one loads", async () => {
+    const wrapper = await mountTab();
+    expect(wrapper.vm.eventItems).toHaveLength(6);
+
+    ApiTenantService.getDomainEventTypes.mockReturnValue(deferred().promise);
+    await wrapper.setProps({
+      tenant: { id: "t-2", applications: [] },
+      webhooks: [],
+    });
+
+    expect(wrapper.vm.eventItems).toEqual([]);
+  });
+
+  it("takes the newest answer for a tenant shown a second time", async () => {
+    const answers = [deferred(), deferred(), deferred()];
+    answers.forEach(({ promise }) =>
+      ApiTenantService.getDomainEventTypes.mockReturnValueOnce(promise)
+    );
+    const wrapper = await mountTab();
+    await wrapper.setProps({ tenant: { id: "t-2", applications: [] } });
+    await wrapper.setProps({ tenant: { id: "t-1", applications: [] } });
+
+    answers[2].resolve(CATALOGUE);
+    await flushPromises();
+    answers[0].reject(new Error("503"));
+    await flushPromises();
+
+    expect(wrapper.vm.catalogue).toEqual(CATALOGUE);
+    expect(wrapper.vm.catalogueUnavailable).toBe(false);
+  });
+
+  it("hands on a change with the webhook's id alone, not the whole list", async () => {
+    const wrapper = await mountTab();
+
+    await wrapper.find('[data-test="webhook-title"]').setValue("Portal Nord");
+
+    expect(wrapper.emitted("update:webhook")).toEqual([
+      [{ id: "portal", patch: { title: "Portal Nord" } }],
+    ]);
+    expect(wrapper.emitted("update:webhooks")).toBeUndefined();
+  });
+
   it("adds an empty, active webhook with an id of its own", async () => {
     const wrapper = await mountTab([]);
     expect(wrapper.find('[data-test="webhook-empty"]').exists()).toBe(true);

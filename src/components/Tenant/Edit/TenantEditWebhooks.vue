@@ -36,6 +36,8 @@ export default {
       valid: true,
       catalogue: null,
       catalogueUnavailable: false,
+      /** Counts the loads of the catalogue: only the newest one's answer counts. */
+      catalogueLoads: 0,
     };
   },
   computed: {
@@ -67,16 +69,18 @@ export default {
   },
   methods: {
     async loadCatalogue(tenantId) {
-      // The tab stays alive over a change of tenant: an answer for another
-      // one than is shown by now is dropped.
+      // The tab stays alive over a change of tenant: the choice of the one
+      // before goes at once, and an answer a newer load has overtaken is
+      // dropped.
+      const load = ++this.catalogueLoads;
+      this.catalogue = null;
+      this.catalogueUnavailable = false;
       try {
         const catalogue = await ApiTenantService.getDomainEventTypes(tenantId);
-        if (tenantId !== this.tenant.id) return;
+        if (load !== this.catalogueLoads) return;
         this.catalogue = catalogue;
-        this.catalogueUnavailable = false;
       } catch (e) {
-        if (tenantId !== this.tenant.id) return;
-        this.catalogue = null;
+        if (load !== this.catalogueLoads) return;
         this.catalogueUnavailable = true;
       }
     },
@@ -98,10 +102,13 @@ export default {
     emit(webhooks) {
       this.$emit("update:webhooks", webhooks);
     },
-    change(index, patch) {
-      this.emit(
-        this.webhooks.map((w, i) => (i === index ? { ...w, ...patch } : w))
-      );
+    /**
+     * Hands on the change of one webhook, not the list: while another tab is
+     * open this one no longer gets the page's list, and several secret
+     * fields hand on their marker at once after a save.
+     */
+    change(id, patch) {
+      this.$emit("update:webhook", { id, patch });
     },
     add() {
       this.emit([
@@ -218,7 +225,7 @@ export default {
             hide-details
             class="mt-0 mr-4"
             data-test="webhook-active"
-            @change="change(index, { active: !!$event })"
+            @change="change(webhook.id, { active: !!$event })"
           />
           <v-btn
             icon
@@ -242,7 +249,7 @@ export default {
                 :label="$t('tenant.webhooks.name')"
                 :value="webhook.title"
                 data-test="webhook-title"
-                @input="change(index, { title: $event })"
+                @input="change(webhook.id, { title: $event })"
               />
             </v-col>
             <v-col cols="12" md="7">
@@ -255,7 +262,7 @@ export default {
                 :value="webhook.url"
                 :rules="urlRules()"
                 data-test="webhook-url"
-                @input="change(index, { url: ($event || '').trim() })"
+                @input="change(webhook.id, { url: ($event || '').trim() })"
               />
             </v-col>
           </v-row>
@@ -273,7 +280,7 @@ export default {
                 :rules="secretRules(webhook)"
                 :error-messages="secretError('secret', webhook)"
                 data-test="webhook-secret"
-                @input="change(index, { secret: $event })"
+                @input="change(webhook.id, { secret: $event })"
               />
             </v-col>
             <v-col cols="12" md="7">
@@ -289,7 +296,7 @@ export default {
                 :value="webhook.events"
                 :rules="eventRules()"
                 data-test="webhook-events"
-                @change="change(index, { events: $event })"
+                @change="change(webhook.id, { events: $event })"
               />
             </v-col>
           </v-row>

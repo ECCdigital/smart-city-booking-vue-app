@@ -33,6 +33,7 @@ Needs backend 4.7 for the amount of mandatory Zusatzobjekte.
 -   The checkout of a series ([ECCdigital/tickets#1725](https://github.com/ECCdigital/tickets/issues/1725)): a date removed during a price check no longer leaves another one with its old price, and the page no longer turns blank where the payment step goes, as with a coupon of 100 %
 -   The login says „Sitzung abgelaufen“ when the Admin UI starts with an expired session, e.g. after a browser restart (ECCdigital/tickets#334). In auth mode `bff` and in `direct` with local login the redirect to the login lost the toast, and the app root never showed it
 -   Saving the tenant settings keeps the applications the page does not know (AD-11), such as a webhook stored through the API. Before, every save dropped them
+-   Saving the tenant settings again after a save that stored the tenant and then failed, e.g. at the workflow, also sends a change taken back in between (AD-11). Before, the page reported it as saved without sending it
 
 ## [4.6.1] — rc.0, 2026-12-15
 

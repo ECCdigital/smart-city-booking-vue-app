@@ -650,6 +650,85 @@ describe("TenantOverview, the webhooks of a tenant", () => {
     expect(sentSecrets(1)).toEqual([STORED_SECRET, STORED_SECRET]);
   });
 
+  it("holds the marker for them too when another tab is open at the save", async () => {
+    const wrapper = await mountPage("webhooks");
+    await secretInput(wrapper, 0).setValue("first-secret-of-length");
+    await secretInput(wrapper, 1).setValue("second-secret-of-length");
+    await settle();
+    await openTab(wrapper, "Workflow");
+    await save(wrapper);
+    await settle();
+
+    expect(sentSecrets(0)).toEqual([
+      "first-secret-of-length",
+      "second-secret-of-length",
+    ]);
+    expect(wrapper.vm.webhooks.map((w) => w.secret)).toEqual([
+      STORED_SECRET,
+      STORED_SECRET,
+    ]);
+    expect(wrapper.vm.hasUnsavedChanges).toBe(false);
+  });
+
+  describe("after a save that stored the tenant and then failed", () => {
+    const sentActive = () =>
+      ApiTenantService.submitTenant.mock.calls.map(
+        (_, call) => sentApps(call).find((app) => app.id === "one").active
+      );
+    const switchTo = async (wrapper, active) => {
+      wrapper.vm.onUpdateWebhook({ id: "one", patch: { active } });
+      await settle();
+    };
+
+    /** A tenant this page saved before: it names every application. */
+    async function activationStoredWorkflowNot() {
+      ApiTenantService.getTenant.mockResolvedValue({
+        data: {
+          ...storedTenant(),
+          applications: [{ ...webhook("one"), active: false }],
+        },
+      });
+      const first = await mountPage("webhooks");
+      first.vm.onUpdateTenant({ name: "Neustadt" });
+      await settle();
+      await save(first);
+      const [saved] = ApiTenantService.submitTenant.mock.calls[0];
+      first.destroy();
+      ApiTenantService.submitTenant.mockClear();
+      ApiTenantService.getTenant.mockResolvedValue({ data: saved });
+
+      ApiWorkflowService.createWorkflow.mockRejectedValueOnce(new Error("503"));
+      const wrapper = await mountPage("webhooks");
+      wrapper.vm.onUpdateWorkflow({ active: true });
+      await switchTo(wrapper, true);
+      await save(wrapper);
+      await settle();
+      expect(sentActive()).toEqual([true]);
+      expect(wrapper.vm.hasUnsavedChanges).toBe(true);
+      return wrapper;
+    }
+
+    it("sends a webhook switched off again", async () => {
+      const wrapper = await activationStoredWorkflowNot();
+      await switchTo(wrapper, false);
+      await save(wrapper);
+      await settle();
+
+      expect(sentActive()).toEqual([true, false]);
+      expect(wrapper.vm.hasUnsavedChanges).toBe(false);
+    });
+
+    it("sends only what is still missing", async () => {
+      const wrapper = await activationStoredWorkflowNot();
+      await save(wrapper);
+      await settle();
+
+      expect(sentActive()).toEqual([true]);
+      expect(ApiWorkflowService.createWorkflow).toHaveBeenCalledTimes(2);
+      expect(wrapper.vm.hasUnsavedChanges).toBe(false);
+    });
+  });
+
   it("takes no change while a save runs, and takes them again afterwards", async () => {
     const pending = deferred();
     ApiTenantService.submitTenant.mockReturnValue(pending.promise);

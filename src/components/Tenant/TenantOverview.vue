@@ -70,6 +70,7 @@
               @update:tenant="onUpdateTenant"
               @update:apps="onUpdateApps"
               @update:webhooks="onUpdateWebhooks"
+              @update:webhook="onUpdateWebhook"
               @update:workflow="onUpdateWorkflow"
               @update:challenges="onUpdateChallenges"
               @open-receipt-template="openReceiptTemplate"
@@ -584,6 +585,11 @@ export default {
     onUpdateWebhooks(next) {
       this.webhooks = next;
     },
+    onUpdateWebhook({ id, patch }) {
+      this.webhooks = this.webhooks.map((webhook) =>
+        webhook.id === id ? { ...webhook, ...patch } : webhook
+      );
+    },
     onUpdateWorkflow(next) {
       this.workflow = { ...this.workflow, ...next };
     },
@@ -650,6 +656,12 @@ export default {
           JSON.stringify(JSON.parse(this.originalSnapshot).tenant)
         ) {
           await ApiTenantService.submitTenant(this.tenant);
+          // Stored from here on, also when a later request fails: the next
+          // save compares with this, so taking a change back is sent too.
+          this.originalSnapshot = JSON.stringify({
+            ...JSON.parse(this.originalSnapshot),
+            ...sent,
+          });
         }
 
         if (
