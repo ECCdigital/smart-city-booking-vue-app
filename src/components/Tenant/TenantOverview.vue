@@ -61,6 +61,7 @@
               :tenant="tenant"
               :apps="apps"
               :webhooks="webhooks"
+              :saving="inProgress"
               :workflow="workflow"
               :roles="roles"
               :challenges="verificationChallenges"

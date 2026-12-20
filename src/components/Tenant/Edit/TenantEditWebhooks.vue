@@ -25,6 +25,11 @@ export default {
   props: {
     tenant: { type: Object, required: true },
     webhooks: { type: Array, default: () => [] },
+    /**
+     * Whether the page saves: nothing can be changed meanwhile, as the page
+     * takes what it holds afterwards for saved.
+     */
+    saving: { type: Boolean, default: false },
   },
   data() {
     return {
@@ -62,10 +67,15 @@ export default {
   },
   methods: {
     async loadCatalogue(tenantId) {
+      // The tab stays alive over a change of tenant: an answer for another
+      // one than is shown by now is dropped.
       try {
-        this.catalogue = await ApiTenantService.getDomainEventTypes(tenantId);
+        const catalogue = await ApiTenantService.getDomainEventTypes(tenantId);
+        if (tenantId !== this.tenant.id) return;
+        this.catalogue = catalogue;
         this.catalogueUnavailable = false;
       } catch (e) {
+        if (tenantId !== this.tenant.id) return;
         this.catalogue = null;
         this.catalogueUnavailable = true;
       }
@@ -158,7 +168,13 @@ export default {
     :hint="$t('tenant.webhooks.intro')"
   >
     <template #actions>
-      <v-btn color="primary" depressed data-test="webhook-add" @click="add">
+      <v-btn
+        color="primary"
+        depressed
+        :disabled="saving"
+        data-test="webhook-add"
+        @click="add"
+      >
         <v-icon left>mdi-plus</v-icon>
         {{ $t("tenant.webhooks.add") }}
       </v-btn>
@@ -182,7 +198,7 @@ export default {
       {{ $t("tenant.webhooks.empty") }}
     </div>
 
-    <v-form ref="form" v-model="valid">
+    <v-form ref="form" v-model="valid" :disabled="saving">
       <v-card
         v-for="(webhook, index) in webhooks"
         :key="webhook.id"
@@ -207,6 +223,7 @@ export default {
           <v-btn
             icon
             color="error"
+            :disabled="saving"
             :aria-label="$t('tenant.webhooks.remove')"
             :title="$t('tenant.webhooks.remove')"
             data-test="webhook-remove"
@@ -251,6 +268,7 @@ export default {
                 :label="$t('tenant.webhooks.secret')"
                 :hint="$t('tenant.webhooks.secretHint')"
                 persistent-hint
+                :disabled="saving"
                 :value="webhook.secret || ''"
                 :rules="secretRules(webhook)"
                 :error-messages="secretError('secret', webhook)"

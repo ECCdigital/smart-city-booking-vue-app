@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { mountComponent } from "@tests/unit/support/mount";
 import { flushPromises } from "@tests/unit/support/api";
+import { deferred } from "@tests/unit/support/deferred";
 
 vi.mock("@/services/api/ApiTenantService", () => ({
   default: { getDomainEventTypes: vi.fn() },
@@ -73,6 +74,27 @@ describe("TenantEditWebhooks", () => {
       wrapper.find('[data-test="webhook-catalogue-unavailable"]').exists()
     ).toBe(true);
     expect(wrapper.vm.eventItems.map((i) => i.value)).toEqual(["booking.*"]);
+  });
+
+  it("shows the catalogue of the tenant it shows now, whatever answers last", async () => {
+    const answers = { "t-1": deferred(), "t-2": deferred(), "t-3": deferred() };
+    ApiTenantService.getDomainEventTypes.mockImplementation(
+      (id) => answers[id].promise
+    );
+    const wrapper = await mountTab();
+    await wrapper.setProps({ tenant: { id: "t-2", applications: [] } });
+    await wrapper.setProps({ tenant: { id: "t-3", applications: [] } });
+
+    answers["t-3"].resolve(CATALOGUE);
+    await flushPromises();
+    answers["t-1"].resolve({ types: [], patterns: ["old.*"] });
+    answers["t-2"].reject(new Error("404"));
+    await flushPromises();
+
+    expect(wrapper.vm.catalogue).toEqual(CATALOGUE);
+    expect(
+      wrapper.find('[data-test="webhook-catalogue-unavailable"]').exists()
+    ).toBe(false);
   });
 
   it("adds an empty, active webhook with an id of its own", async () => {

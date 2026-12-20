@@ -650,6 +650,33 @@ describe("TenantOverview, the webhooks of a tenant", () => {
     expect(sentSecrets(1)).toEqual([STORED_SECRET, STORED_SECRET]);
   });
 
+  it("takes no change while a save runs, and takes them again afterwards", async () => {
+    const pending = deferred();
+    ApiTenantService.submitTenant.mockReturnValue(pending.promise);
+    const wrapper = await mountPage("webhooks");
+    const controls = () => [
+      wrapper.find('[data-test="webhook-add"]'),
+      ...wrapper.findAll('[data-test="webhook"] button').wrappers,
+      ...wrapper.findAll('[data-test="webhook"] input:not([type="hidden"])')
+        .wrappers,
+    ];
+    const open = () =>
+      controls().filter((control) => !control.element.disabled).length;
+    expect(open()).toBeGreaterThan(10);
+
+    wrapper.vm.onUpdateTenant({ name: "Neustadt" });
+    await settle();
+    const saving = save(wrapper);
+    await flushPromises();
+    expect(ApiTenantService.submitTenant).toHaveBeenCalledTimes(1);
+    expect(open()).toBe(0);
+
+    pending.resolve({ data: {} });
+    await saving;
+    await settle();
+    expect(open()).toBeGreaterThan(10);
+  });
+
   it("marks the secret a refused save asks for again until it is typed", async () => {
     ApiTenantService.submitTenant.mockRejectedValue(
       lifecycleError(400, "secret_required", {
