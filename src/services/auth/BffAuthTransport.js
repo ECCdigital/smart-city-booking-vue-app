@@ -3,7 +3,7 @@ import {
   broadcastSessionEnded,
   endAdminSession,
   isPublicAuthPath,
-  spendSilentSsoCheck,
+  noteSessionEnd,
 } from "./sessionSync";
 
 const SESSION_MARKER_KEY = "bffAuthSession";
@@ -322,8 +322,7 @@ class BffAuthTransport {
       });
       this.clearSession();
       // Survives Keycloak IdP redirect round-trip on the same origin
-      sessionStorage.setItem("bffJustLoggedOut", "1");
-      spendSilentSsoCheck();
+      noteSessionEnd();
       broadcastSessionEnded();
       return {
         success: response.data?.success !== false,
@@ -332,8 +331,7 @@ class BffAuthTransport {
     } catch (error) {
       console.error("Logout error:", error);
       this.clearSession();
-      sessionStorage.setItem("bffJustLoggedOut", "1");
-      spendSilentSsoCheck();
+      noteSessionEnd();
       broadcastSessionEnded();
       return { success: false, idpLogoutUrl: null };
     }

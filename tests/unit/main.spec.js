@@ -548,6 +548,34 @@ describe("silent check at the start (BFF)", { timeout: 60000 }, () => {
     expect(pageText()).toContain(EXPIRED);
   });
 
+  it("signs out and leads to the login with a full session storage", async () => {
+    server.sessionAlive = true;
+    await start(TENANT_PAGE);
+    const { default: ApiAuthService } = await import(
+      "@/services/api/ApiAuthService"
+    );
+    const { endAdminSession } = await import("@/services/auth/sessionSync");
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const full = vi
+      .spyOn(Storage.prototype, "setItem")
+      .mockImplementation(() => {
+        throw new DOMException("full", "QuotaExceededError");
+      });
+
+    try {
+      await expect(ApiAuthService.logout()).resolves.toMatchObject({
+        success: true,
+      });
+      await endAdminSession({ expired: true });
+    } finally {
+      full.mockRestore();
+    }
+
+    expect(redirects).toEqual([
+      `/login?next=${encodeURIComponent(TENANT_PAGE)}`,
+    ]);
+  });
+
   it("does not ask while the session is valid", async () => {
     server.sessionAlive = true;
 

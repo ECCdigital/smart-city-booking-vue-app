@@ -17,6 +17,9 @@ export const STORAGE_SESSION_ENDED_KEY = "scb-shared-auth-ended";
  */
 const SESSION_EXPIRED_HINT_KEY = "sessionExpiredHint";
 
+/** Set when a session ended; read and removed by the login page. */
+const JUST_LOGGED_OUT_KEY = "bffJustLoggedOut";
+
 /** Set once the BFF's silent check is spent for this tab. */
 const SILENT_SSO_CHECKED_KEY = "bffSilentSsoChecked";
 
@@ -77,20 +80,38 @@ export function isAdminLoginPath(pathname = window.location.pathname) {
 }
 
 /**
+ * Notes something for the next document of this tab.
+ * @returns {boolean} `false` when the storage is full: nothing that ends a
+ *   session may stop at that
+ */
+function noteInTab(key) {
+  try {
+    sessionStorage.setItem(key, "1");
+    return true;
+  } catch (error) {
+    console.error(`Failed to note "${key}" in the session storage:`, error);
+    return false;
+  }
+}
+
+/**
+ * Notes that the session ended in this tab: the login skips its look for a
+ * shared session once, and no silent check signs the person in again.
+ */
+export function noteSessionEnd() {
+  noteInTab(JUST_LOGGED_OUT_KEY);
+  spendSilentSsoCheck();
+}
+
+/**
  * Spends the silent check of this tab: it runs once, so a person without a
  * session in Keycloak does not loop, and not after a sign-out, which it
  * would undo.
- * @returns {boolean} `false` when the storage is full. A sign-out goes on
- *   then, but no check may start: it would run again on every return.
+ * @returns {boolean} `false` when it could not be noted. No check may start
+ *   then: it would run again on every return.
  */
 export function spendSilentSsoCheck() {
-  try {
-    sessionStorage.setItem(SILENT_SSO_CHECKED_KEY, "1");
-    return true;
-  } catch (error) {
-    console.error("Failed to note the silent check:", error);
-    return false;
-  }
+  return noteInTab(SILENT_SSO_CHECKED_KEY);
 }
 
 export function isSilentSsoCheckSpent() {
@@ -147,7 +168,7 @@ export function leaveInternalPageForLogin({ next, expired = false } = {}) {
   if (isPublicAuthPath()) return;
   leavingForLogin = true;
   if (expired) {
-    sessionStorage.setItem(SESSION_EXPIRED_HINT_KEY, "1");
+    noteInTab(SESSION_EXPIRED_HINT_KEY);
   }
   const base = (process.env.BASE_URL || "/").replace(/\/$/, "");
   window.location.replace(`${base}/login${loginReturnQuery(next)}`);
@@ -180,8 +201,7 @@ export async function endAdminSession({
   endingSession = true;
 
   try {
-    sessionStorage.setItem("bffJustLoggedOut", "1");
-    spendSilentSsoCheck();
+    noteSessionEnd();
     sessionStorage.removeItem("bffAuthSession");
     try {
       localStorage.removeItem("user");
