@@ -39,7 +39,7 @@ Needs backend 4.7 for the amount of mandatory Zusatzobjekte.
 -   What is typed on another tab of the tenant settings while they are saved stays unsaved and goes with the next save (AD-11). Before, the page reported it as saved without sending it
 -   A new verification challenge can be changed and removed right after it was saved, without loading the page again, and a save repeated after an error does not create it once more (AD-11)
 -   A save of the tenant settings ends for the tenant it began with where another tenant is chosen meanwhile, and its message names that tenant (AD-11). Before, it went on with what the page showed by then. A tenant chosen again during its own save is loaded once that is through, and „Speichern“ waits until the tenant is loaded
--   The tenant settings show and save only the tenant chosen (AD-11). Before, a late answer for a tenant chosen earlier replaced the page, and after a failed load the previous tenant stayed in the form and could be saved. Now the page says that the tenant could not be loaded, offers „Erneut laden“ and saves nothing until then
+-   The tenant settings show and save only the tenant chosen (AD-11). Before, a late answer for a tenant chosen earlier replaced the page, and after a failed load the previous tenant stayed in the form and could be saved. Now the page says that the tenant could not be loaded, offers „Erneut laden“ and saves nothing until then, also where only its workflow or its verification challenges could not be read. Before, a workflow that could not be read passed for none, and a change to it created a second one
 
 ## [4.6.1] — rc.0, 2026-12-15
 

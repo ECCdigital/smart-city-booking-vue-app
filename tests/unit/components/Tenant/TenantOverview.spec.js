@@ -1252,6 +1252,45 @@ describe("TenantOverview, the webhooks of a tenant", () => {
     });
   });
 
+  describe("a tenant loaded again", () => {
+    const failed = (wrapper) =>
+      wrapper.find('[data-test="tenant-load-failed"]').exists();
+
+    it.each([
+      ["workflow", () => ApiWorkflowService.getWorkflow],
+      ["challenges", () => ApiChallengeService.getChallenges],
+    ])(
+      "says so and saves nothing while its %s cannot be read",
+      async (_, read) => {
+        const wrapper = await mountPage("webhooks");
+        read().mockRejectedValueOnce(new Error("503"));
+        await wrapper.vm.fetchTenant();
+        await settle();
+        expect(failed(wrapper)).toBe(true);
+        expect(wrapper.vm.tenant).toEqual({});
+        expect(wrapper.find(".save-bar-btn--primary").element.disabled).toBe(
+          true
+        );
+
+        await wrapper
+          .find('[data-test="tenant-load-failed"] button')
+          .trigger("click");
+        await settle();
+        expect(failed(wrapper)).toBe(false);
+        expect(wrapper.vm.tenant.id).toBe("t1");
+      }
+    );
+
+    it("loads without a workflow and without challenges", async () => {
+      ApiWorkflowService.getWorkflow.mockResolvedValueOnce("");
+      ApiChallengeService.getChallenges.mockResolvedValueOnce({ data: [] });
+      const wrapper = await mountPage("webhooks");
+      expect(failed(wrapper)).toBe(false);
+      expect(wrapper.vm.workflow).toMatchObject({ tenantId: "t1", states: [] });
+      expect(wrapper.vm.verificationChallenges).toEqual([]);
+    });
+  });
+
   it("offers no save while the tenant loads", async () => {
     const pending = deferred();
     ApiTenantService.getTenant.mockReturnValueOnce(pending.promise);

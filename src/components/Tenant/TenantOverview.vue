@@ -566,20 +566,21 @@ export default {
     },
     /**
      * The tenant with its workflow and challenges as stored, without touching
-     * the page; null where the tenant could not be read.
+     * the page; null where one of them could not be read, as an empty one
+     * would pass for stored.
      */
     async readTenant(tenantId) {
       try {
-        const [response, workflow, verificationChallenges] = await Promise.all([
+        const [response, workflow, challenges] = await Promise.all([
           ApiTenantService.getTenant(tenantId),
           ApiWorkflowService.getWorkflow(tenantId),
-          this.readChallenges(tenantId),
+          ApiChallengeService.getChallenges(tenantId),
         ]);
         if (!response.data) return null;
         return {
           tenant: response.data,
           workflow: workflow?.id ? workflow : null,
-          verificationChallenges,
+          verificationChallenges: challenges.data || [],
         };
       } catch (e) {
         console.error(e);
@@ -620,15 +621,6 @@ export default {
         eventStateMapping: "",
         tenantId,
       };
-    },
-    async readChallenges(tenantId) {
-      try {
-        const response = await ApiChallengeService.getChallenges(tenantId);
-        return response.data || [];
-      } catch (e) {
-        console.error(e);
-        return [];
-      }
     },
     onUpdateTenant(next) {
       this.tenant = { ...this.tenant, ...next };
