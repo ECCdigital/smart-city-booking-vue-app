@@ -1,13 +1,10 @@
 import store from "@/store";
 export default {
+  /** The tenant's workflow, empty where it has none. A failed read throws. */
   async getWorkflow(tenantId) {
     const t = tenantId || store.getters["tenants/currentTenantId"];
-    try {
-      const workflow = await ApiClient.get(`api/${t}/workflow`);
-      return workflow.data;
-    } catch (error) {
-      console.error(error);
-    }
+    const workflow = await ApiClient.get(`api/${t}/workflow`);
+    return workflow.data;
   },
   async getWorkflowStates(tenantId) {
     const t = tenantId || store.getters["tenants/currentTenantId"];

@@ -15,6 +15,21 @@
         }}
       </v-alert>
 
+      <v-alert
+        v-if="loadFailed"
+        type="error"
+        text
+        dense
+        data-test="tenant-load-failed"
+      >
+        <div class="d-flex flex-wrap align-center">
+          <span class="mr-4">{{ $t("tenant.load.failed") }}</span>
+          <v-btn small outlined color="error" @click="fetchTenant">
+            {{ $t("tenant.load.retry") }}
+          </v-btn>
+        </div>
+      </v-alert>
+
       <div class="d-flex align-center mb-2">
         <div>
           <div class="text--secondary">
@@ -54,12 +69,14 @@
           </v-tabs></v-col
         >
         <v-col class="col-12 col-md-9">
-          <keep-alive>
+          <keep-alive v-if="!loadFailed">
             <component
               :is="currentComponent"
               ref="activeChild"
               :tenant="tenant"
               :apps="apps"
+              :webhooks="webhooks"
+              :saving="inProgress"
               :workflow="workflow"
               :roles="roles"
               :challenges="verificationChallenges"
@@ -67,6 +84,8 @@
               :has-unsaved-changes="hasUnsavedChanges"
               @update:tenant="onUpdateTenant"
               @update:apps="onUpdateApps"
+              @update:webhooks="onUpdateWebhooks"
+              @update:webhook="onUpdateWebhook"
               @update:workflow="onUpdateWorkflow"
               @update:challenges="onUpdateChallenges"
               @open-receipt-template="openReceiptTemplate"
@@ -87,7 +106,7 @@
       @cancel="onRestoreChanges"
       show-restore
       :active="saveCalledFor"
-      :in-progress="inProgress"
+      :in-progress="inProgress || isLoading"
     />
 
     <UnsavedChangesDialog
@@ -176,11 +195,17 @@ import {
   handOnStoredSecrets,
   secretsSavedState,
   startSavingSecrets,
+  withStoredSecrets,
 } from "@/utilities/stored-secret";
 import {
   createLockAndAccessAppDefaults,
   findTenantApp,
 } from "@/utilities/access-apps";
+import {
+  applicationsForSave,
+  webhooksOf,
+} from "@/utilities/tenant-applications";
+import TenantEditWebhooks from "@/components/Tenant/Edit/TenantEditWebhooks.vue";
 
 export default {
   name: "TenantOverview",
@@ -204,6 +229,7 @@ export default {
     TenantEditLegal,
     TenantEditReadiness,
     TenantEditSupervision,
+    TenantEditWebhooks,
   },
   mixins: [unsavedChangesGuard, refusedSecrets],
   provide() {
@@ -212,7 +238,13 @@ export default {
   data() {
     return {
       isLoading: false,
+      /** The tenant chosen could not be read: the page is empty and saves nothing. */
+      loadFailed: false,
       inProgress: false,
+      /** Counts the loads of the tenant: a save ends only on the page it began on. */
+      tenantLoads: 0,
+      /** The save under way: `{ tenantId, settled }`, a promise. */
+      runningSave: null,
       secretsSaved: secretsSavedState(),
       validRoot: true,
       defaultPdfBookingLayout: DEFAULT_PDF_BOOKING_LAYOUT,
@@ -275,6 +307,12 @@ export default {
           comp: "TenantEditCatalog",
         },
         {
+          key: "webhooks",
+          label: this.$t("tenant.webhooks.tab"),
+          icon: "mdi-webhook",
+          comp: "TenantEditWebhooks",
+        },
+        {
           key: "legal",
           label: "Rechtliches",
           icon: "mdi-scale-balance",
@@ -299,6 +337,7 @@ export default {
       originalSnapshot: null,
       tenant: {},
       apps: {},
+      webhooks: [],
       workflow: {
         active: false,
         states: [],
@@ -379,10 +418,11 @@ export default {
      */
     saveCalledFor() {
       return (
-        this.inProgress ||
-        this.isLoading ||
-        !this.validRoot ||
-        this.hasUnsavedChanges
+        !this.loadFailed &&
+        (this.inProgress ||
+          this.isLoading ||
+          !this.validRoot ||
+          this.hasUnsavedChanges)
       );
     },
     hasUnsavedChanges() {
@@ -397,6 +437,7 @@ export default {
         JSON.stringify({
           tenant: this.tenant,
           apps: this.apps,
+          webhooks: this.webhooks,
           workflow: this.workflow,
           verificationChallenges: this.verificationChallenges,
         }) !== this.originalSnapshot
@@ -469,28 +510,65 @@ export default {
       }
     },
     async fetchTenant() {
-      try {
-        this.isLoading = true;
-        const response = await ApiTenantService.getTenant(this.tenantId);
-        this.tenant = response.data || {};
-        this.forgetRefusedSecrets();
-        this.initializeApps();
-        await this.fetchWorkflow();
-        await this.fetchChallenges();
-      } catch (e) {
-        console.error(e);
-      } finally {
-        this.isLoading = false;
+      this.tenantLoads += 1;
+      const load = this.tenantLoads;
+      const tenantId = this.tenantId;
+      this.isLoading = true;
+      // Chosen again while its save still runs: read before it is through,
+      // the page would show, and save again, what the save replaces.
+      if (this.runningSave?.tenantId === tenantId) {
+        await this.runningSave.settled;
+        if (this.tenantLoads !== load) return;
       }
+      const loaded = await this.readTenant(tenantId);
+      // Another load began meanwhile: this answer is not for the page, and
+      // the page goes on loading.
+      if (this.tenantLoads !== load) return;
+
+      this.loadFailed = !loaded;
+      this.originalSnapshot = null;
+      this.tenant = loaded?.tenant || {};
+      this.forgetRefusedSecrets();
+      this.initializeApps();
+      this.workflow = loaded?.workflow || this.emptyWorkflow(tenantId);
+      this.verificationChallenges = loaded?.verificationChallenges || [];
+      this.isLoading = false;
+      if (!loaded) return;
+
       this.$nextTick(() => {
+        if (this.tenantLoads !== load) return;
         this.originalSnapshot = JSON.stringify({
           tenant: this.tenant,
           apps: this.apps,
+          webhooks: this.webhooks,
           workflow: this.workflow,
           verificationChallenges: this.verificationChallenges,
           catalog: this.catalog,
         });
       });
+    },
+    /**
+     * The tenant with its workflow and challenges as stored, without touching
+     * the page; null where one of them could not be read, as an empty one
+     * would pass for stored.
+     */
+    async readTenant(tenantId) {
+      try {
+        const [response, workflow, challenges] = await Promise.all([
+          ApiTenantService.getTenant(tenantId),
+          ApiWorkflowService.getWorkflow(tenantId),
+          ApiChallengeService.getChallenges(tenantId),
+        ]);
+        if (!response.data) return null;
+        return {
+          tenant: response.data,
+          workflow: workflow?.id ? workflow : null,
+          verificationChallenges: challenges.data || [],
+        };
+      } catch (e) {
+        console.error(e);
+        return null;
+      }
     },
     resetCurrentValidation() {
       const ref = this.$refs.activeChild;
@@ -507,39 +585,39 @@ export default {
       // Schließsysteme" gepflegt; hier werden sie nur unverändert
       // mitgespeichert.
       this.apps = map;
+      this.webhooks = webhooksOf(existing);
     },
     replaceApps() {
-      this.tenant.applications = Object.values(this.apps);
+      this.tenant.applications = applicationsForSave(
+        this.tenant.applications,
+        this.apps,
+        this.webhooks
+      );
     },
-    async fetchWorkflow() {
-      const data = await ApiWorkflowService.getWorkflow(this.tenant.id);
-      this.workflow = data?.id
-        ? data
-        : {
-            active: false,
-            states: [],
-            archive: [],
-            description: "",
-            name: "",
-            eventStateMapping: "",
-            tenantId: this.tenant.id,
-          };
-    },
-    async fetchChallenges() {
-      try {
-        const response = await ApiChallengeService.getChallenges(
-          this.tenant.id
-        );
-        this.verificationChallenges = response.data || [];
-      } catch (e) {
-        console.error(e);
-      }
+    emptyWorkflow(tenantId) {
+      return {
+        active: false,
+        states: [],
+        archive: [],
+        description: "",
+        name: "",
+        eventStateMapping: "",
+        tenantId,
+      };
     },
     onUpdateTenant(next) {
       this.tenant = { ...this.tenant, ...next };
     },
     onUpdateApps(next) {
       this.apps = { ...this.apps, ...next };
+    },
+    onUpdateWebhooks(next) {
+      this.webhooks = next;
+    },
+    onUpdateWebhook({ id, patch }) {
+      this.webhooks = this.webhooks.map((webhook) =>
+        webhook.id === id ? { ...webhook, ...patch } : webhook
+      );
     },
     onUpdateWorkflow(next) {
       this.workflow = { ...this.workflow, ...next };
@@ -591,109 +669,175 @@ export default {
       this.inProgress = true;
       await startSavingSecrets(this.secretsSaved);
       this.replaceApps();
-      // What the save sends, to tell a refused secret from one typed since.
+      // What the save sends. Input that comes later is not part of it, and
+      // stays unsaved.
       const sent = this.startSecretsSave({
         tenant: this.tenant,
         apps: this.apps,
+        webhooks: this.webhooks,
+        workflow: this.workflow,
+        verificationChallenges: this.verificationChallenges,
       });
+      const tenantId = sent.tenant.id;
+      let settle;
+      const settled = new Promise((resolve) => (settle = resolve));
+      this.runningSave = { tenantId, settled };
+      // Another tenant may be chosen, or the page loaded anew, while the save
+      // runs: it then ends for its own tenant and leaves the page alone.
+      const load = this.tenantLoads;
+      const onPage = () => this.tenantLoads === load;
+      // What is stored, moved on with every answer, also when a later request
+      // fails: the next save compares with this, so it repeats nothing and
+      // sends a change taken back.
+      const stored = JSON.parse(this.originalSnapshot);
+      const keep = (part) => {
+        Object.assign(stored, part);
+        if (onPage()) this.originalSnapshot = JSON.stringify(stored);
+      };
+      const isChanged = (key) =>
+        JSON.stringify(sent[key]) !== JSON.stringify(stored[key]);
 
       try {
-        if (
-          JSON.stringify(this.tenant) !==
-          JSON.stringify(JSON.parse(this.originalSnapshot).tenant)
-        ) {
-          await ApiTenantService.submitTenant(this.tenant);
-        }
-
-        if (
-          JSON.stringify(this.workflow) !==
-          JSON.stringify(JSON.parse(this.originalSnapshot).workflow)
-        ) {
-          if (this.workflow.id) {
-            this.workflow = await ApiWorkflowService.updateWorkflow(
-              this.workflow,
-              this.tenant.id
-            );
-          } else {
-            this.workflow = await ApiWorkflowService.createWorkflow(
-              this.workflow,
-              this.tenant.id
-            );
-          }
-        }
-        const oldChallenges = JSON.parse(
-          this.originalSnapshot
-        ).verificationChallenges;
-
-        if (
-          JSON.stringify(this.verificationChallenges) !==
-          JSON.stringify(oldChallenges)
-        ) {
-          const oldChallengesMap = new Map(oldChallenges.map((c) => [c.id, c]));
-          const newChallengesMap = new Map(
-            this.verificationChallenges.map((c) => [c.id, c])
-          );
-
-          for (const challenge of this.verificationChallenges) {
-            const oldChallenge = oldChallengesMap.get(challenge.id);
-
-            if (!oldChallenge) {
-              await ApiChallengeService.createChallenge(
-                this.tenant.id,
-                challenge
-              );
-            } else if (
-              JSON.stringify(challenge) !== JSON.stringify(oldChallenge)
-            ) {
-              await ApiChallengeService.updateChallenge(
-                this.tenant.id,
-                challenge
-              );
-            }
-          }
-
-          for (const oldChallenge of oldChallenges) {
-            if (!newChallengesMap.has(oldChallenge.id)) {
-              await ApiChallengeService.deleteChallenge(
-                this.tenant.id,
-                oldChallenge.id
-              );
-            }
-          }
-        }
-
-        await handOnStoredSecrets(this.secretsSaved, () => {
-          // An app's field may hand on its marker as a new app object.
-          this.replaceApps();
-          this.originalSnapshot = JSON.stringify({
-            tenant: this.tenant,
-            apps: this.apps,
-            workflow: this.workflow,
-            verificationChallenges: this.verificationChallenges,
+        if (isChanged("tenant")) {
+          await ApiTenantService.submitTenant(sent.tenant);
+          keep({
+            tenant: sent.tenant,
+            apps: sent.apps,
+            webhooks: sent.webhooks,
           });
-        });
+        }
+
+        let workflowSaved = true;
+        if (isChanged("workflow")) {
+          const workflow = sent.workflow.id
+            ? await ApiWorkflowService.updateWorkflow(sent.workflow, tenantId)
+            : await ApiWorkflowService.createWorkflow(sent.workflow, tenantId);
+          // The service logs a failed request and answers nothing: the
+          // change stays on the page for the next save, and the challenges
+          // are saved all the same.
+          workflowSaved = !!workflow;
+          if (workflowSaved) {
+            keep({ workflow });
+            if (onPage()) this.workflow = workflow;
+          }
+        }
+
+        if (isChanged("verificationChallenges")) {
+          await this.saveChallenges(
+            sent.verificationChallenges,
+            stored.verificationChallenges,
+            {
+              tenantId,
+              keep: (list) => keep({ verificationChallenges: list }),
+              onCreated: (index, id) => {
+                if (onPage()) this.setChallengeId(index, id);
+              },
+            }
+          );
+        }
+
+        if (!workflowSaved) {
+          throw new Error("The workflow was not saved");
+        }
+
+        if (onPage()) {
+          await handOnStoredSecrets(this.secretsSaved, () => {
+            // The markers the fields handed on, in what was sent.
+            const apps = withStoredSecrets(sent.apps, this.apps);
+            const webhooks = withStoredSecrets(sent.webhooks, this.webhooks);
+            const applications = applicationsForSave(
+              sent.tenant.applications,
+              apps,
+              webhooks
+            );
+            const tenant = {
+              ...withStoredSecrets(sent.tenant, this.tenant),
+              applications,
+            };
+            this.tenant.applications = JSON.parse(JSON.stringify(applications));
+            keep({ tenant, apps, webhooks });
+          });
+        }
 
         await this.addToast({
-          message: "Änderungen wurden erfolgreich gespeichert.",
+          message: onPage()
+            ? "Änderungen wurden erfolgreich gespeichert."
+            : `Änderungen an „${sent.tenant.name}“ wurden erfolgreich gespeichert.`,
           type: "success",
         });
       } catch (e) {
-        this.noteRefusedSecrets(e, sent);
+        const message = getApiErrorMessage(
+          e,
+          "Fehler beim Speichern der Änderungen."
+        );
+        if (onPage()) {
+          this.noteRefusedSecrets(e, sent);
+        }
         await this.addToast({
-          message: getApiErrorMessage(
-            e,
-            "Fehler beim Speichern der Änderungen."
-          ),
+          message: onPage() ? message : `${sent.tenant.name}: ${message}`,
           type: "error",
         });
       } finally {
         this.inProgress = false;
+        this.runningSave = null;
+        settle();
       }
     },
-    /** The value of a secret's field, in the page or in `tenant` and `apps`. */
-    secretValue(secret, { tenant, apps } = this) {
+    /**
+     * Sends what differs between the challenges `sent` and those `stored`,
+     * one request each. `keep` gets the stored list after every answer, so a
+     * later failure makes the next save repeat nothing; the backend gives a
+     * new challenge its id, which `onCreated` gets with the index in `sent`.
+     */
+    async saveChallenges(sent, stored, { tenantId, keep, onCreated }) {
+      let now = [...stored];
+      const saved = [];
+      for (const [index, challenge] of sent.entries()) {
+        const old = challenge.id && now.find((c) => c.id === challenge.id);
+        let result = challenge;
+        if (!old) {
+          const response = await ApiChallengeService.createChallenge(
+            tenantId,
+            challenge
+          );
+          const id = response?.data?.id;
+          if (id) {
+            result = { ...challenge, id };
+            onCreated(index, id);
+          }
+          now = [...now, result];
+          keep(now);
+        } else if (JSON.stringify(challenge) !== JSON.stringify(old)) {
+          await ApiChallengeService.updateChallenge(tenantId, challenge);
+          now = now.map((c) => (c === old ? result : c));
+          keep(now);
+        }
+        saved.push(result);
+      }
+
+      for (const old of stored) {
+        if (!saved.some((c) => c.id === old.id)) {
+          await ApiChallengeService.deleteChallenge(tenantId, old.id);
+          now = now.filter((c) => c !== old);
+          keep(now);
+        }
+      }
+      // In the order of the page.
+      keep(saved);
+    },
+    /** The id the backend gave the new challenge at `index`. */
+    setChallengeId(index, id) {
+      this.verificationChallenges = this.verificationChallenges.map((c, i) =>
+        i === index ? { ...c, id } : c
+      );
+    },
+    /**
+     * The value of a secret's field, in the page or in `tenant`, `apps` and
+     * `webhooks`.
+     */
+    secretValue(secret, { tenant, apps, webhooks } = this) {
       const owner = secret.type
-        ? Object.values(apps).find((app) =>
+        ? [...Object.values(apps), ...webhooks].find((app) =>
             isMissingSecretOf(secret, secret.field, app)
           )
         : tenant;

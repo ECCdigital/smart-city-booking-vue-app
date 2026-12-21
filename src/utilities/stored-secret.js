@@ -63,3 +63,33 @@ export async function handOnStoredSecrets(secretsSaved, snapshot = () => {}) {
   secretsSaved.snapshots += 1;
   await Vue.nextTick();
 }
+
+/**
+ * What a save sent, as it is stored: with the marker where the page holds it
+ * by now (`handOnStoredSecrets`). Anything else the page changed since is not
+ * taken over.
+ *
+ * @param {*} sent The values sent, plain data
+ * @param {*} page The same values as the page holds them now
+ * @returns {*} A copy of `sent`
+ */
+export function withStoredSecrets(sent, page) {
+  if (Array.isArray(sent)) {
+    const now = Array.isArray(page) ? page : [];
+    return sent.map((entry, index) =>
+      withStoredSecrets(
+        entry,
+        entry?.id ? now.find((other) => other?.id === entry.id) : now[index]
+      )
+    );
+  }
+  if (sent && typeof sent === "object") {
+    return Object.fromEntries(
+      Object.entries(sent).map(([key, value]) => [
+        key,
+        withStoredSecrets(value, page?.[key]),
+      ])
+    );
+  }
+  return sent && isStoredSecret(page) ? page : sent;
+}
