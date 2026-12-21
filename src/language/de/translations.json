@@ -216,6 +216,50 @@
           "noreply_graph_client_id_changed": "Die Client ID der Graph API ist neu. Geben Sie das Client Secret erneut ein.",
           "fallback": "Geben Sie das Client Secret erneut ein."
         },
+        "access": {
+          "pareva": {
+            "password": {
+              "server_url_changed": "Pareva: Die Server-URL ist neu. Geben Sie das Passwort erneut ein.",
+              "user_changed": "Pareva: Der Benutzername ist neu. Geben Sie das Passwort erneut ein.",
+              "fallback": "Pareva: Geben Sie das Passwort erneut ein."
+            }
+          },
+          "ifbs": {
+            "apiKey": {
+              "server_url_changed": "Parkraumservice: Die Server-URL ist neu. Geben Sie den API Key erneut ein.",
+              "api_key_id_changed": "Parkraumservice: Die API Key ID ist neu. Geben Sie den API Key erneut ein.",
+              "fallback": "Parkraumservice: Geben Sie den API Key erneut ein."
+            },
+            "secretPhrase": {
+              "server_url_changed": "Parkraumservice: Die Server-URL ist neu. Geben Sie die Secret Phrase erneut ein.",
+              "fallback": "Parkraumservice: Geben Sie die Secret Phrase erneut ein."
+            }
+          },
+          "nuki": {
+            "apiToken": {
+              "api_base_url_changed": "Nuki: Die API Base-URL ist neu. Geben Sie den API-Token erneut ein.",
+              "fallback": "Nuki: Geben Sie den API-Token erneut ein."
+            }
+          },
+          "salto-ks": {
+            "clientSecret": {
+              "environment_changed": "Salto KS: Die Umgebung ist neu. Geben Sie das Client-Secret erneut ein.",
+              "client_id_changed": "Salto KS: Die Client-ID ist neu. Geben Sie das Client-Secret erneut ein.",
+              "fallback": "Salto KS: Geben Sie das Client-Secret erneut ein."
+            },
+            "password": {
+              "environment_changed": "Salto KS: Die Umgebung ist neu. Geben Sie das System-User-Passwort erneut ein.",
+              "username_changed": "Salto KS: Der System-User ist neu. Geben Sie das System-User-Passwort erneut ein.",
+              "fallback": "Salto KS: Geben Sie das System-User-Passwort erneut ein."
+            }
+          }
+        },
+        "card-auth": {
+          "apiToken": {
+            "service_url_changed": "Karten-Authentifizierung: Die Service-URL ist neu. Geben Sie den API-Token erneut ein.",
+            "fallback": "Karten-Authentifizierung: Geben Sie den API-Token erneut ein."
+          }
+        },
         "payment": {
           "giroCockpit": {
             "paymentSecret": {
@@ -1374,7 +1418,8 @@
         "open": "Zur Buchung",
         "ticketDeleted": "Ticket gelöscht",
         "perPage": "Buchungen pro Seite",
-        "all": "Alle"
+        "all": "Alle",
+        "pageText": "{0}–{1} von {2}"
       }
     },
     "edit": {
@@ -1618,7 +1663,7 @@
           "keepEditing": "Weiter bearbeiten"
         },
         "addHint": "Öffnet einen kurzen Dialog mit Name, Anzahl und Preis. Alles Weitere zum Ticket steht im Detail-Modus.",
-        "saveFirst": "Beim Speichern entsteht ein kostenfreies Ticket. Preis und Anzahl ändern Sie danach im Tab „Tickets“, oder Sie legen hier gleich ein eigenes an.",
+        "saveFirst": "Beim Speichern entsteht ein kostenfreies Ticket. Preis und Anzahl ändern Sie danach im Tab „Tickets“. Legen Sie hier gleich ein eigenes an, wird die Veranstaltung vorher gespeichert.",
         "loadFailed": "Die Tickets ließen sich nicht laden.",
         "factEnd": "Tickets sind buchbar, bis die Veranstaltung endet.",
         "factPlaces": "Die Teilnahmeplätze gelten für alle Tickets zusammen. Sind sie vergeben, ist kein Ticket mehr buchbar.",

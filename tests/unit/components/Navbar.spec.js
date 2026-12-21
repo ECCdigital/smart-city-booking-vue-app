@@ -26,6 +26,11 @@ vi.mock("@/services/api/ApiClientService", () => ({
 vi.mock("@/services/KeycloakService", () => ({
   default: { logout: vi.fn() },
 }));
+// `user.js` reaches back into the store root for the current tenant, which
+// makes the module circular; the double breaks the cycle for the spec.
+vi.mock("@/store", () => ({
+  default: { getters: { "tenants/currentTenantId": null } },
+}));
 vi.mock("@/components/NotificationDisplay", () => ({
   default: {
     name: "NotificationDisplay",
@@ -40,6 +45,7 @@ import ApiReviewQueueService from "@/services/api/ApiReviewQueueService";
 import ApiTenantApprovalQueueService from "@/services/api/ApiTenantApprovalQueueService";
 import ApiReportService from "@/services/api/ApiReportService";
 import Navbar from "@/components/Navbar.vue";
+import userModule from "@/store/modules/user";
 
 const localVue = createLocalVue();
 localVue.use(VueRouter);
@@ -65,10 +71,22 @@ const pageOfOne = (total) => ({
 
 let instanceOwner;
 
-async function mountNavbar() {
+// The user module of the app, signed in as Ina: signing out empties it
+// while the navbar is still on screen.
+const signedInUser = () => ({
+  ...userModule,
+  state: () => ({
+    data: {
+      user: { firstName: "Ina" },
+      permissions: { instanceOwner, tenants: [] },
+    },
+  }),
+});
+
+async function mountNavbar({ user } = {}) {
   const store = new Vuex.Store({
     modules: {
-      user: {
+      user: user || {
         namespaced: true,
         state: { data: { permissions: { instanceOwner, tenants: [] } } },
         getters: {
@@ -120,6 +138,48 @@ describe("Navbar", () => {
 
       expect(logo.attributes("src")).toBe("/app-logo.png");
       expect(logo.classes()).toContain("navbar-logo");
+    });
+  });
+
+  // Signing out empties the store before the page is left, and the menu
+  // threw on the missing user (ECCdigital/tickets#1770).
+  describe("the profile menu", () => {
+    async function openProfileMenu(wrapper) {
+      await wrapper.find("[data-test='profile-menu']").trigger("click");
+      await flushPromises();
+    }
+    const profileName = (wrapper) =>
+      wrapper.find("[data-test='profile-name']").text();
+
+    it("names the signed-in user", async () => {
+      const wrapper = await mountNavbar({ user: signedInUser() });
+      await openProfileMenu(wrapper);
+
+      expect(profileName(wrapper)).toBe("Ina");
+    });
+
+    it("stays up when the stores are reset", async () => {
+      const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+      const wrapper = await mountNavbar({ user: signedInUser() });
+      await openProfileMenu(wrapper);
+
+      await wrapper.vm.$store.dispatch("user/reset");
+      await wrapper.vm.$nextTick();
+
+      expect(errors).not.toHaveBeenCalled();
+      expect(profileName(wrapper)).toBe("User Name");
+    });
+
+    it("stays up when the user is deleted", async () => {
+      const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+      const wrapper = await mountNavbar({ user: signedInUser() });
+      await openProfileMenu(wrapper);
+
+      await wrapper.vm.$store.dispatch("user/delete");
+      await wrapper.vm.$nextTick();
+
+      expect(errors).not.toHaveBeenCalled();
+      expect(profileName(wrapper)).toBe("User Name");
     });
   });
 

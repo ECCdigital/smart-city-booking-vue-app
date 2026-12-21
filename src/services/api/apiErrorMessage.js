@@ -41,8 +41,10 @@ const BAD_REQUEST_CODE_PREFIX = "errors.bad-request-codes";
  * or account than the secret's is refused with 400 `secret_required`;
  * `params.missing` names each `{ type?, id?, field, reason }`, `type` and
  * `id` for a secret of an application. Each entry reads as its own sentence
- * under `secret_required.[<type>.<id>.]<field>.<reason>`, a reason without
- * one as the field's `fallback`, a field without one as the table's.
+ * under `secret_required.[<type>.<id>.]<field>.<reason>`, an application
+ * whose id the admin chooses (a card authentication) under
+ * `secret_required.<type>.<field>.<reason>`; a reason without one as the
+ * field's `fallback`, a field without one as the table's.
  */
 const SECRET_REQUIRED_CODE = "secret_required";
 const SECRET_REQUIRED_PREFIX = `${BAD_REQUEST_CODE_PREFIX}.${SECRET_REQUIRED_CODE}`;
@@ -114,12 +116,18 @@ function getForbiddenMessage(data) {
 }
 
 function missingSecretText({ type, id, field, reason }) {
-  const scope = [SECRET_REQUIRED_PREFIX, type, id, field]
-    .filter(Boolean)
-    .join(".");
+  const scopes = [
+    ...new Set(
+      [
+        [type, id, field],
+        [type, field],
+      ].map((parts) =>
+        [SECRET_REQUIRED_PREFIX, ...parts].filter(Boolean).join(".")
+      )
+    ),
+  ];
   const key = [
-    `${scope}.${reason}`,
-    `${scope}.fallback`,
+    ...scopes.flatMap((scope) => [`${scope}.${reason}`, `${scope}.fallback`]),
     `${SECRET_REQUIRED_PREFIX}.fallback`,
   ].find((candidate) => i18n.te(candidate));
   return i18n.t(key);

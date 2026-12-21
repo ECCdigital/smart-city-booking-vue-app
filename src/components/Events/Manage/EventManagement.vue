@@ -389,6 +389,7 @@ export default {
             'items-per-page-options': [25, 50, 100, -1],
             'items-per-page-text': $t('event.manage.participants.perPage'),
             'items-per-page-all-text': $t('event.manage.participants.all'),
+            'page-text': $t('event.manage.participants.pageText'),
           }"
           sort-by="timeCreated"
           sort-desc

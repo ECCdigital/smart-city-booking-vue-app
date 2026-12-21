@@ -421,6 +421,8 @@
                         </div>
                         <SecretField
                           v-model="editDialog.app.apiToken"
+                          :error-messages="tokenError"
+                          @input="noteTokenInput"
                           background-color="accent"
                           filled
                           dense
@@ -646,6 +648,11 @@ let cardIdCounter = 0;
 export default {
   name: "CardAuthList",
   components: { SecretField },
+  /**
+   * The page that saves may provide `secretError(field, app)`: the message of
+   * a secret its last save was refused for.
+   */
+  inject: { secretError: { default: () => () => [] } },
   props: {
     /** Full applications array from the instance */
     applications: { type: Array, default: () => [] },
@@ -657,6 +664,8 @@ export default {
         open: false,
         index: -1,
         app: null,
+        openedToken: "",
+        tokenChanged: false,
       },
       confirmDelete: { open: false, idx: -1 },
       rules: {
@@ -672,6 +681,16 @@ export default {
     };
   },
   computed: {
+    /**
+     * The message of a refused save at the token. The dialog edits a copy the
+     * page does not see, so once its token changed the dialog drops the mark
+     * itself, for the rest of this editing: emptying the field hands the
+     * stored token back, which alone would bring the mark back.
+     */
+    tokenError() {
+      if (this.editDialog.tokenChanged) return [];
+      return this.secretError("apiToken", this.editDialog.app);
+    },
     localApps() {
       return (this.applications || []).filter((a) => a.type === "card-auth");
     },
@@ -725,22 +744,37 @@ export default {
       };
     },
 
+    /** The token an editing starts with, not changed yet. */
+    untouchedToken(app) {
+      return { openedToken: app?.apiToken || "", tokenChanged: false };
+    },
+
+    noteTokenInput(token) {
+      if ((token || "") !== this.editDialog.openedToken) {
+        this.editDialog.tokenChanged = true;
+      }
+    },
+
     // ── CRUD ──
     addCardApp() {
       this.editActiveTab = 0;
+      const app = this.createEmptyApp();
       this.editDialog = {
         open: true,
         index: -1,
-        app: this.createEmptyApp(),
+        app,
+        ...this.untouchedToken(app),
       };
     },
 
     openEdit(idx) {
       this.editActiveTab = 0;
+      const app = this.cloneApp(this.localApps[idx]);
       this.editDialog = {
         open: true,
         index: idx,
-        app: this.cloneApp(this.localApps[idx]),
+        app,
+        ...this.untouchedToken(app),
       };
     },
 

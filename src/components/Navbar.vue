@@ -37,7 +37,12 @@
         <template v-slot:activator="{ on: menu, attrs }">
           <v-tooltip bottom>
             <template v-slot:activator="{ on: tooltip }">
-              <v-btn icon v-bind="attrs" v-on="{ ...tooltip, ...menu }">
+              <v-btn
+                icon
+                data-test="profile-menu"
+                v-bind="attrs"
+                v-on="{ ...tooltip, ...menu }"
+              >
                 <v-icon size="25">mdi-account-circle</v-icon>
               </v-btn>
             </template>
@@ -46,8 +51,8 @@
         </template>
         <v-list dense>
           <v-list-item inactive>
-            <v-list-item-title>{{
-              user.firstName ? user.firstName : "User Name"
+            <v-list-item-title data-test="profile-name">{{
+              user?.firstName || "User Name"
             }}</v-list-item-title>
           </v-list-item>
           <v-list-item-group color="primary">
