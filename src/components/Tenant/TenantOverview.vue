@@ -91,7 +91,7 @@
       @cancel="onRestoreChanges"
       show-restore
       :active="saveCalledFor"
-      :in-progress="inProgress"
+      :in-progress="inProgress || isLoading"
     />
 
     <UnsavedChangesDialog
@@ -226,6 +226,8 @@ export default {
       inProgress: false,
       /** Counts the loads of the tenant: a save ends only on the page it began on. */
       tenantLoads: 0,
+      /** The save under way: `{ tenantId, settled }`, a promise. */
+      runningSave: null,
       secretsSaved: secretsSavedState(),
       // The secrets the last save was refused for (`secret_required`), each
       // with the value its field had then, while that field is unchanged.
@@ -508,8 +510,15 @@ export default {
     },
     async fetchTenant() {
       this.tenantLoads += 1;
+      const load = this.tenantLoads;
+      this.isLoading = true;
+      // Chosen again while its save still runs: read before it is through,
+      // the page would show, and save again, what the save replaces.
+      if (this.runningSave?.tenantId === this.tenantId) {
+        await this.runningSave.settled;
+        if (this.tenantLoads !== load) return;
+      }
       try {
-        this.isLoading = true;
         const response = await ApiTenantService.getTenant(this.tenantId);
         this.tenant = response.data || {};
         this.missingSecrets = [];
@@ -657,6 +666,9 @@ export default {
         })
       );
       const tenantId = sent.tenant.id;
+      let settle;
+      const settled = new Promise((resolve) => (settle = resolve));
+      this.runningSave = { tenantId, settled };
       // Another tenant may be chosen, or the page loaded anew, while the save
       // runs: it then ends for its own tenant and leaves the page alone.
       const load = this.tenantLoads;
@@ -760,6 +772,8 @@ export default {
         });
       } finally {
         this.inProgress = false;
+        this.runningSave = null;
+        settle();
       }
     },
     /**

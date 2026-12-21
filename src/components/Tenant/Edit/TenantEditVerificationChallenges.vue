@@ -267,6 +267,7 @@ import BaseSection from "@/components/commons/BaseSection.vue";
 export default {
   name: "TenantEditVerificationChallenges",
   components: { BaseSection },
+  inject: { secretsSaved: { default: null } },
   props: {
     tenant: { type: Object, required: true },
     challenges: { type: Array, default: () => [] },
@@ -298,10 +299,17 @@ export default {
       ],
     };
   },
+  computed: {
+    sends() {
+      return this.secretsSaved?.sending || 0;
+    },
+  },
   watch: {
-    // A change made right before the save goes with it.
-    saving(isSaving) {
-      if (isSaving) this._emitDebounced.flush();
+    // A change made right before the save goes with it, not after the
+    // debounce. Injected, as `saving` does not reach the tab while another
+    // one is open.
+    sends() {
+      this._emitDebounced.flush();
     },
     challenges: {
       deep: true,
