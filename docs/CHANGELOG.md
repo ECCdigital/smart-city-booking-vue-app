@@ -9,6 +9,7 @@ Every release `v<major>.<minor>.<patch>` is tagged on its branch `version/<major
 
 ### Fixed
 
+-   The silent check of auth mode `bff` runs ([ECCdigital/tickets#1466](https://github.com/ECCdigital/tickets/issues/1466)): with `VUE_APP_SILENT_SSO_ENABLED=true` a person with a session in Keycloak who opens an internal page is signed in there without a click, also when their last session in the Admin UI expired. It asks once per tab and not after a sign-out in that tab; without a session in Keycloak the login shows as before. Before, every start led to the login. `/auth/sso/silent-check` of the BFF now leads back to the page instead of answering 400 when the Adresse is not on the allowlist
 -   The login says „Sitzung abgelaufen“ when the Admin UI starts with an expired session, e.g. after a browser restart (ECCdigital/tickets#334). In auth mode `bff` and in `direct` with local login the redirect to the login lost the toast, and the app root never showed it
 -   A release builds its Docker image again ([ECCdigital/tickets#1319](https://github.com/ECCdigital/tickets/issues/1319)): `docker-publish.yml` runs on GitHub's `ubuntu-latest` unless the self-hosted runner is chosen on a manual start. Before, a release left the runner empty and the workflow failed before it started, and a manual start preset the self-hosted runner, which is offline
 

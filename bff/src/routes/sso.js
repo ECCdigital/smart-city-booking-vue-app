@@ -194,8 +194,8 @@ router.get("/silent-check", async (req, res) => {
   } catch (error) {
     if (error.statusCode === 400) {
       console.warn("SSO silent-check rejected:", error.message);
-      return res.status(400).json({ success: false, message: error.message });
     }
+    // Nobody asked for this check: it leads back whatever fails.
     return res.redirect(redirect);
   }
 });

@@ -47,6 +47,8 @@ const originalAdapter = axios.defaults.adapter;
  */
 let server;
 let redirects;
+/** The targets with which the app asked the BFF for a silent check. */
+let silentChecks;
 let tenantPageSeen;
 let observer;
 
@@ -74,7 +76,7 @@ function answer({ url }) {
   if (url.endsWith("api/instances/public")) {
     return {
       status: 200,
-      data: { applications: [{ id: "keycloak", active: true }] },
+      data: { applications: [{ id: "keycloak", active: server.ssoActive }] },
     };
   }
   if (url.endsWith("auth/me")) {
@@ -136,8 +138,11 @@ async function load(address) {
   const login = router.getRoutes().find(({ name }) => name === "login");
   login.components.default = (await import("@/views/Auth/Login.vue")).default;
   await import("@/main");
+  // A start that leaves for the silent check mounts nothing.
   await vi.waitFor(() =>
-    expect(document.querySelector(".v-application")).not.toBeNull()
+    expect(
+      !!document.querySelector(".v-application") || redirects.length > 0
+    ).toBe(true)
   );
   await settle();
 }
@@ -146,11 +151,32 @@ async function settle() {
   for (let i = 0; i < 10; i += 1) await flushPromises();
 }
 
+/**
+ * The BFF's silent check: with a session in Keycloak it sets the cookies, and
+ * either way it leads back to the target.
+ */
+function answerSilentCheck(url) {
+  const target = new URL(url, originalLocation.origin).searchParams.get(
+    "redirect"
+  );
+  silentChecks.push(target);
+  if (keycloak.signedIn) server.sessionAlive = true;
+  return target;
+}
+
 /** Opens the address and follows every hard redirect with a fresh load. */
 async function start(address) {
   await load(address);
-  const follow = redirects.splice(0)[0];
-  if (follow) await start(follow);
+  const left = redirects.splice(0);
+  const [follow] = left;
+  if (!follow) return;
+  if (!follow.includes("/auth/sso/silent-check")) {
+    await start(follow);
+    return;
+  }
+  // In the browser a later redirect to the login would replace the check.
+  expect(left).toHaveLength(1);
+  await start(answerSilentCheck(follow));
 }
 
 /** Signs in through the form of the login page. */
@@ -178,7 +204,12 @@ beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
   redirects = [];
-  server = { sessionAlive: false, memberOf: ["first", "coaching"] };
+  silentChecks = [];
+  server = {
+    sessionAlive: false,
+    memberOf: ["first", "coaching"],
+    ssoActive: true,
+  };
   keycloak.signedIn = false;
   axios.defaults.adapter = network;
   // Apps of earlier loads stay in memory: none may hear another's session end,
@@ -388,3 +419,158 @@ describe(
     });
   }
 );
+
+/**
+ * The silent check of the BFF mode (ECCdigital/tickets#1466): a person with a
+ * session in Keycloak opens the Admin UI and is signed in without a click.
+ */
+describe("silent check at the start (BFF)", { timeout: 60000 }, () => {
+  beforeEach(() => {
+    vi.stubEnv("VUE_APP_AUTH_MODE", "bff");
+    vi.stubEnv("VUE_APP_SILENT_SSO_ENABLED", "true");
+  });
+
+  const neverSignedIn = () => localStorage.clear();
+
+  // Without a tenant chosen before, the router asks for one first, as after
+  // the login, and keeps the opened page as the target.
+  it("signs a person with a session in Keycloak in on their first visit", async () => {
+    neverSignedIn();
+    keycloak.signedIn = true;
+
+    await start(TENANT_PAGE);
+
+    expect(silentChecks).toEqual([TENANT_PAGE]);
+    expect(onLogin()).toBe(false);
+    expect(currentAddress()).toBe(
+      `/dashboard?redirect=${encodeURIComponent(TENANT_PAGE)}`
+    );
+  });
+
+  it("signs in without a click after the session of the last visit expired, too", async () => {
+    keycloak.signedIn = true;
+
+    await start(TENANT_PAGE);
+
+    expect(silentChecks).toEqual([TENANT_PAGE]);
+    expect(onTenantPage()).toBe(true);
+    expect(currentAddress()).toBe(TENANT_PAGE);
+    expect(currentTenant()).toBe("coaching");
+    expect(pageText()).not.toContain(EXPIRED);
+  });
+
+  it("mounts nothing while it leaves for the check", async () => {
+    neverSignedIn();
+
+    await load(TENANT_PAGE);
+
+    expect(redirects).toHaveLength(1);
+    expect(redirects[0]).toContain("/auth/sso/silent-check?redirect=");
+    expect(document.querySelector(".v-application")).toBeNull();
+  });
+
+  it.each([
+    ["the root", "/", "/login"],
+    [
+      "a tenant page",
+      TENANT_PAGE,
+      `/login?next=${encodeURIComponent(TENANT_PAGE)}`,
+    ],
+  ])(
+    "asks once and shows the login without a session in Keycloak (%s)",
+    async (_, entry, login) => {
+      neverSignedIn();
+
+      await start(entry);
+
+      expect(silentChecks).toEqual([entry]);
+      expect(onLogin()).toBe(true);
+      expect(currentAddress()).toBe(login);
+      expect(pageText()).not.toContain(EXPIRED);
+    }
+  );
+
+  it("still says that the session expired when Keycloak has none either", async () => {
+    await start(TENANT_PAGE);
+
+    expect(silentChecks).toEqual([TENANT_PAGE]);
+    expect(onLogin()).toBe(true);
+    expect(pageText()).toContain(EXPIRED);
+  });
+
+  it("asks only once per tab", async () => {
+    neverSignedIn();
+
+    await start(TENANT_PAGE);
+    await start(TENANT_PAGE);
+
+    expect(silentChecks).toEqual([TENANT_PAGE]);
+    expect(onLogin()).toBe(true);
+  });
+
+  it("does not sign a person in again in the tab they signed out in", async () => {
+    server.sessionAlive = true;
+    keycloak.signedIn = true;
+    await start(TENANT_PAGE);
+    const { default: ApiAuthService } = await import(
+      "@/services/api/ApiAuthService"
+    );
+    await ApiAuthService.logout();
+    server.sessionAlive = false;
+
+    await start(TENANT_PAGE);
+
+    expect(silentChecks).toEqual([]);
+    expect(onLogin()).toBe(true);
+  });
+
+  it("does not ask while the session is valid", async () => {
+    server.sessionAlive = true;
+
+    await start(TENANT_PAGE);
+
+    expect(silentChecks).toEqual([]);
+    expect(onTenantPage()).toBe(true);
+  });
+
+  it("does not ask on the login itself", async () => {
+    neverSignedIn();
+    keycloak.signedIn = true;
+
+    await start("/login");
+
+    expect(silentChecks).toEqual([]);
+    expect(onLogin()).toBe(true);
+  });
+
+  it("does not ask when the session could not be checked", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    keycloak.signedIn = true;
+    server.unreachable = "auth/me";
+
+    await start(TENANT_PAGE);
+
+    expect(silentChecks).toEqual([]);
+    expect(onLogin()).toBe(true);
+  });
+
+  it("does not ask an instance without SSO", async () => {
+    neverSignedIn();
+    server.ssoActive = false;
+
+    await start(TENANT_PAGE);
+
+    expect(silentChecks).toEqual([]);
+    expect(onLogin()).toBe(true);
+  });
+
+  it("does not ask with the silent check switched off", async () => {
+    neverSignedIn();
+    vi.stubEnv("VUE_APP_SILENT_SSO_ENABLED", "");
+
+    await start(TENANT_PAGE);
+
+    expect(silentChecks).toEqual([]);
+    expect(onLogin()).toBe(true);
+  });
+});

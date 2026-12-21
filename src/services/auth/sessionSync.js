@@ -17,6 +17,9 @@ export const STORAGE_SESSION_ENDED_KEY = "scb-shared-auth-ended";
  */
 const SESSION_EXPIRED_HINT_KEY = "sessionExpiredHint";
 
+/** Set once the BFF's silent check is spent for this tab. */
+const SILENT_SSO_CHECKED_KEY = "bffSilentSsoChecked";
+
 let channel = null;
 let endingSession = false;
 let leavingForLogin = false;
@@ -73,13 +76,17 @@ export function isAdminLoginPath(pathname = window.location.pathname) {
   return /\/login(?:\/|$)/.test(stripBasePath(pathname) || "");
 }
 
-/** True when a cold open of this path should try cookie session restore. */
-export function pathLikelyRequiresAuth(pathname = "") {
-  if (isPublicAuthPath(pathname)) {
-    return false;
-  }
-  // "/" home and all admin app routes expect auth when opened directly
-  return true;
+/**
+ * Spends the silent check of this tab: it runs once, so a person without a
+ * session in Keycloak does not loop, and not after a sign-out, which it
+ * would undo.
+ */
+export function spendSilentSsoCheck() {
+  sessionStorage.setItem(SILENT_SSO_CHECKED_KEY, "1");
+}
+
+export function isSilentSsoCheckSpent() {
+  return sessionStorage.getItem(SILENT_SSO_CHECKED_KEY) === "1";
 }
 
 export function broadcastSessionEnded() {
@@ -166,6 +173,7 @@ export async function endAdminSession({
 
   try {
     sessionStorage.setItem("bffJustLoggedOut", "1");
+    spendSilentSsoCheck();
     sessionStorage.removeItem("bffAuthSession");
     try {
       localStorage.removeItem("user");
