@@ -23,7 +23,7 @@ BFF listens at the process root. Reverse proxy should expose it as `/admin/api` 
 | `GET`  | `/auth/me`               | Current user (auto-refresh on 401)                               |
 | `GET`  | `/auth/sso/login`        | Start OIDC+PKCE login                                            |
 | `GET`  | `/auth/sso/callback`     | OIDC callback: an account → session cookies, else registration   |
-| `GET`  | `/auth/sso/silent-check` | Silent SSO (`prompt=none`)                                       |
+| `GET`  | `/auth/sso/silent-check` | Silent SSO (`prompt=none`), without a session back to `redirect` |
 | `GET`  | `/auth/sso/pending-user` | Pending SSO profile (JWT decode)                                 |
 | `POST` | `/auth/sso/register`     | Register + login from pending SSO                                |
 | `POST` | `/auth/sso/logout`       | Keycloak logout + clear cookies                                  |
