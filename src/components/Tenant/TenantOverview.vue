@@ -15,6 +15,21 @@
         }}
       </v-alert>
 
+      <v-alert
+        v-if="loadFailed"
+        type="error"
+        text
+        dense
+        data-test="tenant-load-failed"
+      >
+        <div class="d-flex flex-wrap align-center">
+          <span class="mr-4">{{ $t("tenant.load.failed") }}</span>
+          <v-btn small outlined color="error" @click="fetchTenant">
+            {{ $t("tenant.load.retry") }}
+          </v-btn>
+        </div>
+      </v-alert>
+
       <div class="d-flex align-center mb-2">
         <div>
           <div class="text--secondary">
@@ -54,7 +69,7 @@
           </v-tabs></v-col
         >
         <v-col class="col-12 col-md-9">
-          <keep-alive>
+          <keep-alive v-if="!loadFailed">
             <component
               :is="currentComponent"
               ref="activeChild"
@@ -223,6 +238,8 @@ export default {
   data() {
     return {
       isLoading: false,
+      /** The tenant chosen could not be read: the page is empty and saves nothing. */
+      loadFailed: false,
       inProgress: false,
       /** Counts the loads of the tenant: a save ends only on the page it began on. */
       tenantLoads: 0,
@@ -404,10 +421,11 @@ export default {
      */
     saveCalledFor() {
       return (
-        this.inProgress ||
-        this.isLoading ||
-        !this.validRoot ||
-        this.hasUnsavedChanges
+        !this.loadFailed &&
+        (this.inProgress ||
+          this.isLoading ||
+          !this.validRoot ||
+          this.hasUnsavedChanges)
       );
     },
     hasUnsavedChanges() {
@@ -511,26 +529,31 @@ export default {
     async fetchTenant() {
       this.tenantLoads += 1;
       const load = this.tenantLoads;
+      const tenantId = this.tenantId;
       this.isLoading = true;
       // Chosen again while its save still runs: read before it is through,
       // the page would show, and save again, what the save replaces.
-      if (this.runningSave?.tenantId === this.tenantId) {
+      if (this.runningSave?.tenantId === tenantId) {
         await this.runningSave.settled;
         if (this.tenantLoads !== load) return;
       }
-      try {
-        const response = await ApiTenantService.getTenant(this.tenantId);
-        this.tenant = response.data || {};
-        this.missingSecrets = [];
-        this.initializeApps();
-        await this.fetchWorkflow();
-        await this.fetchChallenges();
-      } catch (e) {
-        console.error(e);
-      } finally {
-        this.isLoading = false;
-      }
+      const loaded = await this.readTenant(tenantId);
+      // Another load began meanwhile: this answer is not for the page, and
+      // the page goes on loading.
+      if (this.tenantLoads !== load) return;
+
+      this.loadFailed = !loaded;
+      this.originalSnapshot = null;
+      this.tenant = loaded?.tenant || {};
+      this.missingSecrets = [];
+      this.initializeApps();
+      this.workflow = loaded?.workflow || this.emptyWorkflow(tenantId);
+      this.verificationChallenges = loaded?.verificationChallenges || [];
+      this.isLoading = false;
+      if (!loaded) return;
+
       this.$nextTick(() => {
+        if (this.tenantLoads !== load) return;
         this.originalSnapshot = JSON.stringify({
           tenant: this.tenant,
           apps: this.apps,
@@ -540,6 +563,28 @@ export default {
           catalog: this.catalog,
         });
       });
+    },
+    /**
+     * The tenant with its workflow and challenges as stored, without touching
+     * the page; null where the tenant could not be read.
+     */
+    async readTenant(tenantId) {
+      try {
+        const [response, workflow, verificationChallenges] = await Promise.all([
+          ApiTenantService.getTenant(tenantId),
+          ApiWorkflowService.getWorkflow(tenantId),
+          this.readChallenges(tenantId),
+        ]);
+        if (!response.data) return null;
+        return {
+          tenant: response.data,
+          workflow: workflow?.id ? workflow : null,
+          verificationChallenges,
+        };
+      } catch (e) {
+        console.error(e);
+        return null;
+      }
     },
     resetCurrentValidation() {
       const ref = this.$refs.activeChild;
@@ -565,28 +610,24 @@ export default {
         this.webhooks
       );
     },
-    async fetchWorkflow() {
-      const data = await ApiWorkflowService.getWorkflow(this.tenant.id);
-      this.workflow = data?.id
-        ? data
-        : {
-            active: false,
-            states: [],
-            archive: [],
-            description: "",
-            name: "",
-            eventStateMapping: "",
-            tenantId: this.tenant.id,
-          };
+    emptyWorkflow(tenantId) {
+      return {
+        active: false,
+        states: [],
+        archive: [],
+        description: "",
+        name: "",
+        eventStateMapping: "",
+        tenantId,
+      };
     },
-    async fetchChallenges() {
+    async readChallenges(tenantId) {
       try {
-        const response = await ApiChallengeService.getChallenges(
-          this.tenant.id
-        );
-        this.verificationChallenges = response.data || [];
+        const response = await ApiChallengeService.getChallenges(tenantId);
+        return response.data || [];
       } catch (e) {
         console.error(e);
+        return [];
       }
     },
     onUpdateTenant(next) {

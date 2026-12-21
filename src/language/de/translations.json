@@ -1998,6 +1998,10 @@
       "vatIdInvalid": "Bitte die USt-ID mit zwei Buchstaben Länderkennung und danach Ziffern oder Buchstaben eingeben, z. B. DE123456789.",
       "taxNumber": "Steuernummer"
     },
+    "load": {
+      "failed": "Der Mandant konnte nicht geladen werden. Zum Bearbeiten laden Sie ihn erneut.",
+      "retry": "Erneut laden"
+    },
     "webhooks": {
       "tab": "Webhooks",
       "title": "Webhooks",

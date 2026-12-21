@@ -1116,6 +1116,142 @@ describe("TenantOverview, the webhooks of a tenant", () => {
     expect(wrapper.vm.hasUnsavedChanges).toBe(false);
   });
 
+  describe("another tenant chosen while one loads", () => {
+    afterEach(() => {
+      chosen.tenantId = "t1";
+    });
+
+    const tenant2 = { ...storedTenant(), id: "t2", name: "Neustadt" };
+
+    /** The answers per tenant, each given when the test says so. */
+    function answersPerTenant(service, method) {
+      const answers = { t1: deferred(), t2: deferred() };
+      service[method].mockImplementation((id) => answers[id].promise);
+      return answers;
+    }
+
+    function expectPageOfT2(wrapper) {
+      expect(wrapper.vm.tenant.name).toBe("Neustadt");
+      expect(wrapper.vm.workflow.id).toBe("of-t2");
+      expect(wrapper.vm.verificationChallenges).toEqual([{ id: "of-t2" }]);
+      expect(wrapper.vm.isLoading).toBe(false);
+      expect(wrapper.vm.hasUnsavedChanges).toBe(false);
+    }
+
+    beforeEach(() => {
+      ApiWorkflowService.getWorkflow.mockImplementation(async (id) => ({
+        id: `of-${id}`,
+      }));
+      ApiChallengeService.getChallenges.mockImplementation(async (id) => ({
+        data: [{ id: `of-${id}` }],
+      }));
+    });
+    afterEach(() => {
+      ApiWorkflowService.getWorkflow.mockReset().mockResolvedValue({});
+      ApiChallengeService.getChallenges
+        .mockReset()
+        .mockResolvedValue({ data: [] });
+    });
+
+    it("drops the answer for the tenant chosen before", async () => {
+      const tenants = answersPerTenant(ApiTenantService, "getTenant");
+      const wrapper = await mountPage("webhooks");
+      chosen.tenantId = "t2";
+      await settle();
+      tenants.t2.resolve({ data: tenant2 });
+      await settle();
+      expectPageOfT2(wrapper);
+
+      tenants.t1.resolve({ data: storedTenant() });
+      await settle();
+      expectPageOfT2(wrapper);
+    });
+
+    it("drops the workflow and the challenges of the tenant chosen before", async () => {
+      ApiTenantService.getTenant.mockImplementation(async (id) => ({
+        data: id === "t2" ? tenant2 : storedTenant(),
+      }));
+      const workflows = answersPerTenant(ApiWorkflowService, "getWorkflow");
+      const challenges = answersPerTenant(ApiChallengeService, "getChallenges");
+      const wrapper = await mountPage("webhooks");
+      chosen.tenantId = "t2";
+      await settle();
+      workflows.t2.resolve({ id: "of-t2" });
+      challenges.t2.resolve({ data: [{ id: "of-t2" }] });
+      await settle();
+      expectPageOfT2(wrapper);
+
+      workflows.t1.resolve({ id: "of-t1" });
+      challenges.t1.resolve({ data: [{ id: "of-t1" }] });
+      await settle();
+      expectPageOfT2(wrapper);
+    });
+
+    it("goes on loading when the tenant chosen before is answered first", async () => {
+      const tenants = answersPerTenant(ApiTenantService, "getTenant");
+      const wrapper = await mountPage("webhooks");
+      chosen.tenantId = "t2";
+      await settle();
+      tenants.t1.resolve({ data: storedTenant() });
+      await settle();
+      expect(wrapper.vm.isLoading).toBe(true);
+      expect(wrapper.vm.tenant.name).toBeUndefined();
+
+      tenants.t2.resolve({ data: tenant2 });
+      await settle();
+      expectPageOfT2(wrapper);
+    });
+
+    it("keeps the tenant chosen when the load before it fails late", async () => {
+      const tenants = answersPerTenant(ApiTenantService, "getTenant");
+      const wrapper = await mountPage("webhooks");
+      chosen.tenantId = "t2";
+      await settle();
+      tenants.t2.resolve({ data: tenant2 });
+      await settle();
+      tenants.t1.reject(new Error("503"));
+      await settle();
+
+      expectPageOfT2(wrapper);
+      expect(wrapper.find('[data-test="tenant-load-failed"]').exists()).toBe(
+        false
+      );
+    });
+
+    it("shows and saves nothing of the previous tenant when the load fails, until it is loaded again", async () => {
+      const saveButton = (wrapper) =>
+        wrapper.find(".save-bar-btn--primary").element.disabled;
+      const wrapper = await mountPage("webhooks");
+      expect(wrapper.vm.webhooks.length).toBeGreaterThan(0);
+      ApiTenantService.getTenant.mockRejectedValueOnce(new Error("503"));
+      chosen.tenantId = "t2";
+      await settle();
+
+      expect(wrapper.vm.tenant).toEqual({});
+      expect(wrapper.vm.webhooks).toEqual([]);
+      expect(wrapper.vm.verificationChallenges).toEqual([]);
+      expect(wrapper.vm.isLoading).toBe(false);
+      expect(wrapper.vm.hasUnsavedChanges).toBe(false);
+      expect(
+        wrapper.findComponent({ name: "TenantEditWebhooks" }).exists()
+      ).toBe(false);
+      expect(saveButton(wrapper)).toBe(true);
+
+      ApiTenantService.getTenant.mockResolvedValueOnce({ data: tenant2 });
+      await wrapper
+        .find('[data-test="tenant-load-failed"] button')
+        .trigger("click");
+      await settle();
+      expectPageOfT2(wrapper);
+      expect(
+        wrapper.findComponent({ name: "TenantEditWebhooks" }).exists()
+      ).toBe(true);
+      wrapper.vm.onUpdateTenant({ name: "Neustadt am See" });
+      await settle();
+      expect(saveButton(wrapper)).toBe(false);
+    });
+  });
+
   it("offers no save while the tenant loads", async () => {
     const pending = deferred();
     ApiTenantService.getTenant.mockReturnValueOnce(pending.promise);
