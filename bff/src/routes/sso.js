@@ -43,10 +43,13 @@ const { requireSession } = require("../session");
 
 const router = express.Router();
 
-/** Same-origin relative path only (blocks open redirects / protocol-relative URLs). */
+/**
+ * Same-origin relative path only (blocks open redirects / protocol-relative
+ * URLs; browsers read a backslash after the first slash as a slash).
+ */
 function safeRedirect(value, fallback = spaPath("/")) {
   const v = String(value || "");
-  return /^\/(?!\/)/.test(v) ? v : fallback;
+  return /^\/(?![/\\])/.test(v) ? v : fallback;
 }
 
 function decodeJwtPayload(token) {

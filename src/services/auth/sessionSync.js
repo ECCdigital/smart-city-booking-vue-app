@@ -80,9 +80,17 @@ export function isAdminLoginPath(pathname = window.location.pathname) {
  * Spends the silent check of this tab: it runs once, so a person without a
  * session in Keycloak does not loop, and not after a sign-out, which it
  * would undo.
+ * @returns {boolean} `false` when the storage is full. A sign-out goes on
+ *   then, but no check may start: it would run again on every return.
  */
 export function spendSilentSsoCheck() {
-  sessionStorage.setItem(SILENT_SSO_CHECKED_KEY, "1");
+  try {
+    sessionStorage.setItem(SILENT_SSO_CHECKED_KEY, "1");
+    return true;
+  } catch (error) {
+    console.error("Failed to note the silent check:", error);
+    return false;
+  }
 }
 
 export function isSilentSsoCheckSpent() {

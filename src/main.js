@@ -179,7 +179,7 @@ function startBffSilentSso() {
   if (!isSilentSsoEnabled() || !isKeycloakActive() || isSilentSsoCheckSpent()) {
     return false;
   }
-  spendSilentSsoCheck();
+  if (!spendSilentSsoCheck()) return false;
   ApiAuthService.startSilentSso(
     window.location.pathname + window.location.search
   );

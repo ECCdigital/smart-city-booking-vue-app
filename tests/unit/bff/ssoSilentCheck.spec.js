@@ -17,11 +17,9 @@ afterEach(async () => {
 });
 
 /** The silent check of a browser at `host`, for the page it had opened. */
-function silentCheck(host) {
+function silentCheck(host, target = "/admin/coupons?seite=2") {
   return fetch(
-    `${bff.url}/auth/sso/silent-check?redirect=${encodeURIComponent(
-      "/admin/coupons?seite=2"
-    )}`,
+    `${bff.url}/auth/sso/silent-check?redirect=${encodeURIComponent(target)}`,
     {
       redirect: "manual",
       headers: { "X-Forwarded-Proto": "https", "X-Forwarded-Host": host },
@@ -61,4 +59,26 @@ describe("GET /auth/sso/silent-check", () => {
       expect.any(String)
     );
   });
+
+  // Browsers read "/\\host" as "//host".
+  it.each(["//evil.example", "/\\evil.example", "https://evil.example"])(
+    "never leads to another host (%s)",
+    async (target) => {
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+      bff = await startBff(ENV);
+
+      const rejected = await silentCheck("foreign.example.de", target);
+      expect(rejected.headers.get("location")).toBe("/admin/");
+
+      const asked = await silentCheck("booking.example.de", target);
+      const state = new URL(asked.headers.get("location")).searchParams.get(
+        "state"
+      );
+      const back = await fetch(
+        `${bff.url}/auth/sso/callback?error=login_required&state=${state}`,
+        { redirect: "manual" }
+      );
+      expect(back.headers.get("location")).toBe("/admin/");
+    }
+  );
 });

@@ -524,6 +524,30 @@ describe("silent check at the start (BFF)", { timeout: 60000 }, () => {
     expect(onLogin()).toBe(true);
   });
 
+  // Without the marker the check would run again on every return.
+  it("goes to the login when the tab cannot note the check", async () => {
+    keycloak.signedIn = true;
+    const setItem = Storage.prototype.setItem;
+    const full = vi
+      .spyOn(Storage.prototype, "setItem")
+      .mockImplementation(function (key, value) {
+        if (key === "bffSilentSsoChecked") {
+          throw new DOMException("full", "QuotaExceededError");
+        }
+        setItem.call(this, key, value);
+      });
+
+    try {
+      await start(TENANT_PAGE);
+    } finally {
+      full.mockRestore();
+    }
+
+    expect(silentChecks).toEqual([]);
+    expect(onLogin()).toBe(true);
+    expect(pageText()).toContain(EXPIRED);
+  });
+
   it("does not ask while the session is valid", async () => {
     server.sessionAlive = true;
 
