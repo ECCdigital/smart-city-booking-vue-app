@@ -668,17 +668,21 @@ export default {
           JSON.stringify(this.workflow) !==
           JSON.stringify(JSON.parse(this.originalSnapshot).workflow)
         ) {
-          if (this.workflow.id) {
-            this.workflow = await ApiWorkflowService.updateWorkflow(
-              this.workflow,
-              this.tenant.id
-            );
-          } else {
-            this.workflow = await ApiWorkflowService.createWorkflow(
-              this.workflow,
-              this.tenant.id
-            );
+          const stored = this.workflow.id
+            ? await ApiWorkflowService.updateWorkflow(
+                this.workflow,
+                this.tenant.id
+              )
+            : await ApiWorkflowService.createWorkflow(
+                this.workflow,
+                this.tenant.id
+              );
+          // The service logs a failed request and answers nothing: the
+          // change stays on the page for the next save.
+          if (!stored) {
+            throw new Error("The workflow was not saved");
           }
+          this.workflow = stored;
         }
         const oldChallenges = JSON.parse(
           this.originalSnapshot

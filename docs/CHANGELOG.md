@@ -34,6 +34,7 @@ Needs backend 4.7 for the amount of mandatory Zusatzobjekte.
 -   The login says „Sitzung abgelaufen“ when the Admin UI starts with an expired session, e.g. after a browser restart (ECCdigital/tickets#334). In auth mode `bff` and in `direct` with local login the redirect to the login lost the toast, and the app root never showed it
 -   Saving the tenant settings keeps the applications the page does not know (AD-11), such as a webhook stored through the API. Before, every save dropped them
 -   Saving the tenant settings again after a save that stored the tenant and then failed, e.g. at the workflow, also sends a change taken back in between (AD-11). Before, the page reported it as saved without sending it
+-   A workflow the backend did not save is reported as an error and stays on the page for the next save (AD-11). Before, the tenant settings reported it as saved and dropped the change
 
 ## [4.6.1] — rc.0, 2026-12-15
 

@@ -20,6 +20,7 @@ vi.mock("@/services/api/ApiWorkflowService", () => ({
   default: {
     getWorkflow: vi.fn().mockResolvedValue({}),
     createWorkflow: vi.fn(async (workflow) => ({ ...workflow, id: "w1" })),
+    updateWorkflow: vi.fn(async (workflow) => ({ ...workflow })),
   },
 }));
 vi.mock("@/services/api/ApiChallengeService", () => ({
@@ -697,7 +698,9 @@ describe("TenantOverview, the webhooks of a tenant", () => {
       ApiTenantService.submitTenant.mockClear();
       ApiTenantService.getTenant.mockResolvedValue({ data: saved });
 
-      ApiWorkflowService.createWorkflow.mockRejectedValueOnce(new Error("503"));
+      // The service logs a failed request and answers nothing.
+      ApiWorkflowService.createWorkflow.mockResolvedValueOnce(undefined);
+      toasts.mockClear();
       const wrapper = await mountPage("webhooks");
       wrapper.vm.onUpdateWorkflow({ active: true });
       await switchTo(wrapper, true);
@@ -705,6 +708,8 @@ describe("TenantOverview, the webhooks of a tenant", () => {
       await settle();
       expect(sentActive()).toEqual([true]);
       expect(wrapper.vm.hasUnsavedChanges).toBe(true);
+      expect(wrapper.vm.workflow.active).toBe(true);
+      expect(toasts.mock.calls.map(([toast]) => toast.type)).toEqual(["error"]);
       return wrapper;
     }
 
@@ -725,6 +730,31 @@ describe("TenantOverview, the webhooks of a tenant", () => {
 
       expect(sentActive()).toEqual([true]);
       expect(ApiWorkflowService.createWorkflow).toHaveBeenCalledTimes(2);
+      expect(ApiWorkflowService.createWorkflow.mock.calls[1][0].active).toBe(
+        true
+      );
+      expect(wrapper.vm.hasUnsavedChanges).toBe(false);
+    });
+
+    it("keeps a stored workflow whose change was not saved", async () => {
+      ApiWorkflowService.getWorkflow.mockResolvedValueOnce({
+        id: "w1",
+        active: false,
+        states: [],
+      });
+      ApiWorkflowService.updateWorkflow.mockResolvedValueOnce(undefined);
+      const wrapper = await mountPage("webhooks");
+      wrapper.vm.onUpdateWorkflow({ active: true });
+      await settle();
+      await save(wrapper);
+      await settle();
+
+      expect(wrapper.vm.workflow).toMatchObject({ id: "w1", active: true });
+      expect(wrapper.vm.hasUnsavedChanges).toBe(true);
+
+      await save(wrapper);
+      await settle();
+      expect(ApiWorkflowService.updateWorkflow).toHaveBeenCalledTimes(2);
       expect(wrapper.vm.hasUnsavedChanges).toBe(false);
     });
   });
