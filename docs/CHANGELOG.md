@@ -9,6 +9,8 @@ Every release `v<major>.<minor>.<patch>` is tagged on its branch `version/<major
 
 ### Fixed
 
+-   The silent check of auth mode `bff` runs ([ECCdigital/tickets#1466](https://github.com/ECCdigital/tickets/issues/1466)): with `VUE_APP_SILENT_SSO_ENABLED=true` a person with a session in Keycloak who opens an internal page is signed in there without a click, in a new tab also when their last session in the Admin UI expired. It asks once per tab and not after a sign-out or an expired session in that tab; without a session in Keycloak the login shows as before. Before, every start led to the login. `/auth/sso/silent-check` of the BFF now leads back to the page instead of answering 400 when the Adresse is not on the allowlist
+-   BFF: the `redirect` of the sign-in routes under `/auth/sso` no longer leads to another host. A target like `/\host` passed the check, and browsers read it as `//host`
 -   The login says „Sitzung abgelaufen“ when the Admin UI starts with an expired session, e.g. after a browser restart (ECCdigital/tickets#334). In auth mode `bff` and in `direct` with local login the redirect to the login lost the toast, and the app root never showed it
 
 ## [4.5.1] — 2026-12-15
