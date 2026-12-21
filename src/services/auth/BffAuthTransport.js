@@ -3,6 +3,7 @@ import {
   broadcastSessionEnded,
   endAdminSession,
   isPublicAuthPath,
+  noteSessionEnd,
 } from "./sessionSync";
 
 const SESSION_MARKER_KEY = "bffAuthSession";
@@ -230,13 +231,18 @@ class BffAuthTransport {
     window.location.href = url;
   }
 
+  /**
+   * Leaves for the BFF's silent check, which leads back to the target. It
+   * replaces the page: the document left behind never mounted the app, so
+   * „Back“ must not lead to it.
+   */
   startSilentSso(redirectPath) {
     const redirect =
       redirectPath || window.location.pathname + window.location.search;
     const url = `${getApiHttpBaseUrl()}/auth/sso/silent-check?redirect=${encodeURIComponent(
       redirect
     )}`;
-    window.location.href = url;
+    window.location.replace(url);
   }
 
   _ssoTicketParams(ticket) {
@@ -316,7 +322,7 @@ class BffAuthTransport {
       });
       this.clearSession();
       // Survives Keycloak IdP redirect round-trip on the same origin
-      sessionStorage.setItem("bffJustLoggedOut", "1");
+      noteSessionEnd();
       broadcastSessionEnded();
       return {
         success: response.data?.success !== false,
@@ -325,7 +331,7 @@ class BffAuthTransport {
     } catch (error) {
       console.error("Logout error:", error);
       this.clearSession();
-      sessionStorage.setItem("bffJustLoggedOut", "1");
+      noteSessionEnd();
       broadcastSessionEnded();
       return { success: false, idpLogoutUrl: null };
     }
