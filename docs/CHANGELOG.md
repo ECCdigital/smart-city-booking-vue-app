@@ -35,6 +35,7 @@ Needs backend 4.7 for the amount of mandatory Zusatzobjekte.
 -   Saving the tenant settings keeps the applications the page does not know (AD-11), such as a webhook stored through the API. Before, every save dropped them
 -   Saving the tenant settings again after a save that stored the tenant and then failed, e.g. at the workflow, also sends a change taken back in between (AD-11). Before, the page reported it as saved without sending it
 -   A workflow the backend did not save is reported as an error and stays on the page for the next save (AD-11). Before, the tenant settings reported it as saved and dropped the change
+-   The tab „Workflow“ takes no change while the tenant settings are saved (AD-11). Before, the answer of the save replaced a change made meanwhile without a hint
 
 ## [4.6.1] — rc.0, 2026-12-15
 

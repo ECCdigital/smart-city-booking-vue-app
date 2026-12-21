@@ -5,6 +5,7 @@ import { flushPromises, lifecycleError } from "@tests/unit/support/api";
 import { deferred } from "@tests/unit/support/deferred";
 import TenantOverview from "@/components/Tenant/TenantOverview.vue";
 import ApiTenantService from "@/services/api/ApiTenantService";
+import ApiChallengeService from "@/services/api/ApiChallengeService";
 import ApiWorkflowService from "@/services/api/ApiWorkflowService";
 import { STORED_SECRET } from "@/utilities/stored-secret";
 
@@ -24,7 +25,12 @@ vi.mock("@/services/api/ApiWorkflowService", () => ({
   },
 }));
 vi.mock("@/services/api/ApiChallengeService", () => ({
-  default: { getChallenges: vi.fn().mockResolvedValue({ data: [] }) },
+  default: {
+    getChallenges: vi.fn().mockResolvedValue({ data: [] }),
+    createChallenge: vi.fn().mockResolvedValue({}),
+    updateChallenge: vi.fn().mockResolvedValue({}),
+    deleteChallenge: vi.fn().mockResolvedValue({}),
+  },
 }));
 vi.mock("@/services/api/ApiRolesService", () => ({
   default: { getTenantRoles: vi.fn().mockResolvedValue({ data: [] }) },
@@ -757,6 +763,60 @@ describe("TenantOverview, the webhooks of a tenant", () => {
       expect(ApiWorkflowService.updateWorkflow).toHaveBeenCalledTimes(2);
       expect(wrapper.vm.hasUnsavedChanges).toBe(false);
     });
+
+    it("saves the challenges once although the workflow was not saved", async () => {
+      ApiChallengeService.getChallenges.mockResolvedValueOnce({
+        data: [
+          { id: "kept", active: true },
+          { id: "dropped", active: true },
+        ],
+      });
+      ApiWorkflowService.createWorkflow.mockResolvedValueOnce(undefined);
+      toasts.mockClear();
+      const wrapper = await mountPage("webhooks");
+      wrapper.vm.onUpdateWorkflow({ active: true });
+      wrapper.vm.onUpdateChallenges([
+        { id: "kept", active: false },
+        { id: "added", active: true },
+      ]);
+      await settle();
+      await save(wrapper);
+      await settle();
+
+      const challengeCalls = () => [
+        ApiChallengeService.createChallenge.mock.calls,
+        ApiChallengeService.updateChallenge.mock.calls,
+        ApiChallengeService.deleteChallenge.mock.calls,
+      ];
+      const once = [
+        [["t1", { id: "added", active: true }]],
+        [["t1", { id: "kept", active: false }]],
+        [["t1", "dropped"]],
+      ];
+      expect(challengeCalls()).toEqual(once);
+      expect(toasts.mock.calls.map(([toast]) => toast.type)).toEqual(["error"]);
+      expect(wrapper.vm.hasUnsavedChanges).toBe(true);
+
+      await save(wrapper);
+      await settle();
+      expect(challengeCalls()).toEqual(once);
+      expect(wrapper.vm.hasUnsavedChanges).toBe(false);
+    });
+
+    it("keeps a challenge changed while the save runs as unsaved", async () => {
+      const pending = deferred();
+      ApiChallengeService.createChallenge.mockReturnValueOnce(pending.promise);
+      const wrapper = await mountPage("webhooks");
+      wrapper.vm.onUpdateChallenges([{ id: "added", active: true }]);
+      await settle();
+      const saving = save(wrapper);
+      await flushPromises();
+      wrapper.vm.onUpdateChallenges([{ id: "added", active: false }]);
+      pending.resolve({});
+      await saving;
+      await settle();
+      expect(wrapper.vm.hasUnsavedChanges).toBe(true);
+    });
   });
 
   it("takes no change while a save runs, and takes them again afterwards", async () => {
@@ -784,6 +844,41 @@ describe("TenantOverview, the webhooks of a tenant", () => {
     await saving;
     await settle();
     expect(open()).toBeGreaterThan(10);
+  });
+
+  it("takes no change of the workflow while a save runs", async () => {
+    const pending = deferred();
+    ApiWorkflowService.getWorkflow.mockResolvedValueOnce({
+      id: "w1",
+      active: true,
+      states: [
+        { id: "s1", name: "Eingegangen", tasks: [], actions: [] },
+        { id: "s2", name: "Geprüft", tasks: [], actions: [] },
+      ],
+      eventStateMapping: {},
+    });
+    ApiWorkflowService.updateWorkflow.mockReturnValueOnce(pending.promise);
+    const wrapper = await mountPage("workflow");
+    const tab = wrapper.findComponent({ name: "TenantEditWorkflow" });
+    const open = () =>
+      tab
+        .findAll('button.v-btn, input:not([type="hidden"])')
+        .wrappers.filter((control) => !control.element.disabled).length;
+    // The switch, „hinzufügen“, four events, and of each status one arrow,
+    // „Bearbeiten“ and „Löschen“.
+    expect(open()).toBe(12);
+
+    wrapper.vm.onUpdateWorkflow({ active: false });
+    await settle();
+    const saving = save(wrapper);
+    await flushPromises();
+    expect(ApiWorkflowService.updateWorkflow).toHaveBeenCalledTimes(1);
+    expect(open()).toBe(0);
+
+    pending.resolve({ ...wrapper.vm.workflow });
+    await saving;
+    await settle();
+    expect(open()).toBe(12);
   });
 
   it("marks the secret a refused save asks for again until it is typed", async () => {

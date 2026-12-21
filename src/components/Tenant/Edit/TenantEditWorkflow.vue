@@ -13,6 +13,11 @@ export default {
   props: {
     tenant: { type: Object, required: true },
     workflow: { type: Object, required: true },
+    /**
+     * Whether the page saves: nothing can be changed meanwhile, as the stored
+     * workflow then replaces the one shown.
+     */
+    saving: { type: Boolean, default: false },
   },
   data() {
     return {
@@ -306,11 +311,12 @@ export default {
           hide-details
           label="Workflow aktivieren"
           class="mt-2"
+          :disabled="saving"
           @change="emitWorkflow()"
         ></v-switch>
       </v-col>
       <v-col class="col-12 col-md-4 d-flex justify-end align-center">
-        <v-btn color="primary" @click="addStatus">
+        <v-btn color="primary" :disabled="saving" @click="addStatus">
           <v-icon left>mdi-plus</v-icon>
           Workflow-Status hinzufügen
         </v-btn>
@@ -337,7 +343,7 @@ export default {
               <v-col cols="1" class="text-right">
                 <v-btn
                   icon
-                  :disabled="idx === 0"
+                  :disabled="saving || idx === 0"
                   @click.stop="moveUp(idx)"
                   :aria-label="`Nach oben verschieben: ${status.name}`"
                 >
@@ -345,7 +351,7 @@ export default {
                 </v-btn>
                 <v-btn
                   icon
-                  :disabled="idx === localWorkflow.states.length - 1"
+                  :disabled="saving || idx === localWorkflow.states.length - 1"
                   @click.stop="moveDown(idx)"
                   :aria-label="`Nach unten verschieben: ${status.name}`"
                 >
@@ -375,6 +381,7 @@ export default {
                       icon
                       v-bind="attrs"
                       v-on="on"
+                      :disabled="saving"
                       @click.stop="editStatus(idx)"
                     >
                       <v-icon>mdi-pencil</v-icon>
@@ -389,6 +396,7 @@ export default {
                       color="error"
                       v-bind="attrs"
                       v-on="on"
+                      :disabled="saving"
                       @click.stop="confirmRemove(idx)"
                     >
                       <v-icon>mdi-delete</v-icon>
@@ -547,6 +555,7 @@ export default {
           outlined
           dense
           persistent-hint
+          :disabled="saving"
           @change="emitWorkflow()"
           clearable
         ></v-select>

@@ -664,6 +664,7 @@ export default {
           });
         }
 
+        let workflowSaved = true;
         if (
           JSON.stringify(this.workflow) !==
           JSON.stringify(JSON.parse(this.originalSnapshot).workflow)
@@ -678,26 +679,24 @@ export default {
                 this.tenant.id
               );
           // The service logs a failed request and answers nothing: the
-          // change stays on the page for the next save.
-          if (!stored) {
-            throw new Error("The workflow was not saved");
-          }
-          this.workflow = stored;
+          // change stays on the page for the next save, and the challenges
+          // are saved all the same.
+          workflowSaved = !!stored;
+          if (workflowSaved) this.workflow = stored;
         }
+        // As they are sent: one changed since stays unsaved.
+        const challenges = JSON.parse(
+          JSON.stringify(this.verificationChallenges)
+        );
         const oldChallenges = JSON.parse(
           this.originalSnapshot
         ).verificationChallenges;
 
-        if (
-          JSON.stringify(this.verificationChallenges) !==
-          JSON.stringify(oldChallenges)
-        ) {
+        if (JSON.stringify(challenges) !== JSON.stringify(oldChallenges)) {
           const oldChallengesMap = new Map(oldChallenges.map((c) => [c.id, c]));
-          const newChallengesMap = new Map(
-            this.verificationChallenges.map((c) => [c.id, c])
-          );
+          const newChallengesMap = new Map(challenges.map((c) => [c.id, c]));
 
-          for (const challenge of this.verificationChallenges) {
+          for (const challenge of challenges) {
             const oldChallenge = oldChallengesMap.get(challenge.id);
 
             if (!oldChallenge) {
@@ -723,6 +722,15 @@ export default {
               );
             }
           }
+          // Stored: the next save does not create them once more.
+          this.originalSnapshot = JSON.stringify({
+            ...JSON.parse(this.originalSnapshot),
+            verificationChallenges: challenges,
+          });
+        }
+
+        if (!workflowSaved) {
+          throw new Error("The workflow was not saved");
         }
 
         await handOnStoredSecrets(this.secretsSaved, () => {
@@ -733,7 +741,7 @@ export default {
             apps: this.apps,
             webhooks: this.webhooks,
             workflow: this.workflow,
-            verificationChallenges: this.verificationChallenges,
+            verificationChallenges: challenges,
           });
         });
 
