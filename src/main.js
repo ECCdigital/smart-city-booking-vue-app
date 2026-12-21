@@ -15,9 +15,10 @@ import {
   isAdminLoginPath,
   isPublicAuthPath,
   isSessionExpiredError,
+  isSilentSsoCheckSpent,
   leaveInternalPageForLogin,
   needsNoSignIn,
-  pathLikelyRequiresAuth,
+  spendSilentSsoCheck,
   stripBasePath,
   subscribeSessionEnded,
 } from "@/services/auth/sessionSync";
@@ -57,6 +58,11 @@ function isSilentSsoEnabled() {
   return process.env.VUE_APP_SILENT_SSO_ENABLED === "true" && !needsNoSignIn();
 }
 
+/**
+ * @returns {Promise<boolean|undefined>} `true` when the page is left for the
+ *   silent check: nothing may mount then, or the router guard, which finds no
+ *   session either, replaces the check by the login
+ */
 async function bootstrap() {
   try {
     const instanceData = await ApiInstanceService.getPublicInstance();
@@ -72,15 +78,7 @@ async function bootstrap() {
     // Skip cookie restore on public auth pages — a cold /auth/me 401 must not
     // bounce /register (and similar) to login via the response interceptor.
     if (!isPublicRoute) {
-      const restoreResult = await restoreBffSession();
-      // Silent SSO only for cold visits — not after an expired/invalid cookie session
-      if (
-        restoreResult === "none" &&
-        isSilentSsoEnabled() &&
-        isKeycloakActive()
-      ) {
-        maybeStartBffSilentSso();
-      }
+      return (await restoreBffSession()) === "silent-check";
     }
   } else {
     const authType = localStorage.getItem("authType");
@@ -103,14 +101,15 @@ async function bootstrap() {
 }
 
 /**
- * @returns {Promise<"ok"|"ended"|"none">}
+ * For internal pages, which need a session.
+ * @returns {Promise<"ok"|"ended"|"silent-check">}
  * - ok: cookie session valid
  * - ended: redirected to login
- * - none: no session (public cold visit)
+ * - silent-check: left for Keycloak, which may know a session
  */
 async function restoreBffSession() {
   const signedInBefore = isUserStored();
-  let expired = false;
+  let noSession = false;
   try {
     const response = await ApiAuthService.me();
     if (response?.data) {
@@ -119,11 +118,15 @@ async function restoreBffSession() {
     }
   } catch (error) {
     // invalid / missing cookies — interceptor may already have redirected
-    expired = signedInBefore && isSessionExpiredError(error);
-    if (!isSessionExpiredError(error)) {
+    noSession = isSessionExpiredError(error);
+    if (!noSession) {
       console.error("Failed to check the session:", error);
     }
   }
+
+  // The stored user stays until the check is back: without a session in
+  // Keycloak the login then still says that the session expired.
+  if (noSession && startBffSilentSso()) return "silent-check";
 
   ApiClientService.clearTokens();
   try {
@@ -132,13 +135,11 @@ async function restoreBffSession() {
     // ignore
   }
 
-  // Protected entry (e.g. /dashboard) without a valid cookie → login
-  if (pathLikelyRequiresAuth(window.location.pathname)) {
-    await endAdminSession({ redirect: true, expired });
-    return "ended";
-  }
-
-  return "none";
+  await endAdminSession({
+    redirect: true,
+    expired: signedInBefore && noSession,
+  });
+  return "ended";
 }
 
 /**
@@ -177,11 +178,16 @@ function isKeycloakActive() {
   );
 }
 
-function maybeStartBffSilentSso() {
-  if (sessionStorage.getItem("bffSilentSsoChecked") === "1") return;
-  sessionStorage.setItem("bffSilentSsoChecked", "1");
-  const redirect = window.location.pathname + window.location.search;
-  ApiAuthService.startSilentSso(redirect);
+/** @returns {boolean} Whether the page is left for the silent check */
+function startBffSilentSso() {
+  if (!isSilentSsoEnabled() || !isKeycloakActive() || isSilentSsoCheckSpent()) {
+    return false;
+  }
+  if (!spendSilentSsoCheck()) return false;
+  ApiAuthService.startSilentSso(
+    window.location.pathname + window.location.search
+  );
+  return true;
 }
 
 async function restoreKeycloakSession() {
@@ -297,7 +303,8 @@ bootstrap()
   .catch((error) => {
     console.error("Bootstrap failed, mounting app anyway:", error);
   })
-  .then(() => {
+  .then((leaving) => {
+    if (leaving) return;
     setupBffSessionWatch();
 
     new Vue({
