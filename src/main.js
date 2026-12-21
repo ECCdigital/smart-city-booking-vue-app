@@ -53,8 +53,12 @@ Vue.filter("time", (time, timeStyle, locale) => {
   return FormatService.time(time, timeStyle, locale);
 });
 
+/**
+ * The image is built with a placeholder, which the container replaces when it
+ * starts. The minifier would turn a bare `=== "true"` into a fixed `false`.
+ */
 function isSilentSsoEnabled() {
-  return process.env.VUE_APP_SILENT_SSO_ENABLED === "true";
+  return String(process.env.VUE_APP_SILENT_SSO_ENABLED).trim() === "true";
 }
 
 /**
