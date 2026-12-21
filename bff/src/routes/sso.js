@@ -47,10 +47,13 @@ const router = express.Router();
 /** The backend's code for an e-mail the identity provider did not confirm. */
 const EMAIL_NOT_VERIFIED = "EMAIL_NOT_VERIFIED";
 
-/** Same-origin relative path only (blocks open redirects / protocol-relative URLs). */
+/**
+ * Same-origin relative path only (blocks open redirects / protocol-relative
+ * URLs; browsers read a backslash after the first slash as a slash).
+ */
 function safeRedirect(value, fallback = spaPath("/")) {
   const v = String(value || "");
-  return /^\/(?!\/)/.test(v) ? v : fallback;
+  return /^\/(?![/\\])/.test(v) ? v : fallback;
 }
 
 function decodeJwtPayload(token) {
@@ -202,8 +205,11 @@ router.get("/silent-check", async (req, res) => {
     return res.redirect(authUrl.toString());
   } catch (error) {
     if (error.statusCode === 400) {
-      return res.status(400).json({ success: false, message: error.message });
+      logAuthStep("sso.silent_check", "rejected", {
+        reason: "origin_not_allowed",
+      });
     }
+    // Nobody asked for this check: it leads back whatever fails.
     return res.redirect(redirect);
   }
 });
