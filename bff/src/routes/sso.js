@@ -43,10 +43,13 @@ const { requireSession } = require("../session");
 
 const router = express.Router();
 
-/** Same-origin relative path only (blocks open redirects / protocol-relative URLs). */
+/**
+ * Same-origin relative path only (blocks open redirects / protocol-relative
+ * URLs; browsers read a backslash after the first slash as a slash).
+ */
 function safeRedirect(value, fallback = spaPath("/")) {
   const v = String(value || "");
-  return /^\/(?!\/)/.test(v) ? v : fallback;
+  return /^\/(?![/\\])/.test(v) ? v : fallback;
 }
 
 function decodeJwtPayload(token) {
@@ -194,8 +197,8 @@ router.get("/silent-check", async (req, res) => {
   } catch (error) {
     if (error.statusCode === 400) {
       console.warn("SSO silent-check rejected:", error.message);
-      return res.status(400).json({ success: false, message: error.message });
     }
+    // Nobody asked for this check: it leads back whatever fails.
     return res.redirect(redirect);
   }
 });
