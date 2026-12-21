@@ -8,7 +8,7 @@
     <v-row class="mb-1">
       <v-col class="col-12 col-md-8"> </v-col>
       <v-col class="col-12 col-md-4 d-flex justify-end align-center">
-        <v-btn color="primary" @click="addChallenge">
+        <v-btn color="primary" :disabled="saving" @click="addChallenge">
           <v-icon left>mdi-plus</v-icon>
           Challenge hinzufügen
         </v-btn>
@@ -52,6 +52,7 @@
                       small
                       v-bind="attrs"
                       v-on="on"
+                      :disabled="saving"
                       @click.stop="editChallenge(idx)"
                     >
                       <v-icon>mdi-pencil</v-icon>
@@ -67,6 +68,7 @@
                       color="error"
                       v-bind="attrs"
                       v-on="on"
+                      :disabled="saving"
                       @click.stop="askRemove(idx)"
                     >
                       <v-icon>mdi-delete</v-icon>
@@ -97,6 +99,7 @@
                 color="primary"
                 label="Challenge aktivieren"
                 class="mt-2"
+                :disabled="saving"
                 @change="emitAll()"
               />
             </v-col>
@@ -276,6 +279,11 @@ export default {
       default: () => [],
     },
     defaultKey: { type: String, default: "" },
+    /**
+     * Whether the page saves: nothing can be changed meanwhile, as the page
+     * then takes over the ids of the new challenges.
+     */
+    saving: { type: Boolean, default: false },
   },
   data() {
     return {
@@ -291,6 +299,10 @@ export default {
     };
   },
   watch: {
+    // A change made right before the save goes with it.
+    saving(isSaving) {
+      if (isSaving) this._emitDebounced.flush();
+    },
     challenges: {
       deep: true,
       immediate: true,

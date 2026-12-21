@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import Vue from "vue";
 import Vuex from "vuex";
 import { mountComponent } from "@tests/unit/support/mount";
 import { flushPromises, lifecycleError } from "@tests/unit/support/api";
@@ -64,12 +65,15 @@ function storedTenant() {
 
 const toasts = vi.fn();
 
+/** The tenant chosen in the page's header. */
+const chosen = Vue.observable({ tenantId: "t1" });
+
 function store() {
   return new Vuex.Store({
     modules: {
       tenants: {
         namespaced: true,
-        getters: { currentTenantId: () => "t1" },
+        getters: { currentTenantId: () => chosen.tenantId },
       },
       toasts: {
         namespaced: true,
@@ -803,19 +807,149 @@ describe("TenantOverview, the webhooks of a tenant", () => {
       expect(wrapper.vm.hasUnsavedChanges).toBe(false);
     });
 
-    it("keeps a challenge changed while the save runs as unsaved", async () => {
-      const pending = deferred();
-      ApiChallengeService.createChallenge.mockReturnValueOnce(pending.promise);
+    it("creates only the challenges still missing after one was refused", async () => {
+      ApiChallengeService.createChallenge
+        .mockResolvedValueOnce({ data: { id: "c1" } })
+        .mockRejectedValueOnce(new Error("500"))
+        .mockResolvedValueOnce({ data: { id: "c2" } });
       const wrapper = await mountPage("webhooks");
-      wrapper.vm.onUpdateChallenges([{ id: "added", active: true }]);
+      wrapper.vm.onUpdateChallenges([{ label: "eins" }, { label: "zwei" }]);
       await settle();
-      const saving = save(wrapper);
-      await flushPromises();
-      wrapper.vm.onUpdateChallenges([{ id: "added", active: false }]);
-      pending.resolve({});
-      await saving;
+      await save(wrapper);
       await settle();
       expect(wrapper.vm.hasUnsavedChanges).toBe(true);
+
+      await save(wrapper);
+      await settle();
+      const created = ApiChallengeService.createChallenge.mock.calls;
+      expect(created.map(([, challenge]) => challenge.label)).toEqual([
+        "eins",
+        "zwei",
+        "zwei",
+      ]);
+      expect(ApiChallengeService.updateChallenge).not.toHaveBeenCalled();
+      expect(ApiChallengeService.deleteChallenge).not.toHaveBeenCalled();
+      expect(wrapper.vm.verificationChallenges).toEqual([
+        { label: "eins", id: "c1" },
+        { label: "zwei", id: "c2" },
+      ]);
+      expect(wrapper.vm.hasUnsavedChanges).toBe(false);
+    });
+  });
+
+  it("changes and removes a challenge created before under its id", async () => {
+    ApiChallengeService.createChallenge
+      .mockResolvedValueOnce({ data: { id: "c1" } })
+      .mockResolvedValueOnce({ data: { id: "c2" } });
+    const wrapper = await mountPage("webhooks");
+    wrapper.vm.onUpdateChallenges([{ label: "eins" }, { label: "zwei" }]);
+    await settle();
+    await save(wrapper);
+    await settle();
+    expect(wrapper.vm.hasUnsavedChanges).toBe(false);
+
+    const [first] = wrapper.vm.verificationChallenges;
+    wrapper.vm.onUpdateChallenges([{ ...first, label: "neu" }]);
+    await settle();
+    await save(wrapper);
+    await settle();
+    expect(ApiChallengeService.createChallenge).toHaveBeenCalledTimes(2);
+    expect(ApiChallengeService.updateChallenge.mock.calls).toEqual([
+      ["t1", { label: "neu", id: "c1" }],
+    ]);
+    expect(ApiChallengeService.deleteChallenge.mock.calls).toEqual([
+      ["t1", "c2"],
+    ]);
+  });
+
+  it("keeps what is typed on another tab while the save runs as unsaved", async () => {
+    const pending = deferred();
+    ApiChallengeService.createChallenge.mockReturnValueOnce(pending.promise);
+    const wrapper = await mountPage("webhooks");
+    await secretInput(wrapper, 0).setValue("first-secret-of-length");
+    wrapper.vm.onUpdateChallenges([{ label: "eins" }]);
+    await settle();
+    await save(wrapper);
+    expect(ApiChallengeService.createChallenge).toHaveBeenCalledTimes(1);
+    wrapper.vm.onUpdateTenant({ name: "Neustadt" });
+    pending.resolve({ data: { id: "c1" } });
+    await settle();
+    expect(wrapper.vm.hasUnsavedChanges).toBe(true);
+
+    await save(wrapper);
+    await settle();
+    const calls = ApiTenantService.submitTenant.mock.calls;
+    expect(calls.map(([tenant]) => tenant.name)).toEqual([
+      "Musterstadt",
+      "Neustadt",
+    ]);
+    // The secret of the first save does not go out once more.
+    expect(sentSecrets(1)).toEqual([STORED_SECRET, STORED_SECRET]);
+    expect(wrapper.vm.hasUnsavedChanges).toBe(false);
+  });
+
+  describe("another tenant chosen while the save runs", () => {
+    afterEach(() => {
+      chosen.tenantId = "t1";
+    });
+
+    async function switchedWhileSaving() {
+      const pending = deferred();
+      ApiTenantService.submitTenant.mockReturnValueOnce(pending.promise);
+      const wrapper = await mountPage("webhooks");
+      toasts.mockClear();
+      wrapper.vm.onUpdateWebhook({ id: "one", patch: { active: false } });
+      wrapper.vm.onUpdateWorkflow({ active: true });
+      wrapper.vm.onUpdateChallenges([{ label: "eins" }]);
+      await settle();
+      await save(wrapper);
+
+      ApiTenantService.getTenant.mockResolvedValue({
+        data: { ...storedTenant(), id: "t2", name: "Neustadt" },
+      });
+      ApiChallengeService.getChallenges.mockResolvedValueOnce({
+        data: [{ id: "of-t2", label: "zwei" }],
+      });
+      chosen.tenantId = "t2";
+      await settle();
+      return { wrapper, pending };
+    }
+
+    function expectPageOfT2(wrapper) {
+      expect(wrapper.vm.tenant.name).toBe("Neustadt");
+      expect(wrapper.vm.workflow.active).toBe(false);
+      expect(wrapper.vm.verificationChallenges).toEqual([
+        { id: "of-t2", label: "zwei" },
+      ]);
+      expect(wrapper.vm.hasUnsavedChanges).toBe(false);
+      expect(wrapper.vm.inProgress).toBe(false);
+    }
+
+    it("ends the save for its own tenant and leaves the page alone", async () => {
+      const { wrapper, pending } = await switchedWhileSaving();
+      pending.resolve({ data: {} });
+      await settle();
+
+      const [[, tenantOfWorkflow]] =
+        ApiWorkflowService.createWorkflow.mock.calls;
+      const [[tenantOfChallenge]] =
+        ApiChallengeService.createChallenge.mock.calls;
+      expect([tenantOfWorkflow, tenantOfChallenge]).toEqual(["t1", "t1"]);
+      expectPageOfT2(wrapper);
+      const [[toast]] = toasts.mock.calls;
+      expect(toast.type).toBe("success");
+      expect(toast.message).toContain("Musterstadt");
+    });
+
+    it("names the tenant whose save failed", async () => {
+      const { wrapper, pending } = await switchedWhileSaving();
+      pending.reject(new Error("503"));
+      await settle();
+
+      expectPageOfT2(wrapper);
+      const [[toast]] = toasts.mock.calls;
+      expect(toast.type).toBe("error");
+      expect(toast.message).toContain("Musterstadt");
     });
   });
 
@@ -879,6 +1013,40 @@ describe("TenantOverview, the webhooks of a tenant", () => {
     await saving;
     await settle();
     expect(open()).toBe(12);
+  });
+
+  it("sends a challenge switched right before the save and takes no change meanwhile", async () => {
+    const pending = deferred();
+    ApiChallengeService.getChallenges.mockResolvedValueOnce({
+      data: [{ id: "c1", key: "manualApproval", label: "eins", enabled: true }],
+    });
+    ApiChallengeService.updateChallenge.mockReturnValueOnce(pending.promise);
+    const wrapper = await mountPage("verification");
+    const tab = wrapper.findComponent({
+      name: "TenantEditVerificationChallenges",
+    });
+    await tab.find(".v-expansion-panel-header").trigger("click");
+    await settle();
+    const open = () =>
+      tab
+        .findAll('button.v-btn, input:not([type="hidden"])')
+        .wrappers.filter((control) => !control.element.disabled).length;
+    // „hinzufügen“, „Bearbeiten“, „Löschen“ and the switch.
+    expect(open()).toBe(4);
+
+    wrapper.vm.onUpdateTenant({ name: "Neustadt" });
+    await settle();
+    await tab.find('input[role="switch"]').trigger("click");
+    await save(wrapper);
+    expect(ApiChallengeService.updateChallenge.mock.calls[0][1].enabled).toBe(
+      false
+    );
+    expect(open()).toBe(0);
+
+    pending.resolve({});
+    await settle();
+    expect(open()).toBe(4);
+    expect(wrapper.vm.hasUnsavedChanges).toBe(false);
   });
 
   it("marks the secret a refused save asks for again until it is typed", async () => {

@@ -180,6 +180,7 @@ import {
   handOnStoredSecrets,
   secretsSavedState,
   startSavingSecrets,
+  withStoredSecrets,
 } from "@/utilities/stored-secret";
 import {
   createLockAndAccessAppDefaults,
@@ -223,6 +224,8 @@ export default {
     return {
       isLoading: false,
       inProgress: false,
+      /** Counts the loads of the tenant: a save ends only on the page it began on. */
+      tenantLoads: 0,
       secretsSaved: secretsSavedState(),
       // The secrets the last save was refused for (`secret_required`), each
       // with the value its field had then, while that field is unchanged.
@@ -504,6 +507,7 @@ export default {
       }
     },
     async fetchTenant() {
+      this.tenantLoads += 1;
       try {
         this.isLoading = true;
         const response = await ApiTenantService.getTenant(this.tenantId);
@@ -641,132 +645,170 @@ export default {
       await startSavingSecrets(this.secretsSaved);
       this.replaceApps();
       this.missingSecrets = [];
-      // What the save sends, to tell a refused secret from one typed since.
+      // What the save sends. Input that comes later is not part of it, and
+      // stays unsaved.
       const sent = JSON.parse(
         JSON.stringify({
           tenant: this.tenant,
           apps: this.apps,
           webhooks: this.webhooks,
+          workflow: this.workflow,
+          verificationChallenges: this.verificationChallenges,
         })
       );
+      const tenantId = sent.tenant.id;
+      // Another tenant may be chosen, or the page loaded anew, while the save
+      // runs: it then ends for its own tenant and leaves the page alone.
+      const load = this.tenantLoads;
+      const onPage = () => this.tenantLoads === load;
+      // What is stored, moved on with every answer, also when a later request
+      // fails: the next save compares with this, so it repeats nothing and
+      // sends a change taken back.
+      const stored = JSON.parse(this.originalSnapshot);
+      const keep = (part) => {
+        Object.assign(stored, part);
+        if (onPage()) this.originalSnapshot = JSON.stringify(stored);
+      };
+      const isChanged = (key) =>
+        JSON.stringify(sent[key]) !== JSON.stringify(stored[key]);
 
       try {
-        if (
-          JSON.stringify(this.tenant) !==
-          JSON.stringify(JSON.parse(this.originalSnapshot).tenant)
-        ) {
-          await ApiTenantService.submitTenant(this.tenant);
-          // Stored from here on, also when a later request fails: the next
-          // save compares with this, so taking a change back is sent too.
-          this.originalSnapshot = JSON.stringify({
-            ...JSON.parse(this.originalSnapshot),
-            ...sent,
+        if (isChanged("tenant")) {
+          await ApiTenantService.submitTenant(sent.tenant);
+          keep({
+            tenant: sent.tenant,
+            apps: sent.apps,
+            webhooks: sent.webhooks,
           });
         }
 
         let workflowSaved = true;
-        if (
-          JSON.stringify(this.workflow) !==
-          JSON.stringify(JSON.parse(this.originalSnapshot).workflow)
-        ) {
-          const stored = this.workflow.id
-            ? await ApiWorkflowService.updateWorkflow(
-                this.workflow,
-                this.tenant.id
-              )
-            : await ApiWorkflowService.createWorkflow(
-                this.workflow,
-                this.tenant.id
-              );
+        if (isChanged("workflow")) {
+          const workflow = sent.workflow.id
+            ? await ApiWorkflowService.updateWorkflow(sent.workflow, tenantId)
+            : await ApiWorkflowService.createWorkflow(sent.workflow, tenantId);
           // The service logs a failed request and answers nothing: the
           // change stays on the page for the next save, and the challenges
           // are saved all the same.
-          workflowSaved = !!stored;
-          if (workflowSaved) this.workflow = stored;
+          workflowSaved = !!workflow;
+          if (workflowSaved) {
+            keep({ workflow });
+            if (onPage()) this.workflow = workflow;
+          }
         }
-        // As they are sent: one changed since stays unsaved.
-        const challenges = JSON.parse(
-          JSON.stringify(this.verificationChallenges)
-        );
-        const oldChallenges = JSON.parse(
-          this.originalSnapshot
-        ).verificationChallenges;
 
-        if (JSON.stringify(challenges) !== JSON.stringify(oldChallenges)) {
-          const oldChallengesMap = new Map(oldChallenges.map((c) => [c.id, c]));
-          const newChallengesMap = new Map(challenges.map((c) => [c.id, c]));
-
-          for (const challenge of challenges) {
-            const oldChallenge = oldChallengesMap.get(challenge.id);
-
-            if (!oldChallenge) {
-              await ApiChallengeService.createChallenge(
-                this.tenant.id,
-                challenge
-              );
-            } else if (
-              JSON.stringify(challenge) !== JSON.stringify(oldChallenge)
-            ) {
-              await ApiChallengeService.updateChallenge(
-                this.tenant.id,
-                challenge
-              );
+        if (isChanged("verificationChallenges")) {
+          await this.saveChallenges(
+            sent.verificationChallenges,
+            stored.verificationChallenges,
+            {
+              tenantId,
+              keep: (list) => keep({ verificationChallenges: list }),
+              onCreated: (index, id) => {
+                if (onPage()) this.setChallengeId(index, id);
+              },
             }
-          }
-
-          for (const oldChallenge of oldChallenges) {
-            if (!newChallengesMap.has(oldChallenge.id)) {
-              await ApiChallengeService.deleteChallenge(
-                this.tenant.id,
-                oldChallenge.id
-              );
-            }
-          }
-          // Stored: the next save does not create them once more.
-          this.originalSnapshot = JSON.stringify({
-            ...JSON.parse(this.originalSnapshot),
-            verificationChallenges: challenges,
-          });
+          );
         }
 
         if (!workflowSaved) {
           throw new Error("The workflow was not saved");
         }
 
-        await handOnStoredSecrets(this.secretsSaved, () => {
-          // An app's field may hand on its marker as a new app object.
-          this.replaceApps();
-          this.originalSnapshot = JSON.stringify({
-            tenant: this.tenant,
-            apps: this.apps,
-            webhooks: this.webhooks,
-            workflow: this.workflow,
-            verificationChallenges: challenges,
+        if (onPage()) {
+          await handOnStoredSecrets(this.secretsSaved, () => {
+            // The markers the fields handed on, in what was sent.
+            const apps = withStoredSecrets(sent.apps, this.apps);
+            const webhooks = withStoredSecrets(sent.webhooks, this.webhooks);
+            const applications = applicationsForSave(
+              sent.tenant.applications,
+              apps,
+              webhooks
+            );
+            const tenant = {
+              ...withStoredSecrets(sent.tenant, this.tenant),
+              applications,
+            };
+            this.tenant.applications = JSON.parse(JSON.stringify(applications));
+            keep({ tenant, apps, webhooks });
           });
-        });
+        }
 
         await this.addToast({
-          message: "Änderungen wurden erfolgreich gespeichert.",
+          message: onPage()
+            ? "Änderungen wurden erfolgreich gespeichert."
+            : `Änderungen an „${sent.tenant.name}“ wurden erfolgreich gespeichert.`,
           type: "success",
         });
       } catch (e) {
-        // A field changed while the save ran is not marked.
-        this.missingSecrets = getMissingSecrets(e)
-          .map((secret) => ({
-            ...secret,
-            value: this.secretValue(secret, sent),
-          }))
-          .filter((secret) => this.secretValue(secret) === secret.value);
+        const message = getApiErrorMessage(
+          e,
+          "Fehler beim Speichern der Änderungen."
+        );
+        if (onPage()) {
+          // A field changed while the save ran is not marked.
+          this.missingSecrets = getMissingSecrets(e)
+            .map((secret) => ({
+              ...secret,
+              value: this.secretValue(secret, sent),
+            }))
+            .filter((secret) => this.secretValue(secret) === secret.value);
+        }
         await this.addToast({
-          message: getApiErrorMessage(
-            e,
-            "Fehler beim Speichern der Änderungen."
-          ),
+          message: onPage() ? message : `${sent.tenant.name}: ${message}`,
           type: "error",
         });
       } finally {
         this.inProgress = false;
       }
+    },
+    /**
+     * Sends what differs between the challenges `sent` and those `stored`,
+     * one request each. `keep` gets the stored list after every answer, so a
+     * later failure makes the next save repeat nothing; the backend gives a
+     * new challenge its id, which `onCreated` gets with the index in `sent`.
+     */
+    async saveChallenges(sent, stored, { tenantId, keep, onCreated }) {
+      let now = [...stored];
+      const saved = [];
+      for (const [index, challenge] of sent.entries()) {
+        const old = challenge.id && now.find((c) => c.id === challenge.id);
+        let result = challenge;
+        if (!old) {
+          const response = await ApiChallengeService.createChallenge(
+            tenantId,
+            challenge
+          );
+          const id = response?.data?.id;
+          if (id) {
+            result = { ...challenge, id };
+            onCreated(index, id);
+          }
+          now = [...now, result];
+          keep(now);
+        } else if (JSON.stringify(challenge) !== JSON.stringify(old)) {
+          await ApiChallengeService.updateChallenge(tenantId, challenge);
+          now = now.map((c) => (c === old ? result : c));
+          keep(now);
+        }
+        saved.push(result);
+      }
+
+      for (const old of stored) {
+        if (!saved.some((c) => c.id === old.id)) {
+          await ApiChallengeService.deleteChallenge(tenantId, old.id);
+          now = now.filter((c) => c !== old);
+          keep(now);
+        }
+      }
+      // In the order of the page.
+      keep(saved);
+    },
+    /** The id the backend gave the new challenge at `index`. */
+    setChallengeId(index, id) {
+      this.verificationChallenges = this.verificationChallenges.map((c, i) =>
+        i === index ? { ...c, id } : c
+      );
     },
     /**
      * The value of a secret's field, in the page or in `tenant`, `apps` and
