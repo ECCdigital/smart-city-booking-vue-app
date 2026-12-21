@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import Vuex from "vuex";
 import { mountComponent } from "@tests/unit/support/mount";
-import { flushPromises } from "@tests/unit/support/api";
+import { flushPromises, lifecycleError } from "@tests/unit/support/api";
 import { deferred } from "@tests/unit/support/deferred";
 import Instances from "@/views/Management/Instances.vue";
 import ApiInstanceService from "@/services/api/ApiInstanceService";
@@ -607,6 +607,77 @@ describe("Instances save the API token of a card authentication write only", () 
 
     expect(ApiInstanceService.updateInstance).toHaveBeenCalledTimes(2);
     expect(savedToken()).toBe("neu");
+  });
+
+  /**
+   * A stored token belongs to its service: with another Service-URL the
+   * backend refuses the marker, 400 `secret_required` naming the token
+   * (ECCdigital/tickets#1772).
+   */
+  describe("a save refused for the stored token", () => {
+    const REFUSED =
+      "Karten-Authentifizierung: Die Service-URL ist neu. Geben Sie den API-Token erneut ein.";
+
+    const tokenField = () => tokenInput().closest(".v-text-field");
+
+    async function saveNewServiceUrl() {
+      ApiInstanceService.updateInstance.mockRejectedValue(
+        lifecycleError(400, "secret_required", {
+          missing: [
+            {
+              type: "card-auth",
+              id: "card-1",
+              field: "apiToken",
+              reason: "service_url_changed",
+            },
+          ],
+        })
+      );
+      const { wrapper, addToast } = await mountView(
+        { tab: "cards" },
+        { applications: [cardAuth(STORED_SECRET)] }
+      );
+      await openService(wrapper);
+      const url = inDialog(
+        "input[placeholder='https://cards-api.example.com']"
+      );
+      url.value = "https://karten-neu.example.de";
+      url.dispatchEvent(new Event("input"));
+      await settle(wrapper);
+      await takeOver(wrapper);
+      await save(wrapper);
+      return { wrapper, addToast };
+    }
+
+    it("says which secret to enter again and why", async () => {
+      const { addToast } = await saveNewServiceUrl();
+
+      expect(addToast).toHaveBeenLastCalledWith(expect.anything(), {
+        message: REFUSED,
+        type: "error",
+      });
+    });
+
+    it("marks the token in the dialog", async () => {
+      const { wrapper } = await saveNewServiceUrl();
+
+      await openService(wrapper);
+
+      expect(tokenField().classList).toContain("error--text");
+      expect(tokenField().textContent).toContain(REFUSED);
+    });
+
+    it("drops the mark once a new token is typed", async () => {
+      const { wrapper } = await saveNewServiceUrl();
+
+      await openService(wrapper);
+      const input = tokenInput();
+      input.value = "neu";
+      input.dispatchEvent(new Event("input"));
+      await settle(wrapper);
+
+      expect(tokenField().classList).not.toContain("error--text");
+    });
   });
 });
 

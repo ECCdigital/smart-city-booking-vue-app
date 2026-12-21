@@ -111,6 +111,9 @@ export default {
   data() {
     return {
       workflow: {},
+      // Whether the stored workflow is the server's: false after a write
+      // whose answer got lost while loading the board again failed too.
+      workflowCurrent: true,
       backlog: [],
       combinedWorkflow: [],
       combinedBacklog: [],
@@ -140,6 +143,9 @@ export default {
     ...mapActions("userPreferences", ["loadSkipStatusConfirmations"]),
 
     combineWorkflow() {
+      // The bookings may arrive before the workflow, and a failed call leaves
+      // it undefined: the board waits for the states.
+      if (!this.workflow?.states) return;
       this.combinedWorkflow = this.workflow.states.map((state) => {
         const filteredTasks = state.tasks
           .map((task) => {
@@ -166,7 +172,16 @@ export default {
     },
 
     combineBacklog() {
+      if (!this.backlog) return;
+      // A backlog kept after a failed refresh may still hold a card the
+      // workflow has taken since; the server's backlog never does.
+      const inWorkflow = new Set(
+        (this.workflow?.states || []).flatMap((state) =>
+          state.tasks.map((task) => task.id)
+        )
+      );
       this.combinedBacklog = this.backlog
+        .filter((task) => !inWorkflow.has(task.id))
         .map((task) => {
           const bookingItem = this.bookings.find(
             (booking) => booking.id === task.id
@@ -183,32 +198,41 @@ export default {
         .filter((task) => task !== null);
     },
 
+    /**
+     * Takes what the server answers a write about a task. A failed call
+     * answers undefined, and whether the server took the write is unknown:
+     * the board loads workflow and backlog again. What fails to load keeps
+     * its last state, and the board lays both out again, which puts a
+     * dragged card back; it writes nothing to restore it.
+     */
+    async takeWorkflow(answer) {
+      const workflow = answer?.states
+        ? answer
+        : await ApiWorkflowService.getWorkflowStates();
+      if (workflow?.states) this.workflow = workflow;
+      this.workflowCurrent = Boolean(workflow?.states);
+      const backlog = await ApiWorkflowService.getBacklog();
+      if (backlog) this.backlog = backlog;
+      this.combineWorkflow();
+      this.combineBacklog();
+    },
+
     async moveTask(evt, status) {
-      if (evt.added) {
-        this.workflow = await ApiWorkflowService.updateTask({
-          taskId: evt.added.element.id,
+      const change = evt.added || evt.moved;
+      if (!change) return;
+      await this.takeWorkflow(
+        await ApiWorkflowService.updateTask({
+          taskId: change.element.id,
           operation: "move",
           destination: status,
-          newIndex: evt.added.newIndex,
-        });
-        this.backlog = await ApiWorkflowService.getBacklog();
-        this.$emit("update:booking", evt.added.element.id);
-      }
-      if (evt.moved) {
-        this.workflow = await ApiWorkflowService.updateTask({
-          taskId: evt.moved.element.id,
-          operation: "move",
-          destination: status,
-          newIndex: evt.moved.newIndex,
-        });
-        this.backlog = await ApiWorkflowService.getBacklog();
-        this.$emit("update:booking", evt.moved.element.id);
-      }
+          newIndex: change.newIndex,
+        })
+      );
+      this.$emit("update:booking", change.element.id);
     },
 
     async archiveTask(taskId) {
-      this.workflow = await ApiWorkflowService.archiveTask({ taskId });
-      this.backlog = await ApiWorkflowService.getBacklog();
+      await this.takeWorkflow(await ApiWorkflowService.archiveTask({ taskId }));
     },
 
     onOpenBooking(bookingId) {
@@ -285,6 +309,10 @@ export default {
     },
 
     handleChangeTask(evt, statusId) {
+      // Without the workflow (not loaded yet, or its call failed) there is
+      // no column to move to, nor an order to keep.
+      if (!this.workflow?.states) return;
+
       if (!evt.added) {
         this.moveTask(evt, statusId);
         return;
@@ -307,7 +335,9 @@ export default {
         );
 
         // A release with open or unchecked proofs always shows its hint,
-        // even where the user chose not to be asked again.
+        // even where the user chose not to be asked again. So does a move
+        // while the card's column is unknown: the choice holds for one
+        // change from one column only.
         this.proofBooking = this.releasesBooking(statusChangeActions)
           ? evt.added.element.bookingItem
           : null;
@@ -315,6 +345,7 @@ export default {
 
         if (
           this.openProofCount === 0 &&
+          this.workflowCurrent &&
           this.shouldSkipStatusConfirmation(statusKey)
         ) {
           this.moveTask(evt, statusId);
@@ -349,7 +380,7 @@ export default {
     },
 
     findTaskCurrentStatus(taskId) {
-      return this.workflow.states.find((state) =>
+      return this.workflow?.states?.find((state) =>
         state.tasks.some((task) => task.id === taskId)
       );
     },
@@ -374,6 +405,14 @@ export default {
     },
 
     statusChangeRejected() {
+      if (!this.workflowCurrent) {
+        // The column the card came from is unknown: the board only puts the
+        // card back and writes nothing.
+        this.combineWorkflow();
+        this.combineBacklog();
+        this.resetStatusChangeState();
+        return;
+      }
       this.executeStatusChange(this.oldStatusId);
     },
 

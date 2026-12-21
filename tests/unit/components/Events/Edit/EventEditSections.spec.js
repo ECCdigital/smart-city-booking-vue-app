@@ -245,6 +245,23 @@ describe("EventEditPeople: contact person and speakers", () => {
     );
   });
 
+  // jsdom applies no stylesheet, so the spec reads the class that takes the
+  // buttons out of the app's capitals (`$btn-text-transform`): Vuetify's
+  // `.v-application .text-none` outweighs the `.v-btn` of the capitals.
+  it("writes the add buttons as their labels read, not in capitals", async () => {
+    const { wrapper } = await mountPeople(
+      event([], { addContactPerson: false })
+    );
+
+    const contactButton = find(wrapper, "event-add-contact");
+    const speakerButton = find(wrapper, "event-add-speaker");
+    expect(contactButton.text()).toBe("Kontaktperson hinzufügen");
+    expect(speakerButton.text()).toBe("Referent:in hinzufügen");
+    for (const button of [contactButton, speakerButton]) {
+      expect(button.classes()).toContain("text-none");
+    }
+  });
+
   it("marks the contact person without a name", async () => {
     const { wrapper } = await mountPeople(event([], { contactPersonName: "" }));
 

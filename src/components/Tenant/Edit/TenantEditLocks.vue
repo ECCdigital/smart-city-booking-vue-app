@@ -14,6 +14,11 @@ export default {
     BaseSection,
     SecretField,
   },
+  /**
+   * The page that saves may provide `secretError(field, app)`: the message of
+   * a secret its last save was refused for.
+   */
+  inject: { secretError: { default: () => () => [] } },
   props: {
     tenant: { type: Object, required: true },
     apps: { type: Object, required: true },
@@ -276,6 +281,7 @@ export default {
                   filled
                   dense
                   label="Passwort"
+                  :error-messages="secretError('password', localApps.pareva)"
                   v-model="localApps.pareva.password"
                   @input="emitApps()"
                 />
@@ -414,6 +420,7 @@ export default {
                   filled
                   dense
                   label="API Key"
+                  :error-messages="secretError('apiKey', localApps.ifbs)"
                   v-model="localApps.ifbs.apiKey"
                   @input="emitApps()"
                 />
@@ -424,6 +431,7 @@ export default {
                   filled
                   dense
                   label="Secret Phrase"
+                  :error-messages="secretError('secretPhrase', localApps.ifbs)"
                   v-model="localApps.ifbs.secretPhrase"
                   @input="emitApps()"
                 />

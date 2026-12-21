@@ -139,7 +139,6 @@
 import ApiTenantService from "@/services/api/ApiTenantService";
 import {
   getApiErrorMessage,
-  getMissingSecrets,
   isMissingSecretOf,
 } from "@/services/api/apiErrorMessage";
 import ApiWorkflowService from "@/services/api/ApiWorkflowService";
@@ -165,6 +164,7 @@ import ApiChallengeService from "@/services/api/ApiChallengeService";
 import SaveBar from "@/components/commons/SaveBar.vue";
 import UnsavedChangesDialog from "@/components/commons/UnsavedChangesDialog.vue";
 import unsavedChangesGuard from "@/mixins/unsavedChangesGuard";
+import refusedSecrets from "@/mixins/refusedSecrets";
 import ApiInstanceService from "@/services/api/ApiInstanceService";
 import TenantEditBookables from "@/components/Tenant/Edit/TenantEditBookables.vue";
 import CancellationTemplateDialog from "@/components/Tenant/CancellationTemplateDialog.vue";
@@ -205,18 +205,15 @@ export default {
     TenantEditReadiness,
     TenantEditSupervision,
   },
-  mixins: [unsavedChangesGuard],
+  mixins: [unsavedChangesGuard, refusedSecrets],
   provide() {
-    return { secretsSaved: this.secretsSaved, secretError: this.secretError };
+    return { secretsSaved: this.secretsSaved };
   },
   data() {
     return {
       isLoading: false,
       inProgress: false,
       secretsSaved: secretsSavedState(),
-      // The secrets the last save was refused for (`secret_required`), each
-      // with the value its field had then, while that field is unchanged.
-      missingSecrets: [],
       validRoot: true,
       defaultPdfBookingLayout: DEFAULT_PDF_BOOKING_LAYOUT,
       activeTab: 0,
@@ -422,22 +419,8 @@ export default {
     currentComponent() {
       return this.visibleTabs[this.activeTab]?.comp || "TenantEditGeneral";
     },
-    missingSecretValues() {
-      return this.missingSecrets.map((secret) => this.secretValue(secret));
-    },
   },
   watch: {
-    missingSecretValues() {
-      // Once its field changed after the refused save, a secret leaves the
-      // list until the next save: typing and emptying does not bring its
-      // mark back.
-      const kept = this.missingSecrets.filter(
-        (secret) => this.secretValue(secret) === secret.value
-      );
-      if (kept.length !== this.missingSecrets.length) {
-        this.missingSecrets = kept;
-      }
-    },
     activeTab(newIndex) {
       const tabKey = this.visibleTabs[newIndex]?.key;
       if (!tabKey) return;
@@ -490,7 +473,7 @@ export default {
         this.isLoading = true;
         const response = await ApiTenantService.getTenant(this.tenantId);
         this.tenant = response.data || {};
-        this.missingSecrets = [];
+        this.forgetRefusedSecrets();
         this.initializeApps();
         await this.fetchWorkflow();
         await this.fetchChallenges();
@@ -608,11 +591,11 @@ export default {
       this.inProgress = true;
       await startSavingSecrets(this.secretsSaved);
       this.replaceApps();
-      this.missingSecrets = [];
       // What the save sends, to tell a refused secret from one typed since.
-      const sent = JSON.parse(
-        JSON.stringify({ tenant: this.tenant, apps: this.apps })
-      );
+      const sent = this.startSecretsSave({
+        tenant: this.tenant,
+        apps: this.apps,
+      });
 
       try {
         if (
@@ -695,13 +678,7 @@ export default {
           type: "success",
         });
       } catch (e) {
-        // A field changed while the save ran is not marked.
-        this.missingSecrets = getMissingSecrets(e)
-          .map((secret) => ({
-            ...secret,
-            value: this.secretValue(secret, sent),
-          }))
-          .filter((secret) => this.secretValue(secret) === secret.value);
+        this.noteRefusedSecrets(e, sent);
         await this.addToast({
           message: getApiErrorMessage(
             e,
@@ -721,17 +698,6 @@ export default {
           )
         : tenant;
       return owner?.[secret.field];
-    },
-    /**
-     * The `error-messages` of a secret's field, provided to the tabs: the
-     * message of the last refused save until the field changes. `app` is the
-     * application the secret belongs to, none for the tenant's own.
-     */
-    secretError(field, app = null) {
-      const secret = this.missingSecrets.find((s) =>
-        isMissingSecretOf(s, field, app)
-      );
-      return secret ? [secret.message] : [];
     },
     openReceiptTemplate() {
       this.showEditTemplateDialog = true;

@@ -51,7 +51,7 @@ const FOREIGN = {
   ownerUserId: "someone-else",
 };
 
-async function mount({ page } = {}) {
+async function mount({ page, eventId = "e-1" } = {}) {
   const store = new Vuex.Store({
     modules: {
       events: { ...eventsModule, state: eventsModule.state },
@@ -59,7 +59,7 @@ async function mount({ page } = {}) {
     },
   });
   await store.dispatch("events/restoreFromApi", {
-    id: "e-1",
+    id: eventId,
     attendees: { needsRegistration: true },
   });
   const wrapper = mountComponent(EventEditTickets, {
@@ -222,5 +222,13 @@ describe("EventEditTickets: the tickets of the event", () => {
     expect(
       document.querySelector("[data-test='tickets-save-dialog-save']")
     ).toBe(null);
+  });
+
+  it("tells on a new event that adding a ticket saves the event first", async () => {
+    const wrapper = await mount({ eventId: null });
+
+    expect(find(wrapper, "tickets-save-first").text()).toContain(
+      "wird die Veranstaltung vorher gespeichert"
+    );
   });
 });
